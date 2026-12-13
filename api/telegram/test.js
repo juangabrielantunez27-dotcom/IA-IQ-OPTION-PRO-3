@@ -27,7 +27,13 @@ export default async function handler(req, res) {
     });
     const result = await response.json();
     if (!response.ok || !result.ok) {
-      return res.status(502).json({ ok: false, error: "Telegram rechazó el mensaje. Revisá el token y que hayas iniciado el bot con /start." });
+      const reason = typeof result.description === "string"
+        ? result.description.slice(0, 180)
+        : "Telegram no aceptó el mensaje.";
+      return res.status(502).json({
+        ok: false,
+        error: `Telegram respondió: ${reason}`
+      });
     }
     return res.status(200).json({ ok: true, message: "Mensaje de prueba enviado." });
   } catch {
