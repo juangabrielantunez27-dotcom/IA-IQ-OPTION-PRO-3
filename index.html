@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#101827" />
+  <meta name="description" content="Panel de análisis de señales para IQ Option." />
+  <title>IA IQ Option Pro 3</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand-mark">IQ</div>
+      <div><p class="eyebrow">ASISTENTE DE ANÁLISIS</p><h1>IA IQ Option <span>PRO 3</span></h1></div>
+      <div class="mode-pill"><i></i> MODO DEMO</div>
+    </header>
+
+    <section class="intro">
+      <div><p class="eyebrow">CENTRO DE CONTROL</p><h2>Tu análisis, claro y ordenado.</h2><p class="muted">Señales basadas en velas cerradas, EMA 9, EMA 21 y RSI 14.</p></div>
+      <div class="market-state"><span class="dot"></span><span id="market-status">Esperando datos</span></div>
+    </section>
+
+    <section class="grid">
+      <article class="panel signal-panel">
+        <div class="panel-head"><div><p class="eyebrow">SEÑAL ACTUAL</p><h3 id="signal-title">ESPERAR</h3></div><span class="tag neutral" id="signal-tag">SIN DATOS REALES</span></div>
+        <p class="signal-copy" id="signal-copy">Todavía no hay una fuente de cotizaciones conectada. No se generan señales ficticias.</p>
+        <div class="signal-metrics"><div><span>Temporalidad</span><strong id="timeframe">M1</strong></div><div><span>Confianza</span><strong id="confidence">—</strong></div><div><span>Vela</span><strong id="candle-state">Cerrada requerida</strong></div></div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head"><div><p class="eyebrow">INDICADORES</p><h3>Lectura técnica</h3></div><span class="tag">EMA / RSI</span></div>
+        <div class="indicator"><span>EMA 9</span><strong id="ema9">—</strong><small id="ema9-state">Sin datos</small></div>
+        <div class="indicator"><span>EMA 21</span><strong id="ema21">—</strong><small id="ema21-state">Sin datos</small></div>
+        <div class="indicator"><span>RSI 14</span><strong id="rsi">—</strong><small id="rsi-state">Sin datos</small></div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head"><div><p class="eyebrow">CONFIGURACIÓN</p><h3>Mercado y tiempo</h3></div></div>
+        <label for="pair">Par / activo</label>
+        <input id="pair" value="EUR/USD" autocomplete="off" />
+        <label for="tf">Temporalidad</label>
+        <select id="tf"><option value="M1">M1 · 1 minuto</option><option value="M5">M5 · 5 minutos</option><option value="M15">M15 · 15 minutos</option></select>
+        <p class="hint">La duración y la temporalidad deberán coincidir con los datos reales de la fuente conectada.</p>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head"><div><p class="eyebrow">APRENDIZAJE</p><h3>Resultados registrados</h3></div><span class="tag">Manual</span></div>
+        <div class="stats"><div><strong id="wins">0</strong><span>WIN</span></div><div><strong id="losses">0</strong><span>LOSS</span></div><div><strong id="winrate">—</strong><span>EFECTIVIDAD</span></div></div>
+        <div class="record-actions"><button id="win-btn" class="win-btn">Registrar WIN</button><button id="loss-btn" class="loss-btn">Registrar LOSS</button></div>
+        <p class="hint">El registro aprende de estadísticas, pero no modifica las reglas de entrada por sí solo.</p>
+      </article>
+    </section>
+
+    <footer><span>IA IQ OPTION PRO 3</span><span>Las operaciones son manuales. El panel no ejecuta órdenes.</span></footer>
+  </main>
+  <script src="./app.js" defer></script>
+</body>
+</html>
