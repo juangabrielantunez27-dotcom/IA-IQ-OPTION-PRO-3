@@ -2,24 +2,39 @@
 
 Panel web de análisis de señales para IQ Option.
 
-## Primera etapa
-- Interfaz web adaptable a móvil y escritorio.
-- Temporalidades previstas: M1, M5 y M15.
+## Parámetros acordados
+- Temporalidades disponibles: M1, M5 y M15.
+- Duración de operación prevista: 1 minuto.
 - Indicadores: EMA 9, EMA 21 y RSI 14.
-- Señales previstas: CALL, PUT y ESPERAR.
-- Análisis únicamente con velas cerradas.
-- Umbral de confianza mínimo previsto: 90%.
-- Registro de resultados WIN/LOSS y estadísticas locales.
-- Telegram será el único canal de alertas y control cuando se integre.
+- CALL: EMA 9 por encima de EMA 21 y RSI por encima de 50, con confirmación de los indicadores.
+- PUT: EMA 9 por debajo de EMA 21 y RSI por debajo de 50, con confirmación de los indicadores.
+- Confianza mínima estimada: 90%.
+- Activos: pares normales; excluir OTC.
+- No se estableció un máximo diario de señales.
+- Monto de operación configurable.
+- Modos manual y automático fueron mencionados; cualquier modo automático queda deshabilitado hasta completar pruebas y controles de seguridad.
+- Aprendizaje de resultados WIN/LOSS. No cambiar las reglas de estrategia sin autorización expresa.
+- Telegram es el único canal elegido para señales y avisos.
+- Funcionamiento previsto 24/7 cuando el mercado esté abierto.
+- Límites diarios de ganancia y pérdida configurables; al alcanzar un límite, detenerse y reanudar únicamente con autorización.
 
-## Reglas importantes
+## Estado de esta primera versión
+- Interfaz web adaptable a móvil y escritorio.
+- Selector de temporalidad M1, M5 y M15.
+- Indicadores EMA 9, EMA 21 y RSI 14 preparados para cálculo.
+- Registro local de resultados WIN/LOSS.
+- Aún no hay conexión a una fuente autorizada de cotizaciones ni integración con Telegram.
+- No se generan señales reales mientras no haya datos de mercado verificables.
+
+## Reglas de seguridad
 - No inventar cotizaciones ni señales.
-- No ejecutar operaciones automáticamente: el usuario decide y opera manualmente.
-- El registro de resultados no cambia las reglas de entrada sin autorización expresa.
-- Incorporar límites diarios de ganancias y pérdidas antes de habilitar alertas operativas.
-- La conexión a una fuente de datos autorizada y a Telegram todavía está pendiente.
+- No ejecutar operaciones reales desde esta versión.
+- Probar primero en demo.
+- No solicitar ni almacenar contraseñas de IQ Option.
+- Los tokens de Telegram, cuando se integre, deberán guardarse como secretos del entorno y nunca en el repositorio.
+- El registro de resultados no modifica las reglas por sí solo.
 
 ## Ejecutar localmente
-Abrir `index.html` en un navegador. Para usar los módulos JavaScript en pruebas, servir el directorio con un servidor estático local.
+Abrir `index.html` en un navegador. Para pruebas de módulos JavaScript, servir el directorio con un servidor estático local.
 
-> Esta primera versión es una estructura de interfaz en modo demo; no es un bot conectado a IQ Option y no debe usarse para tomar decisiones de inversión.
+> Esta primera versión es una interfaz en modo demo; no es todavía un bot conectado a IQ Option ni debe usarse como recomendación de inversión.
