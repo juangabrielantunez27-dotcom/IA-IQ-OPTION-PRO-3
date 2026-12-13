@@ -1,104 +1,105 @@
 import { analyze } from "../engine.js";
 import { readFile, writeFile } from "node:fs/promises";
 
-const api = "https://ia-iq-option-pro-3.vercel.app/api/candles?symbol=EUR%2FUSD&timeframe=M1";
+const BASE_URL = "https://ia-iq-option-pro-3.vercel.app";
+const SYMBOLS = [
+  "EUR/USD", "GBP/USD", "USD/JPY", "USD/CHF", "AUD/USD",
+  "USD/CAD", "NZD/USD", "EUR/GBP", "EUR/JPY", "GBP/JPY"
+];
 const statePath = ".github/signal-state.json";
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const chatId = process.env.TELEGRAM_CHAT_ID || "9242125988";
 
 if (!token) throw new Error("Falta el secreto TELEGRAM_BOT_TOKEN en GitHub Actions.");
 
-const response = await fetch(api, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(20000) });
-const payload = await response.json();
-if (!response.ok || !Array.isArray(payload.candles) || payload.candles.length < 22) {
-  let state = {};
-  try { state = JSON.parse(await readFile(statePath, "utf8")); } catch {}
-  const now = Date.now();
-  const lastNotice = Date.parse(state.lastUnavailableAt || "");
-  if (!Number.isFinite(lastNotice) || now - lastNotice >= 30 * 60 * 1000) {
-    const reason = payload.error || `La fuente respondió HTTP ${response.status}`;
-    const text = [
-      "⚠️ IA IQ OPTION PRO 3 · DATOS NO DISPONIBLES",
-      "Activo: EUR/USD · Temporalidad: M1",
-      reason,
-      "No se generó ninguna señal. El bot sigue en modo demo y volverá a revisar automáticamente."
-    ].join("\n");
-    const tg = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, text }),
-      signal: AbortSignal.timeout(15000)
-    });
-    const result = await tg.json();
-    if (!tg.ok || !result.ok) throw new Error(result.description || "Telegram rechazó el aviso de datos no disponibles.");
-    state.lastUnavailableAt = new Date(now).toISOString();
-    await writeFile(statePath, JSON.stringify(state, null, 2) + "\n");
-    console.log("Se envió aviso de datos no disponibles.");
-  } else {
-    console.log("Datos no disponibles; el aviso ya se envió en los últimos 30 minutos.");
-  }
-  process.exit(0);
+async function sendTelegram(text) {
+  const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ chat_id: chatId, text }),
+    signal: AbortSignal.timeout(15000)
+  });
+  const result = await response.json();
+  if (!response.ok || !result.ok) throw new Error(result.description || "Telegram rechazó el mensaje.");
 }
-
-const closes = payload.candles.map(c => Number(c.close));
-if (closes.some(v => !Number.isFinite(v) || v <= 0)) throw new Error("La fuente devolvió cierres inválidos.");
-const analysis = analyze(closes);
-const candleAt = payload.lastCandleAt || payload.candles.at(-1).timestamp;
-const signal = analysis.bullish && analysis.alignment >= 90 ? "CALL"
-  : analysis.bearish && analysis.alignment >= 90 ? "PUT" : null;
 
 let state = {};
 try { state = JSON.parse(await readFile(statePath, "utf8")); } catch {}
-if (state.lastCandleAt === candleAt) {
-  console.log("Esta vela ya fue revisada. No se repite el aviso.");
-  process.exit(0);
+if (!state.lastCandleBySymbol || typeof state.lastCandleBySymbol !== "object") {
+  state.lastCandleBySymbol = {};
+}
+const signals = [];
+const unavailable = [];
+
+for (const symbol of SYMBOLS) {
+  try {
+    const url = new URL("/api/candles", BASE_URL);
+    url.search = new URLSearchParams({ symbol, timeframe: "M1" }).toString();
+    const response = await fetch(url, {
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(20000)
+    });
+    const payload = await response.json();
+
+    if (!response.ok || !Array.isArray(payload.candles) || payload.candles.length < 22) {
+      unavailable.push(`${symbol}: ${payload.error || `HTTP ${response.status}`}`);
+      continue;
+    }
+
+    const closes = payload.candles.map((candle) => Number(candle.close));
+    if (closes.some((value) => !Number.isFinite(value) || value <= 0)) {
+      unavailable.push(`${symbol}: datos inválidos`);
+      continue;
+    }
+
+    const candleAt = payload.lastCandleAt || payload.candles.at(-1).timestamp;
+    if (state.lastCandleBySymbol[symbol] === candleAt) continue;
+
+    const analysis = analyze(closes);
+    const direction = analysis.bullish && analysis.alignment >= 90 ? "CALL"
+      : analysis.bearish && analysis.alignment >= 90 ? "PUT" : null;
+
+    if (direction) {
+      signals.push([
+        `📊 ${symbol} · ${direction}`,
+        "Temporalidad: M1",
+        `Cierre: ${analysis.last}`,
+        `EMA 9: ${analysis.ema9.toFixed(5)} · EMA 21: ${analysis.ema21.toFixed(5)}`,
+        `RSI 14: ${analysis.rsi.toFixed(2)}`,
+        `Vela cerrada: ${candleAt}`
+      ].join("\\n"));
+    }
+
+    state.lastCandleBySymbol[symbol] = candleAt;
+  } catch (error) {
+    unavailable.push(`${symbol}: ${error.message || "error de consulta"}`);
+  }
 }
 
-if (signal) {
-  const text = [
-    `📊 IA IQ OPTION PRO 3 · SEÑAL DEMO`,
-    `Activo: EUR/USD · Temporalidad: M1`,
-    `Dirección: ${signal}`,
-    `Precio de cierre: ${analysis.last}`,
-    `EMA 9: ${analysis.ema9.toFixed(5)} · EMA 21: ${analysis.ema21.toFixed(5)}`,
-    `RSI 14: ${analysis.rsi.toFixed(2)}`,
-    `Vela cerrada: ${candleAt}`,
-    `Fuente: ${payload.source || "fuente externa"}`,
-    "Solo práctica: no ejecuta operaciones y no garantiza resultados."
-  ].join("\n");
-  const tg = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ chat_id: chatId, text }),
-    signal: AbortSignal.timeout(15000)
-  });
-  const result = await tg.json();
-  if (!tg.ok || !result.ok) throw new Error(result.description || "Telegram rechazó el mensaje.");
-  console.log(`Se envió una señal ${signal} para la vela ${candleAt}.`);
-} else {
-  const text = [
-    `ℹ️ IA IQ OPTION PRO 3 · SIN SEÑAL`,
-    `Activo: EUR/USD · Temporalidad: M1`,
-    `No hay una señal CALL o PUT suficientemente confirmada en esta vela.`,
-    `Precio de cierre: ${analysis.last}`,
-    `EMA 9: ${analysis.ema9.toFixed(5)} · EMA 21: ${analysis.ema21.toFixed(5)}`,
-    `RSI 14: ${analysis.rsi.toFixed(2)}`,
-    `Vela revisada: ${candleAt}`,
-    `Fuente: ${payload.source || "fuente externa"}`,
-    "El sistema está funcionando en modo demo. No ejecuta operaciones."
-  ].join("\n");
-  const tg = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ chat_id: chatId, text }),
-    signal: AbortSignal.timeout(15000)
-  });
-  const result = await tg.json();
-  if (!tg.ok || !result.ok) throw new Error(result.description || "Telegram rechazó el aviso de ausencia de señal.");
-  console.log(`Se envió aviso de ausencia de señal para la vela ${candleAt}.`);
+if (signals.length) {
+  await sendTelegram([
+    "🤖 IA IQ OPTION PRO 3 · ALERTAS DEMO",
+    ...signals,
+    "",
+    "Fuente: Yahoo Finance pública y no oficial; puede diferir de IQ Option.",
+    "Señales orientativas: no son garantía de acierto y no ejecutan operaciones."
+  ].join("\\n\\n"));
 }
 
-state.lastCandleAt = candleAt;
+const now = Date.now();
+const lastNotice = Date.parse(state.lastUnavailableAt || "");
+if (unavailable.length && (!Number.isFinite(lastNotice) || now - lastNotice >= 30 * 60 * 1000)) {
+  await sendTelegram([
+    "⚠️ Algunos pares no tienen datos recientes:",
+    ...unavailable.slice(0, 5),
+    "",
+    "No se generaron señales para esos pares. Se volverán a revisar automáticamente."
+  ].join("\\n"));
+  state.lastUnavailableAt = new Date(now).toISOString();
+} else if (!unavailable.length) {
+  delete state.lastUnavailableAt;
+}
+
 state.updatedAt = new Date().toISOString();
-state.lastSignal = signal;
-await writeFile(statePath, JSON.stringify(state, null, 2) + "\n");
+await writeFile(statePath, JSON.stringify(state, null, 2) + "\\n");
+console.log(`Revisión terminada: ${SYMBOLS.length} pares; ${signals.length} señales nuevas; ${unavailable.length} sin datos.`);
