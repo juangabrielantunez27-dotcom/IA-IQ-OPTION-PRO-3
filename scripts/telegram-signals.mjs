@@ -13,7 +13,7 @@ const chatId = process.env.TELEGRAM_CHAT_ID || "9242125988";
 if (!token) throw new Error("Falta el secreto TELEGRAM_BOT_TOKEN en GitHub Actions.");
 
 async function sendTelegram(text) {
-  const response = await fetch(\`https://api.telegram.org/bot\${token}/sendMessage\`, {
+  const response = await fetch("https://api.telegram.org/bot" + token + "/sendMessage", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ chat_id: chatId, text }),
@@ -42,13 +42,13 @@ for (const symbol of SYMBOLS) {
     const payload = await response.json();
 
     if (!response.ok || !Array.isArray(payload.candles) || payload.candles.length < 22) {
-      unavailable.push(\`\${symbol}: \${payload.error || \`HTTP \${response.status}\`}\`);
+      unavailable.push(symbol + ": " + (payload.error || "HTTP " + response.status));
       continue;
     }
 
     const closes = payload.candles.map((candle) => Number(candle.close));
     if (closes.some((value) => !Number.isFinite(value) || value <= 0)) {
-      unavailable.push(\`\${symbol}: datos inválidos\`);
+      unavailable.push(symbol + ": datos inválidos");
       continue;
     }
 
@@ -61,18 +61,18 @@ for (const symbol of SYMBOLS) {
 
     if (direction) {
       signals.push([
-        \`📊 \${symbol} · \${direction}\`,
+        "📊 " + symbol + " · " + direction,
         "Temporalidad: M1",
-        \`Cierre: \${analysis.last}\`,
-        \`EMA 9: \${analysis.ema9.toFixed(5)} · EMA 21: \${analysis.ema21.toFixed(5)}\`,
-        \`RSI 14: \${analysis.rsi.toFixed(2)}\`,
-        \`Vela cerrada: \${candleAt}\`
+        "Cierre: " + analysis.last,
+        "EMA 9: " + analysis.ema9.toFixed(5) + " · EMA 21: " + analysis.ema21.toFixed(5),
+        "RSI 14: " + analysis.rsi.toFixed(2),
+        "Vela cerrada: " + candleAt
       ].join("\n"));
     }
 
     state.lastCandleBySymbol[symbol] = candleAt;
   } catch (error) {
-    unavailable.push(\`\${symbol}: \${error.message || "error de consulta"}\`);
+    unavailable.push(symbol + ": " + (error.message || "error de consulta"));
   }
 }
 
@@ -102,4 +102,4 @@ if (unavailable.length && (!Number.isFinite(lastNotice) || now - lastNotice >= 3
 
 state.updatedAt = new Date().toISOString();
 await writeFile(statePath, JSON.stringify(state, null, 2) + "\n");
-console.log(\`Revisión terminada: \${SYMBOLS.length} pares; \${signals.length} señales nuevas; \${unavailable.length} sin datos.\`);
+console.log("Revisión terminada: " + SYMBOLS.length + " pares; " + signals.length + " señales nuevas; " + unavailable.length + " sin datos.");
