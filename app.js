@@ -19,7 +19,36 @@ function renderResults() {
   $("winrate").textContent = total ? `${Math.round(results.wins / total * 100)}%` : "—";
   localStorage.setItem(STORAGE_KEY, JSON.stringify(results));
 }
-$("win-btn").addEventListener("click", () => { results.wins += 1; renderResults(); });
+$("win-btn").addEventListener("click", () => { results.wins += 1; 
+async function loadLiveCandles() {
+  const button = $("live-btn");
+  button.disabled = true;
+  button.textContent = "Conectando...";
+  $("market-status").textContent = "Consultando fuente de cotizaciones...";
+  try {
+    const symbol = $("pair").value.trim().toUpperCase().replace(/\\s+/g, "");
+    const timeframe = $("tf").value;
+    const response = await fetch(`/api/candles?symbol=${encodeURIComponent(symbol)}&timeframe=${encodeURIComponent(timeframe)}`);
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error || "No se pudieron obtener cotizaciones.");
+    const closes = payload.candles.map(candle => candle.close);
+    const analysis = analyze(closes);
+    showAnalysis(analysis, closes.length);
+    $("market-status").textContent = `Twelve Data · ${payload.symbol} · velas cerradas · ${new Date(payload.receivedAt).toLocaleTimeString()}`;
+  } catch (error) {
+    $("market-status").textContent = "Cotizaciones en vivo no disponibles";
+    $("signal-title").textContent = "ESPERAR";
+    $("signal-tag").textContent = "SIN DATOS EN VIVO";
+    $("signal-copy").textContent = error.message;
+    document.querySelector(".signal-panel").classList.remove("call", "put");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Actualizar cotizaciones";
+  }
+}
+$("live-btn").addEventListener("click", loadLiveCandles);
+
+renderResults(); });
 $("loss-btn").addEventListener("click", () => { results.losses += 1; renderResults(); });
 $("tf").addEventListener("change", (event) => { $("timeframe").textContent = event.target.value; });
 $("pair").addEventListener("input", (event) => { event.target.value = event.target.value.toUpperCase(); });
