@@ -3,3 +3,5 @@
 code{font-size:10px;color:#9edfd4;background:#0c1726;padding:2px 5px;border-radius:4px}
 input[type=file]{font-size:11px;padding:9px;color:#9aabc1}
 .signal-panel.call h3{color:#83e1c9}.signal-panel.put h3{color:#ff9ba2}
+
+.live-btn{width:100%;margin-top:12px;border-color:#397a83;color:#a5eee4;background:#102b36}.live-btn:disabled{opacity:.65;cursor:wait}
