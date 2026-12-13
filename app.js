@@ -22,7 +22,7 @@ $("pair").addEventListener("input", (event) => { event.target.value = event.targ
 
 /* Indicadores puros: se calcularán únicamente con velas completas recibidas
    de una fuente de datos autorizada. Esta primera versión no inventa precios. */
-export function calculateEMA(values, period) {
+function calculateEMA(values, period) {
   if (!Array.isArray(values) || values.length < period) return null;
   const multiplier = 2 / (period + 1);
   let ema = values.slice(0, period).reduce((sum, value) => sum + value, 0) / period;
@@ -30,7 +30,7 @@ export function calculateEMA(values, period) {
   return ema;
 }
 
-export function calculateRSI(values, period = 14) {
+function calculateRSI(values, period = 14) {
   if (!Array.isArray(values) || values.length <= period) return null;
   let gains = 0, losses = 0;
   for (let i = 1; i <= period; i++) {
