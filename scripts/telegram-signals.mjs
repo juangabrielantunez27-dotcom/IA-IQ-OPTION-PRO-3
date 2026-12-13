@@ -31,7 +31,7 @@ if (!state.lastCandleBySymbol || typeof state.lastCandleBySymbol !== "object") {
 const signals = [];
 const unavailable = [];
 
-for (const symbol of SYMBOLS) {
+for (const [index, symbol] of SYMBOLS.entries()) {
   try {
     const url = new URL("/api/candles", BASE_URL);
     url.search = new URLSearchParams({ symbol, timeframe: "M1" }).toString();
@@ -74,6 +74,7 @@ for (const symbol of SYMBOLS) {
   } catch (error) {
     unavailable.push(symbol + ": " + (error.message || "error de consulta"));
   }
+  if (index < SYMBOLS.length - 1) await new Promise(resolve => setTimeout(resolve, 8500));
 }
 
 if (signals.length) {
