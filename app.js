@@ -95,7 +95,7 @@ async function loadLiveCandles() {
       ? new Date(payload.receivedAt).toLocaleTimeString()
       : "hora no informada";
     $("market-status").textContent =
-      `Twelve Data · ${payload.symbol || symbol} · velas cerradas · ${receivedAt}`;
+      `${payload.source || "Fuente de cotizaciones"} · ${payload.symbol || symbol} · velas cerradas · ${receivedAt}`;
   } catch (error) {
     $("market-status").textContent = "Cotizaciones en vivo no disponibles";
     $("signal-title").textContent = "ESPERAR";
