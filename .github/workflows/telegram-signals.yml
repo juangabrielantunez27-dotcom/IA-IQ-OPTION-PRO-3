@@ -7,7 +7,7 @@ on:
       - "api/telegram/webhook.js"
       - ".github/workflows/telegram-signals.yml"
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "*/20 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -20,7 +20,7 @@ concurrency:
 jobs:
   signals:
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 4
     steps:
       - name: Descargar proyecto
         uses: actions/checkout@v4
