@@ -41,12 +41,22 @@
         <input id="pair" value="EUR/USD" autocomplete="off" />
         <label for="tf">Temporalidad</label>
         <select id="tf"><option value="M1">M1 · 1 minuto</option><option value="M5">M5 · 5 minutos</option><option value="M15">M15 · 15 minutos</option></select>
-        <p class="hint">La duración y la temporalidad deberán coincidir con los datos reales de la fuente conectada.</p>
+        <label for="expiry">Vencimiento de la binaria</label>
+        <select id="expiry"><option value="60">1 minuto</option></select>
+        <p class="hint">Análisis M1 y vencimiento de 1 minuto. Son dos ajustes distintos.</p>
         <label for="candle-file">Importar velas CSV</label>
         <input id="candle-file" type="file" accept=".csv,text/csv" />
         <p class="hint">Usá un archivo exportado de una fuente fiable con encabezado <code>close</code>. Los datos cargados se analizan en este navegador.</p>
         <button id="live-btn" type="button" class="live-btn">Actualizar cotizaciones</button>
         <p class="hint">La conexión usa una clave protegida en el servidor. Solo se analizan velas cerradas de pares Forex permitidos.</p>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head"><div><p class="eyebrow">OPERACIÓN BINARIA DEMO</p><h3>Seguimiento de señal</h3></div><span class="tag">Manual</span></div>
+        <p id="binary-status" class="signal-copy">Esperando una señal CALL o PUT confirmada.</p>
+        <div class="signal-metrics"><div><span>Dirección</span><strong id="binary-direction">—</strong></div><div><span>Entrada</span><strong id="binary-entry">—</strong></div><div><span>Vencimiento</span><strong id="binary-countdown">—</strong></div></div>
+        <button id="start-binary" class="live-btn" type="button" disabled>Registrar entrada de demo</button>
+        <p class="hint">Al pasar 1 minuto, comprobá el resultado en IQ Option y registrá WIN o LOSS. El panel no puede verificar por sí solo el precio exacto de la plataforma.</p>
       </article>
 
       <article class="panel">
