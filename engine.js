@@ -79,3 +79,41 @@ export function analyze(closes) {
   const alignment = bullish ? (last > ema9 ? 100 : 80) : bearish ? (last < ema9 ? 100 : 80) : 0;
   return { ema9, ema21, rsi, last, bullish, bearish, alignment };
 }
+
+
+export function evaluateSignal(closes) {
+  const analysis = analyze(closes);
+  const recent = closes.slice(-6);
+  const moves = recent.slice(1).map((value, index) => value - recent[index]);
+  const averageMove = moves.reduce((sum, move) => sum + Math.abs(move), 0) / Math.max(moves.length, 1);
+  const candidate = analysis.bullish ? "CALL" : analysis.bearish ? "PUT" : null;
+  const direction = candidate === "CALL" ? 1 : candidate === "PUT" ? -1 : 0;
+  const alignedMoves = direction ? moves.filter(move => move * direction > 0).length : 0;
+  const momentumRatio = alignedMoves / Math.max(moves.length, 1);
+  const emaGapRatio = averageMove > 0 ? Math.abs(analysis.ema9 - analysis.ema21) / averageMove : 0;
+  const priceDistance = direction ? (analysis.last - analysis.ema9) * direction : 0;
+  const rsiDistance = candidate === "CALL" ? analysis.rsi - 50 : candidate === "PUT" ? 50 - analysis.rsi : 0;
+
+  const emaScore = Math.min(1, emaGapRatio / 0.5) * 25;
+  const rsiScore = Math.max(0, Math.min(1, rsiDistance / 15)) * 25;
+  const priceScore = averageMove > 0 ? Math.max(0, Math.min(1, priceDistance / averageMove)) * 20 : 0;
+  const momentumScore = momentumRatio * 30;
+  const technicalStrength = Math.round(emaScore + rsiScore + priceScore + momentumScore);
+
+  const reasons = [];
+  if (!candidate) reasons.push("EMA y RSI no apuntan en la misma dirección");
+  if (candidate === "CALL" && analysis.rsi < 54) reasons.push("RSI sin fuerza alcista suficiente");
+  if (candidate === "PUT" && analysis.rsi > 46) reasons.push("RSI sin fuerza bajista suficiente");
+  if (candidate === "CALL" && analysis.rsi >= 70) reasons.push("RSI muy alto: posible sobrecompra");
+  if (candidate === "PUT" && analysis.rsi <= 30) reasons.push("RSI muy bajo: posible sobreventa");
+  if (direction && priceDistance <= 0) reasons.push("El cierre no confirma la dirección frente a EMA 9");
+  if (direction && alignedMoves < 3) reasons.push("Momentum reciente poco consistente");
+  if (direction && emaGapRatio < 0.08) reasons.push("EMA 9 y EMA 21 demasiado juntas");
+  if (direction && technicalStrength < 65) reasons.push("Puntaje técnico inferior al mínimo de 65/100");
+
+  const signal = candidate && reasons.length === 0 ? candidate : null;
+  const confirmations = signal
+    ? ["EMA 9/21 alineadas", "RSI " + analysis.rsi.toFixed(1), alignedMoves + " de " + moves.length + " movimientos a favor", "Precio del lado correcto de EMA 9"]
+    : reasons;
+  return { ...analysis, signal, technicalStrength, confirmations, alignedMoves, totalMoves: moves.length };
+}
