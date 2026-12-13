@@ -210,5 +210,25 @@ $("candle-file").addEventListener("change", async (event) => {
   }
 });
 
+
+$("telegram-test-btn").addEventListener("click", async () => {
+  const button = $("telegram-test-btn");
+  const status = $("telegram-status");
+  button.disabled = true;
+  button.textContent = "Enviando prueba...";
+  status.textContent = "Conectando con Telegram...";
+  try {
+    const response = await fetch("/api/telegram/test", { method: "POST" });
+    const payload = await response.json();
+    if (!response.ok || !payload.ok) throw new Error(payload.error || "No se pudo enviar el mensaje.");
+    status.textContent = "✅ Mensaje enviado. Revisá el chat de tu bot en Telegram.";
+  } catch (error) {
+    status.textContent = "❌ " + (error.message || "Falló la prueba de Telegram.");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Probar conexión con Telegram";
+  }
+});
+
 renderResults();
 startCountdown();
