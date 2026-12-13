@@ -34,9 +34,7 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         run: |
-          curl --fail --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook" \\
-            --data-urlencode "url=https://ia-iq-option-pro-3.vercel.app/api/telegram/webhook" \\
-            --data-urlencode 'allowed_updates=["message"]'
+          curl --fail --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook" --data-urlencode "url=https://ia-iq-option-pro-3.vercel.app/api/telegram/webhook" --data-urlencode 'allowed_updates=["message"]'
       - name: Revisar mercado y enviar alerta si corresponde
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
