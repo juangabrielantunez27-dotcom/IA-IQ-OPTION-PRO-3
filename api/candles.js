@@ -1,9 +1,48 @@
-const ALLOWED_PAIRS = new Set([
-  "EUR/USD", "GBP/USD", "USD/JPY", "USD/CHF",
-  "AUD/USD", "USD/CAD", "NZD/USD", "EUR/GBP",
-  "EUR/JPY", "GBP/JPY"
-]);
-const INTERVALS = { M1: "1min", M5: "5min", M15: "15min" };
+const PAIRS = {
+  "EUR/USD": "EURUSD=X",
+  "GBP/USD": "GBPUSD=X",
+  "USD/JPY": "JPY=X",
+  "USD/CHF": "CHF=X",
+  "AUD/USD": "AUDUSD=X",
+  "USD/CAD": "CAD=X",
+  "NZD/USD": "NZDUSD=X",
+  "EUR/GBP": "EURGBP=X",
+  "EUR/JPY": "EURJPY=X",
+  "GBP/JPY": "GBPJPY=X"
+};
+const INTERVALS = { M1: "1m", M5: "5m", M15: "15m" };
+const DURATIONS = { M1: 60_000, M5: 300_000, M15: 900_000 };
+
+async function getYahooChart(symbol, interval) {
+  const url = new URL(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}`);
+  url.search = new URLSearchParams({ range: "1d", interval }).toString();
+  const hosts = ["query1.finance.yahoo.com", "query2.finance.yahoo.com"];
+  let lastError = "No se pudo consultar la fuente pública de cotizaciones.";
+  for (const host of hosts) {
+    const endpoint = new URL(url);
+    endpoint.hostname = host;
+    try {
+      const response = await fetch(endpoint, {
+        headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0" },
+        signal: AbortSignal.timeout(10_000)
+      });
+      if (!response.ok) {
+        lastError = `La fuente de cotizaciones respondió HTTP ${response.status}.`;
+        continue;
+      }
+      const payload = await response.json();
+      const chart = payload?.chart?.result?.[0];
+      if (payload?.chart?.error || !chart) {
+        lastError = payload?.chart?.error?.description || "La fuente no devolvió datos para este par.";
+        continue;
+      }
+      return chart;
+    } catch {
+      lastError = "No se pudo conectar con la fuente pública de cotizaciones.";
+    }
+  }
+  throw new Error(lastError);
+}
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -11,49 +50,49 @@ export default async function handler(req, res) {
     res.setHeader("Allow", "GET");
     return res.status(405).json({ error: "Método no permitido." });
   }
-  const apiKey = process.env.TWELVE_DATA_API_KEY;
-  if (!apiKey) return res.status(503).json({ error: "Falta configurar TWELVE_DATA_API_KEY en las variables de entorno de Vercel." });
 
   const symbol = String(req.query.symbol || "EUR/USD").trim().toUpperCase();
   const timeframe = String(req.query.timeframe || "M1").trim().toUpperCase();
-  if (!ALLOWED_PAIRS.has(symbol)) return res.status(400).json({ error: "Par no permitido. Elegí un par Forex normal de la lista." });
+  if (!PAIRS[symbol]) return res.status(400).json({ error: "Par no permitido. Elegí un par Forex normal de la lista." });
   if (!INTERVALS[timeframe]) return res.status(400).json({ error: "Temporalidad no permitida." });
 
-  const url = new URL("https://api.twelvedata.com/time_series");
-  url.search = new URLSearchParams({
-    symbol,
-    interval: INTERVALS[timeframe],
-    outputsize: "100",
-    timezone: "UTC",
-    apikey: apiKey
-  }).toString();
-
   try {
-    const response = await fetch(url, { headers: { Accept: "application/json" } });
-    const payload = await response.json();
-    if (!response.ok || payload.status === "error" || !Array.isArray(payload.values)) {
-      return res.status(502).json({ error: payload.message || "El proveedor no devolvió velas válidas." });
-    }
-
-    const durationMs = ({ M1: 60000, M5: 300000, M15: 900000 })[timeframe];
+    const chart = await getYahooChart(PAIRS[symbol], INTERVALS[timeframe]);
+    const timestamps = chart.timestamp || [];
+    const quote = chart.indicators?.quote?.[0];
+    const closes = quote?.close || [];
+    const durationMs = DURATIONS[timeframe];
     const now = Date.now();
-    const candles = payload.values.map(row => {
-      const timestamp = Date.parse(String(row.datetime).replace(" ", "T") + (String(row.datetime).endsWith("Z") ? "" : "Z"));
-      const close = Number(row.close);
+    const candles = timestamps.map((seconds, index) => {
+      const close = Number(closes[index]);
+      const timestamp = Number(seconds) * 1000;
       if (!Number.isFinite(timestamp) || !Number.isFinite(close) || close <= 0) return null;
       return { timestamp: new Date(timestamp).toISOString(), close };
-    }).filter(Boolean).filter(candle => Date.parse(candle.timestamp) + durationMs <= now)
+    }).filter(Boolean)
+      .filter(candle => Date.parse(candle.timestamp) + durationMs <= now)
       .sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
 
-    if (candles.length < 22) return res.status(502).json({ error: "El proveedor todavía no entregó suficientes velas cerradas para analizar." });
+    if (candles.length < 22) {
+      return res.status(502).json({ error: "La fuente no entregó suficientes velas cerradas. No se generó ninguna señal." });
+    }
+
+    const lastCandleClose = Date.parse(candles.at(-1).timestamp) + durationMs;
+    const maxAgeMs = durationMs * 3;
+    if (now - lastCandleClose > maxAgeMs) {
+      return res.status(503).json({
+        error: "No hay cotizaciones recientes para este par. El mercado Forex podría estar cerrado o la fuente estar demorada. No se generó ninguna señal."
+      });
+    }
+
     return res.status(200).json({
-      source: "Twelve Data",
+      source: "Yahoo Finance (fuente pública no oficial)",
       symbol,
       timeframe,
       receivedAt: new Date().toISOString(),
+      lastCandleAt: candles.at(-1).timestamp,
       candles
     });
-  } catch {
-    return res.status(502).json({ error: "No se pudo conectar con el proveedor de cotizaciones." });
+  } catch (error) {
+    return res.status(502).json({ error: error.message || "No se pudieron obtener cotizaciones." });
   }
 }
