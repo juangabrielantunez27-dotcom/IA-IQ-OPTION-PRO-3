@@ -1,6 +1,11 @@
 name: Alertas automáticas de señales demo
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "api/telegram/webhook.js"
+      - ".github/workflows/telegram-signals.yml"
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
