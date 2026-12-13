@@ -42,3 +42,10 @@ Panel web de análisis de señales para IQ Option.
 Abrir `index.html` en un navegador. Para pruebas de módulos JavaScript, servir el directorio con un servidor estático local.
 
 > Esta primera versión es una interfaz en modo demo; no es todavía un bot conectado a IQ Option ni debe usarse como recomendación de inversión.
+## Conexión de cotizaciones (preparada)
+- El servidor incorpora `/api/candles`, que consulta velas Forex de Twelve Data sin exponer la clave al navegador.
+- Solo permite pares Forex incluidos en una lista autorizada y temporalidades M1, M5 y M15.
+- El endpoint descarta velas que todavía no hayan cerrado y entrega cierres cronológicos para el análisis.
+- Para habilitarlo en Vercel, crear una cuenta/API key en Twelve Data y agregar en Vercel → Settings → Environment Variables la variable `TWELVE_DATA_API_KEY`. No pegar la clave en el chat ni guardarla en GitHub.
+- Después de guardar la variable, volver a desplegar el proyecto. El botón “Actualizar cotizaciones” consultará la fuente.
+- El acceso, la latencia, los símbolos habilitados y los derechos de uso dependen del plan contratado con Twelve Data. La fuente externa no replica necesariamente el precio exacto de IQ Option.
