@@ -10,8 +10,35 @@ if (!token) throw new Error("Falta el secreto TELEGRAM_BOT_TOKEN en GitHub Actio
 
 const response = await fetch(api, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(20000) });
 const payload = await response.json();
-if (!response.ok) throw new Error(payload.error || `Error de cotizaciones HTTP ${response.status}`);
-if (!Array.isArray(payload.candles) || payload.candles.length < 22) throw new Error("No hay suficientes velas cerradas; no se envió señal.");
+if (!response.ok || !Array.isArray(payload.candles) || payload.candles.length < 22) {
+  let state = {};
+  try { state = JSON.parse(await readFile(statePath, "utf8")); } catch {}
+  const now = Date.now();
+  const lastNotice = Date.parse(state.lastUnavailableAt || "");
+  if (!Number.isFinite(lastNotice) || now - lastNotice >= 30 * 60 * 1000) {
+    const reason = payload.error || `La fuente respondió HTTP ${response.status}`;
+    const text = [
+      "⚠️ IA IQ OPTION PRO 3 · DATOS NO DISPONIBLES",
+      "Activo: EUR/USD · Temporalidad: M1",
+      reason,
+      "No se generó ninguna señal. El bot sigue en modo demo y volverá a revisar automáticamente."
+    ].join("\\n");
+    const tg = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text }),
+      signal: AbortSignal.timeout(15000)
+    });
+    const result = await tg.json();
+    if (!tg.ok || !result.ok) throw new Error(result.description || "Telegram rechazó el aviso de datos no disponibles.");
+    state.lastUnavailableAt = new Date(now).toISOString();
+    await writeFile(statePath, JSON.stringify(state, null, 2) + "\\n");
+    console.log("Se envió aviso de datos no disponibles.");
+  } else {
+    console.log("Datos no disponibles; el aviso ya se envió en los últimos 30 minutos.");
+  }
+  process.exit(0);
+}
 
 const closes = payload.candles.map(c => Number(c.close));
 if (closes.some(v => !Number.isFinite(v) || v <= 0)) throw new Error("La fuente devolvió cierres inválidos.");
