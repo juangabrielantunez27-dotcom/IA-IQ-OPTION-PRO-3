@@ -8,7 +8,7 @@ const SYMBOLS = [
 ];
 
 async function telegram(token, method, body) {
-  const response = await fetch(\`https://api.telegram.org/bot\${token}/\${method}\`, {
+  const response = await fetch("https://api.telegram.org/bot" + token + "/" + method, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
@@ -40,8 +40,8 @@ export default async function handler(req, res) {
   try {
     const update = req.body || {};
     const message = update.message || update.edited_message;
-    const chatId = message?.chat?.id;
-    const input = typeof message?.text === "string" ? message.text.trim() : "";
+    const chatId = message && message.chat && message.chat.id;
+    const input = message && typeof message.text === "string" ? message.text.trim() : "";
 
     if (!chatId || String(chatId) !== String(ALLOWED_CHAT_ID) || !input.startsWith("/")) {
       return res.status(200).json({ ok: true });
@@ -69,7 +69,7 @@ export default async function handler(req, res) {
     if (command === "/activos") {
       await reply(token, chatId, [
         "📋 PARES DISPONIBLES · FOREX NORMAL",
-        ...SYMBOLS.map((symbol) => \`• \${symbol}\`),
+        ...SYMBOLS.map((symbol) => "• " + symbol),
         "",
         "Para analizar uno, escribí: /senal EUR/USD",
         "OTC no está disponible en esta fuente gratuita."
@@ -94,7 +94,7 @@ export default async function handler(req, res) {
 
       if (!response.ok || !Array.isArray(payload.candles) || payload.candles.length < 22) {
         await reply(token, chatId, [
-          \`⚠️ No puedo analizar \${symbol} ahora.\`,
+          "⚠️ No puedo analizar " + symbol + " ahora.",
           payload.error || "No hay suficientes velas recientes.",
           "No voy a inventar una señal. Probá nuevamente cuando haya datos."
         ].join("\n"));
@@ -114,13 +114,13 @@ export default async function handler(req, res) {
 
       await reply(token, chatId, [
         signal ? "📊 IA IQ OPTION PRO 3 · SEÑAL DEMO" : "ℹ️ IA IQ OPTION PRO 3 · SIN SEÑAL",
-        \`Activo: \${symbol} · Temporalidad: M1\`,
-        signal ? \`Dirección: \${signal}\` : "No hay una señal suficientemente confirmada.",
-        \`Precio de cierre: \${analysis.last}\`,
-        \`EMA 9: \${analysis.ema9.toFixed(5)} · EMA 21: \${analysis.ema21.toFixed(5)}\`,
-        \`RSI 14: \${analysis.rsi.toFixed(2)}\`,
-        \`Vela cerrada: \${candleAt}\`,
-        \`Fuente: \${payload.source || "fuente externa"}\`,
+        "Activo: " + symbol + " · Temporalidad: M1",
+        signal ? "Dirección: " + signal : "No hay una señal suficientemente confirmada.",
+        "Precio de cierre: " + analysis.last,
+        "EMA 9: " + analysis.ema9.toFixed(5) + " · EMA 21: " + analysis.ema21.toFixed(5),
+        "RSI 14: " + analysis.rsi.toFixed(2),
+        "Vela cerrada: " + candleAt,
+        "Fuente: " + (payload.source || "fuente externa"),
         "Solo práctica. No ejecuta operaciones ni garantiza resultados."
       ].join("\n"));
       return res.status(200).json({ ok: true });
