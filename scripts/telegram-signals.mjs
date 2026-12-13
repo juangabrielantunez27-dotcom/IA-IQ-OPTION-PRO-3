@@ -49,7 +49,26 @@ if (signal) {
   if (!tg.ok || !result.ok) throw new Error(result.description || "Telegram rechazó el mensaje.");
   console.log(`Se envió una señal ${signal} para la vela ${candleAt}.`);
 } else {
-  console.log(`Sin señal confirmada para la vela ${candleAt}.`);
+  const text = [
+    `ℹ️ IA IQ OPTION PRO 3 · SIN SEÑAL`,
+    `Activo: EUR/USD · Temporalidad: M1`,
+    `No hay una señal CALL o PUT suficientemente confirmada en esta vela.`,
+    `Precio de cierre: ${analysis.last}`,
+    `EMA 9: ${analysis.ema9.toFixed(5)} · EMA 21: ${analysis.ema21.toFixed(5)}`,
+    `RSI 14: ${analysis.rsi.toFixed(2)}`,
+    `Vela revisada: ${candleAt}`,
+    `Fuente: ${payload.source || "fuente externa"}`,
+    "El sistema está funcionando en modo demo. No ejecuta operaciones."
+  ].join("\\n");
+  const tg = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ chat_id: chatId, text }),
+    signal: AbortSignal.timeout(15000)
+  });
+  const result = await tg.json();
+  if (!tg.ok || !result.ok) throw new Error(result.description || "Telegram rechazó el aviso de ausencia de señal.");
+  console.log(`Se envió aviso de ausencia de señal para la vela ${candleAt}.`);
 }
 
 state.lastCandleAt = candleAt;
