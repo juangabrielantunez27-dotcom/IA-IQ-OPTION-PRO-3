@@ -51,21 +51,35 @@ async function analyzeSymbol(symbol) {
   const signal = analysis.bullish && analysis.alignment >= 90 ? "CALL"
     : analysis.bearish && analysis.alignment >= 90 ? "PUT" : null;
   const candleAt = payload.lastCandleAt || payload.candles.at(-1).timestamp;
-  return { symbol, signal, analysis, candleAt, source: payload.source || "fuente externa" };
+  const candleCloseAt = Date.parse(candleAt) + 60_000;
+  const now = Date.now();
+  if (!Number.isFinite(candleCloseAt) || now - candleCloseAt > 90_000) {
+    throw new Error("Los datos de la última vela están demorados. No se dará una hora de entrada con datos viejos.");
+  }
+  const entryAt = Math.ceil(now / 60_000) * 60_000;
+  return { symbol, signal, analysis, candleAt, entryAt, source: payload.source || "fuente externa" };
 }
 
 function formatAnalysis(result) {
-  const { symbol, signal, analysis, candleAt, source } = result;
+  const { symbol, signal, analysis, candleAt, entryAt, source } = result;
+  const localTime = (value) => new Intl.DateTimeFormat("es-AR", {
+    timeZone: "America/Argentina/Buenos_Aires",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23"
+  }).format(new Date(value));
   return [
     "📊 " + symbol + " · " + (signal || "SIN SEÑAL"),
     "Temporalidad: M1",
-    signal ? "Dirección: " + signal : "No hay una señal suficientemente confirmada.",
+    signal ? "Dirección: " + signal + (signal === "CALL" ? " · COMPRA" : " · VENTA") : "No hay una señal suficientemente confirmada.",
+    signal ? "🕒 HORA DE ENTRADA (Argentina): " + localTime(entryAt) : null,
+    signal ? "⌛ VENCIMIENTO: 1 minuto después de entrar." : null,
     "Cierre: " + analysis.last,
     "EMA 9: " + analysis.ema9.toFixed(5) + " · EMA 21: " + analysis.ema21.toFixed(5),
     "RSI 14: " + analysis.rsi.toFixed(2),
     "Vela cerrada: " + candleAt,
     "Fuente: " + source
-  ].join("\n");
+  ].filter(Boolean).join("\n");
 }
 
 export default async function handler(req, res) {
