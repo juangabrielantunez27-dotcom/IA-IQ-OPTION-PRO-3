@@ -6,7 +6,6 @@ export default async function handler(req, res) {
   }
 
   const token = process.env.TELEGRAM_BOT_TOKEN;
-  const configuredChatId = process.env.TELEGRAM_CHAT_ID;
   if (!token) {
     return res.status(503).json({ ok: false, error: "Falta configurar TELEGRAM_BOT_TOKEN." });
   }
@@ -22,41 +21,66 @@ export default async function handler(req, res) {
   };
 
   try {
-    let chatId = configuredChatId;
-    const webhook = await telegram("getWebhookInfo");
-    if (webhook.ok && !webhook.result?.url) {
-      const updates = await telegram("getUpdates", { limit: 100, timeout: 0 });
-      if (updates.ok && Array.isArray(updates.result)) {
-        const startUpdate = [...updates.result].reverse().find((update) => {
-          const message = update.message || update.edited_message;
-          return message?.chat?.type === "private" &&
-            typeof message?.text === "string" &&
-            message.text.trim().startsWith("/start");
-        });
-        if (startUpdate) chatId = startUpdate.message?.chat?.id || startUpdate.edited_message?.chat?.id;
-      }
+    const me = await telegram("getMe");
+    if (!me.ok) {
+      return res.status(502).json({
+        ok: false,
+        error: `Telegram rechazó el token: ${String(me.description || "token inválido").slice(0, 140)}. No compartas el token; revisalo directamente en Vercel.`
+      });
     }
 
-    if (!chatId) {
-      return res.status(400).json({
+    const webhook = await telegram("getWebhookInfo");
+    if (!webhook.ok) {
+      return res.status(502).json({
         ok: false,
-        error: "No encontré el chat. Abrí el bot y enviá /start; luego probá de nuevo."
+        error: `No pude comprobar el webhook: ${String(webhook.description || "error de Telegram").slice(0, 140)}.`
+      });
+    }
+    if (webhook.result?.url) {
+      return res.status(409).json({
+        ok: false,
+        error: "Este bot tiene un webhook activo y no puedo leer /start mediante getUpdates. No cambié esa configuración."
+      });
+    }
+
+    const updates = await telegram("getUpdates", { limit: 100, timeout: 0 });
+    if (!updates.ok) {
+      return res.status(502).json({
+        ok: false,
+        error: `Telegram no permitió consultar los mensajes: ${String(updates.description || "error de Telegram").slice(0, 140)}.`
+      });
+    }
+
+    const startUpdate = [...updates.result].reverse().find((update) => {
+      const message = update.message || update.edited_message;
+      return message?.chat?.type === "private" &&
+        typeof message?.text === "string" &&
+        message.text.trim().startsWith("/start");
+    });
+    const message = startUpdate?.message || startUpdate?.edited_message;
+    if (!message?.chat?.id) {
+      return res.status(404).json({
+        ok: false,
+        error: `El token corresponde al bot @${me.result.username}, pero Telegram no muestra un /start pendiente de ese bot. Abrí exactamente t.me/${me.result.username} y enviá /start; después volvé a probar.`
       });
     }
 
     const result = await telegram("sendMessage", {
-      chat_id: chatId,
+      chat_id: message.chat.id,
       text: "✅ IA IQ OPTION PRO 3: conexión con Telegram comprobada. Este bot está en modo de prueba; no ejecuta operaciones."
     });
 
     if (!result.ok) {
-      const reason = typeof result.description === "string"
-        ? result.description.slice(0, 180)
-        : "Telegram no aceptó el mensaje.";
-      return res.status(502).json({ ok: false, error: `Telegram respondió: ${reason}` });
+      return res.status(502).json({
+        ok: false,
+        error: `Telegram identificó el chat, pero rechazó el envío: ${String(result.description || "error de Telegram").slice(0, 140)}.`
+      });
     }
-    return res.status(200).json({ ok: true, message: "Mensaje de prueba enviado." });
+    return res.status(200).json({
+      ok: true,
+      message: `Mensaje enviado correctamente por @${me.result.username}.`
+    });
   } catch {
-    return res.status(502).json({ ok: false, error: "No se pudo conectar con Telegram." });
+    return res.status(502).json({ ok: false, error: "No se pudo conectar con Telegram. Probá nuevamente en unos minutos." });
   }
 }
