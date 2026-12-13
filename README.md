@@ -27,7 +27,7 @@ Panel web de análisis de señales para IQ Option.
 - Motor de cálculo separado en `engine.js`, con pruebas automáticas para EMA, RSI, validación CSV y condiciones de análisis.
 - GitHub Actions ejecuta `npm test` en cada cambio y solicitud de integración.
 - Señales preliminares basadas en tendencia, RSI y cierre respecto a EMA 9; alineación técnica no equivale a probabilidad de acierto.
-- Aún no hay conexión automática a una fuente autorizada de cotizaciones ni integración con Telegram.
+- La conexión de cotizaciones usa provisionalmente el endpoint de gráficos de Yahoo Finance, que no es una API oficial ni una fuente de datos licenciada/garantizada. Puede cambiar, limitar solicitudes o no entregar datos.
 - No se generan señales reales mientras no haya datos de mercado verificables.
 
 ## Reglas de seguridad
