@@ -25,7 +25,7 @@
       <article class="panel signal-panel">
         <div class="panel-head"><div><p class="eyebrow">SEÑAL ACTUAL</p><h3 id="signal-title">ESPERAR</h3></div><span class="tag neutral" id="signal-tag">SIN DATOS REALES</span></div>
         <p class="signal-copy" id="signal-copy">Todavía no hay una fuente de cotizaciones conectada. No se generan señales ficticias.</p>
-        <div class="signal-metrics"><div><span>Temporalidad</span><strong id="timeframe">M1</strong></div><div><span>Confianza</span><strong id="confidence">—</strong></div><div><span>Vela</span><strong id="candle-state">Cerrada requerida</strong></div></div>
+        <div class="signal-metrics"><div><span>Temporalidad</span><strong id="timeframe">M1</strong></div><div><span>Alineación técnica</span><strong id="confidence">—</strong></div><div><span>Velas cargadas</span><strong id="candle-state">0</strong></div></div>
       </article>
 
       <article class="panel">
@@ -42,6 +42,9 @@
         <label for="tf">Temporalidad</label>
         <select id="tf"><option value="M1">M1 · 1 minuto</option><option value="M5">M5 · 5 minutos</option><option value="M15">M15 · 15 minutos</option></select>
         <p class="hint">La duración y la temporalidad deberán coincidir con los datos reales de la fuente conectada.</p>
+        <label for="candle-file">Importar velas CSV</label>
+        <input id="candle-file" type="file" accept=".csv,text/csv" />
+        <p class="hint">Usá un archivo exportado de una fuente fiable con encabezado <code>close</code>. Los datos cargados se analizan en este navegador.</p>
       </article>
 
       <article class="panel">
