@@ -23,7 +23,7 @@ Panel web de análisis de señales para IQ Option.
 - Selector de temporalidad M1, M5 y M15.
 - Indicadores EMA 9, EMA 21 y RSI 14 preparados para cálculo.
 - Registro local de resultados WIN/LOSS.
-- Importación local de velas CSV y cálculo de EMA 9, EMA 21 y RSI 14.
+- Importación local de velas CSV con validación de cierres y, si existe, orden cronológico de las fechas.\n- Motor de cálculo separado en `engine.js`, con pruebas automáticas para EMA, RSI, validación CSV y condiciones de análisis.\n- GitHub Actions ejecuta `npm test` en cada cambio y solicitud de integración.
 - Señales preliminares basadas en tendencia, RSI y cierre respecto a EMA 9; alineación técnica no equivale a probabilidad de acierto.
 - Aún no hay conexión automática a una fuente autorizada de cotizaciones ni integración con Telegram.
 - No se generan señales reales mientras no haya datos de mercado verificables.
