@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calculateEMA, calculateRSI, parseCandlesCSV, analyze } from "../engine.js";
+import { calculateEMA, calculateRSI, parseCandlesCSV, analyze, evaluateSignal } from "../engine.js";
 
 test("EMA devuelve null cuando faltan datos", () => {
   assert.equal(calculateEMA([1, 2], 3), null);
@@ -37,4 +37,18 @@ test("análisis nunca llama señal completa si no se cumplen todos los filtros",
   const data = analyze(Array.from({ length: 30 }, (_, i) => 100 + Math.sin(i) * 0.1));
   assert.ok([0, 80, 100].includes(data.alignment));
   if (data.alignment === 100) assert.ok((data.bullish && data.last > data.ema9) || (data.bearish && data.last < data.ema9));
+});
+
+
+test("el filtro avanzado evita señales en mercado lateral", () => {
+  const result = evaluateSignal(Array(40).fill(1.08));
+  assert.equal(result.signal, null);
+  assert.ok(result.confirmations.some(reason => reason.includes("EMA y RSI")));
+});
+
+test("el filtro avanzado evita perseguir un movimiento sobrecomprado", () => {
+  const rising = Array.from({ length: 40 }, (_, i) => 1.08 + i * 0.0001);
+  const result = evaluateSignal(rising);
+  assert.equal(result.signal, null);
+  assert.ok(result.confirmations.some(reason => reason.includes("sobrecompra")));
 });
