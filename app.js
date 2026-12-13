@@ -67,7 +67,6 @@ function registerBinaryResult(result) {
   pending = null;
   localStorage.removeItem(PENDING_KEY);
   renderResults();
-startCountdown();
   renderPending();
 }
 
@@ -162,6 +161,9 @@ async function loadLiveCandles() {
     document.querySelector(".signal-panel").classList.remove("call", "put");
     $("confidence").textContent = "—";
     $("candle-state").textContent = "0";
+    latestAnalysis = null;
+    latestPrice = null;
+    renderPending();
   } finally {
     button.disabled = false;
     button.textContent = "Actualizar cotizaciones";
@@ -209,3 +211,4 @@ $("candle-file").addEventListener("change", async (event) => {
 });
 
 renderResults();
+startCountdown();
