@@ -50,6 +50,21 @@ async function analyzeSymbol(symbol) {
   const analysis = analyze(closes);
   const signal = analysis.bullish && analysis.alignment >= 90 ? "CALL"
     : analysis.bearish && analysis.alignment >= 90 ? "PUT" : null;
+
+  // Puntaje de confluencia técnica; no es una probabilidad estadística de acierto.
+  const recent = closes.slice(-6);
+  const recentMoves = recent.slice(1).map((value, index) => value - recent[index]);
+  const averageMove = recentMoves.reduce((sum, value) => sum + Math.abs(value), 0) / Math.max(recentMoves.length, 1);
+  const direction = signal === "CALL" ? 1 : -1;
+  const emaGapScore = averageMove > 0 ? Math.min(1, Math.abs(analysis.ema9 - analysis.ema21) / averageMove) * 30 : 0;
+  const rsiDistance = signal ? (signal === "CALL" ? analysis.rsi - 50 : 50 - analysis.rsi) : 0;
+  const rsiScore = Math.max(0, Math.min(1, rsiDistance / 20)) * 30;
+  const priceDistance = signal ? (analysis.last - analysis.ema9) * direction : 0;
+  const priceScore = averageMove > 0 ? Math.max(0, Math.min(1, priceDistance / averageMove)) * 20 : 0;
+  const alignedMoves = signal ? recentMoves.filter((move) => move * direction > 0).length : 0;
+  const momentumScore = alignedMoves / Math.max(recentMoves.length, 1) * 20;
+  const technicalStrength = signal ? Math.round(emaGapScore + rsiScore + priceScore + momentumScore) : null;
+
   const candleAt = payload.lastCandleAt || payload.candles.at(-1).timestamp;
   const candleCloseAt = Date.parse(candleAt) + 60_000;
   const now = Date.now();
@@ -57,11 +72,11 @@ async function analyzeSymbol(symbol) {
     throw new Error("Los datos de la última vela están demorados. No se dará una hora de entrada con datos viejos.");
   }
   const entryAt = Math.ceil(now / 60_000) * 60_000;
-  return { symbol, signal, analysis, candleAt, entryAt, source: payload.source || "fuente externa" };
+  return { symbol, signal, analysis, technicalStrength, candleAt, entryAt, source: payload.source || "fuente externa" };
 }
 
 function formatAnalysis(result) {
-  const { symbol, signal, analysis, candleAt, entryAt, source } = result;
+  const { symbol, signal, analysis, technicalStrength, candleAt, entryAt, source } = result;
   const localTime = (value) => new Intl.DateTimeFormat("es-AR", {
     timeZone: "America/Argentina/Buenos_Aires",
     hour: "2-digit",
@@ -72,6 +87,8 @@ function formatAnalysis(result) {
     "📊 " + symbol + " · " + (signal || "SIN SEÑAL"),
     "Temporalidad: M1",
     signal ? "Dirección: " + signal + (signal === "CALL" ? " · COMPRA" : " · VENTA") : "No hay una señal suficientemente confirmada.",
+    signal ? "📈 Fuerza técnica estimada: " + technicalStrength + "/100" : null,
+    signal ? "ℹ️ Puntaje de indicadores; no es probabilidad real de acierto." : null,
     signal ? "🕒 HORA DE ENTRADA (Argentina): " + localTime(entryAt) : null,
     signal ? "⌛ VENCIMIENTO: 1 minuto después de entrar." : null,
     "Cierre: " + analysis.last,
