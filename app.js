@@ -26,7 +26,7 @@ async function loadLiveCandles() {
   button.textContent = "Conectando...";
   $("market-status").textContent = "Consultando fuente de cotizaciones...";
   try {
-    const symbol = $("pair").value.trim().toUpperCase().replace(/\\s+/g, "");
+    const symbol = $("pair").value.trim().toUpperCase().replaceAll(" ", "");
     const timeframe = $("tf").value;
     const response = await fetch(`/api/candles?symbol=${encodeURIComponent(symbol)}&timeframe=${encodeURIComponent(timeframe)}`);
     const payload = await response.json();
