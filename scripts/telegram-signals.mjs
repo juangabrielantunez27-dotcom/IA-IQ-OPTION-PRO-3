@@ -22,7 +22,7 @@ if (!response.ok || !Array.isArray(payload.candles) || payload.candles.length < 
       "Activo: EUR/USD · Temporalidad: M1",
       reason,
       "No se generó ninguna señal. El bot sigue en modo demo y volverá a revisar automáticamente."
-    ].join("\\n");
+    ].join("\n");
     const tg = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -32,7 +32,7 @@ if (!response.ok || !Array.isArray(payload.candles) || payload.candles.length < 
     const result = await tg.json();
     if (!tg.ok || !result.ok) throw new Error(result.description || "Telegram rechazó el aviso de datos no disponibles.");
     state.lastUnavailableAt = new Date(now).toISOString();
-    await writeFile(statePath, JSON.stringify(state, null, 2) + "\\n");
+    await writeFile(statePath, JSON.stringify(state, null, 2) + "\n");
     console.log("Se envió aviso de datos no disponibles.");
   } else {
     console.log("Datos no disponibles; el aviso ya se envió en los últimos 30 minutos.");
@@ -86,7 +86,7 @@ if (signal) {
     `Vela revisada: ${candleAt}`,
     `Fuente: ${payload.source || "fuente externa"}`,
     "El sistema está funcionando en modo demo. No ejecuta operaciones."
-  ].join("\\n");
+  ].join("\n");
   const tg = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: "POST",
     headers: { "content-type": "application/json" },
