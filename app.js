@@ -1,3 +1,5 @@
+import { parseCandlesCSV, analyze } from "./engine.js";
+
 const STORAGE_KEY = "ia-iq-option-pro-3-results";
 const $ = (id) => document.getElementById(id);
 
@@ -21,60 +23,6 @@ $("win-btn").addEventListener("click", () => { results.wins += 1; renderResults(
 $("loss-btn").addEventListener("click", () => { results.losses += 1; renderResults(); });
 $("tf").addEventListener("change", (event) => { $("timeframe").textContent = event.target.value; });
 $("pair").addEventListener("input", (event) => { event.target.value = event.target.value.toUpperCase(); });
-
-function calculateEMA(values, period) {
-  if (!Array.isArray(values) || values.length < period) return null;
-  const multiplier = 2 / (period + 1);
-  let ema = values.slice(0, period).reduce((sum, value) => sum + value, 0) / period;
-  for (const value of values.slice(period)) ema = (value - ema) * multiplier + ema;
-  return ema;
-}
-
-function calculateRSI(values, period = 14) {
-  if (!Array.isArray(values) || values.length <= period) return null;
-  let gains = 0, losses = 0;
-  for (let i = 1; i <= period; i++) {
-    const change = values[i] - values[i - 1];
-    if (change > 0) gains += change; else losses -= change;
-  }
-  let averageGain = gains / period, averageLoss = losses / period;
-  for (let i = period + 1; i < values.length; i++) {
-    const change = values[i] - values[i - 1];
-    averageGain = (averageGain * (period - 1) + Math.max(change, 0)) / period;
-    averageLoss = (averageLoss * (period - 1) + Math.max(-change, 0)) / period;
-  }
-  if (averageLoss === 0) return averageGain === 0 ? 50 : 100;
-  return 100 - 100 / (1 + averageGain / averageLoss);
-}
-
-function parseCandlesCSV(text) {
-  const lines = text.trim().split(/\r?\n/).filter(Boolean);
-  if (lines.length < 23) throw new Error("Necesitamos al menos 22 velas para calcular EMA 21 y RSI 14.");
-  const headers = lines[0].split(",").map(v => v.trim().toLowerCase().replace(/^"|"$/g, ""));
-  const closeIndex = headers.indexOf("close");
-  if (closeIndex < 0) throw new Error('No encuentro la columna "close" en el CSV.');
-  const values = lines.slice(1).map((line, i) => {
-    const cols = line.split(",");
-    const raw = (cols[closeIndex] || "").trim().replace(/^"|"$/g, "").replace(",", ".");
-    const value = Number(raw);
-    if (!Number.isFinite(value) || value <= 0) throw new Error(`El cierre de la fila ${i + 2} no es válido.`);
-    return value;
-  });
-  if (values.length > 5000) throw new Error("El archivo supera el límite de 5.000 velas.");
-  return values;
-}
-
-function analyze(closes) {
-  const ema9 = calculateEMA(closes, 9);
-  const ema21 = calculateEMA(closes, 21);
-  const rsi = calculateRSI(closes, 14);
-  if ([ema9, ema21, rsi].some(v => v === null)) throw new Error("Faltan velas para completar los indicadores.");
-  const last = closes[closes.length - 1];
-  const bullish = ema9 > ema21 && rsi > 50;
-  const bearish = ema9 < ema21 && rsi < 50;
-  const aligned = bullish ? (last > ema9 ? 100 : 80) : bearish ? (last < ema9 ? 100 : 80) : 0;
-  return { ema9, ema21, rsi, last, bullish, bearish, alignment: aligned };
-}
 
 function showAnalysis(data, count) {
   $("ema9").textContent = data.ema9.toFixed(5);
