@@ -15,6 +15,61 @@ function loadResults() {
 }
 
 let results = loadResults();
+const PENDING_KEY = "ia-iq-option-pro-3-pending-binary";
+let pending = null;
+let latestAnalysis = null;
+let latestPrice = null;
+let countdownTimer = null;
+try { pending = JSON.parse(localStorage.getItem(PENDING_KEY)) || null; } catch { pending = null; }
+
+function renderPending() {
+  const start = $("start-binary");
+  const status = $("binary-status");
+  const direction = $("binary-direction");
+  const entry = $("binary-entry");
+  const countdown = $("binary-countdown");
+  if (!pending) {
+    direction.textContent = "—"; entry.textContent = "—"; countdown.textContent = "—";
+    status.textContent = latestAnalysis?.signal
+      ? "Señal confirmada. Podés registrar una entrada de práctica."
+      : "Esperando una señal CALL o PUT confirmada.";
+    start.disabled = !latestAnalysis?.signal || !Number.isFinite(latestPrice);
+    start.textContent = "Registrar entrada de demo";
+    $("win-btn").disabled = true; $("loss-btn").disabled = true;
+    return;
+  }
+  direction.textContent = pending.direction;
+  entry.textContent = Number(pending.entry).toFixed(5);
+  const remaining = Math.max(0, Math.ceil((pending.expiresAt - Date.now()) / 1000));
+  countdown.textContent = remaining ? remaining + " s" : "Vencida";
+  status.textContent = remaining
+    ? `Entrada ${pending.pair} registrada. Esperá el vencimiento de 1 minuto.`
+    : "Vencimiento cumplido. Revisá IQ Option y registrá el resultado real.";
+  start.disabled = true;
+  start.textContent = "Hay una operación pendiente";
+  $("win-btn").disabled = remaining > 0;
+  $("loss-btn").disabled = remaining > 0;
+  localStorage.setItem(PENDING_KEY, JSON.stringify(pending));
+}
+
+function startCountdown() {
+  if (countdownTimer) clearInterval(countdownTimer);
+  renderPending();
+  if (pending) countdownTimer = setInterval(() => {
+    renderPending();
+    if (Date.now() >= pending.expiresAt) clearInterval(countdownTimer);
+  }, 1000);
+}
+
+function registerBinaryResult(result) {
+  if (!pending || Date.now() < pending.expiresAt) return;
+  results[result === "WIN" ? "wins" : "losses"] += 1;
+  pending = null;
+  localStorage.removeItem(PENDING_KEY);
+  renderResults();
+startCountdown();
+  renderPending();
+}
 
 function renderResults() {
   $("wins").textContent = String(results.wins);
@@ -40,6 +95,9 @@ function showAnalysis(data, count) {
   $("confidence").textContent = `${data.alignment}/100`;
   $("candle-state").textContent = String(count);
 
+  latestAnalysis = { signal: data.bullish && data.alignment >= 90 ? "CALL" : data.bearish && data.alignment >= 90 ? "PUT" : null };
+  latestPrice = data.last;
+  renderPending();
   const card = document.querySelector(".signal-panel");
   card.classList.remove("call", "put");
 
@@ -111,14 +169,19 @@ async function loadLiveCandles() {
 }
 
 $("live-btn").addEventListener("click", loadLiveCandles);
-$("win-btn").addEventListener("click", () => {
-  results.wins += 1;
-  renderResults();
+$("start-binary").addEventListener("click", () => {
+  if (!latestAnalysis?.signal || !Number.isFinite(latestPrice) || pending) return;
+  pending = {
+    direction: latestAnalysis.signal,
+    entry: latestPrice,
+    pair: $("pair").value.trim().toUpperCase(),
+    enteredAt: Date.now(),
+    expiresAt: Date.now() + 60000
+  };
+  startCountdown();
 });
-$("loss-btn").addEventListener("click", () => {
-  results.losses += 1;
-  renderResults();
-});
+$("win-btn").addEventListener("click", () => registerBinaryResult("WIN"));
+$("loss-btn").addEventListener("click", () => registerBinaryResult("LOSS"));
 $("tf").addEventListener("change", (event) => {
   $("timeframe").textContent = event.target.value;
 });
