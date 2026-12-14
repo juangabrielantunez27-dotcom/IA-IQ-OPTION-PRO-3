@@ -185,7 +185,7 @@ function panelMarkup(market = "turbo-options", minutes = 1, asset = "EUR/USD", p
   if (safePage > 0) navigation.push({ text: "⬅️ Anteriores", callback_data: "v|" + market + "|" + minutes + "|" + encodeURIComponent(asset) + "|" + (safePage - 1) });
   navigation.push({ text: "Activos " + (safePage + 1) + "/" + totalPages, callback_data: "v|" + market + "|" + minutes + "|" + encodeURIComponent(asset) + "|" + safePage });
   if (safePage < totalPages - 1) navigation.push({ text: "Siguientes ➡️", callback_data: "v|" + market + "|" + minutes + "|" + encodeURIComponent(asset) + "|" + (safePage + 1) });
-  return { inline_keyboard: [marketButtons, minuteButtons.slice(0, 4), minuteButtons.slice(4), ...assetRows, navigation, [{ text: "⏱ MINUTOS PERSONALIZADOS", callback_data: "c|" + market + "|" + minutes + "|" + encodeURIComponent(asset) + "|" + safePage }], [{ text: "📊 GENERAR SEÑAL", callback_data: "g|" + market + "|" + minutes + "|" + encodeURIComponent(asset) }]] };
+  return { inline_keyboard: [[{ text: "🚀 ABRIR ROBOT EN PANTALLA COMPLETA", web_app: { url: BASE_URL } }], marketButtons, minuteButtons.slice(0, 4), minuteButtons.slice(4), ...assetRows, navigation, [{ text: "⏱ MINUTOS PERSONALIZADOS", callback_data: "c|" + market + "|" + minutes + "|" + encodeURIComponent(asset) + "|" + safePage }], [{ text: "📊 GENERAR SEÑAL", callback_data: "g|" + market + "|" + minutes + "|" + encodeURIComponent(asset) }]] };
 }
 function panelText(market = "turbo-options", minutes = 1, asset = "EUR/USD", page = 0, totalAssets = 0) {
   return ["🤖 IA IQ OPTION PRO 3", "", "⚙️ PANEL DE CONTROL", "Mercado: " + MARKET_LABELS[market], "Activo: " + asset, "Duración solicitada: " + minutes + " minuto(s)", "Activos disponibles consultados: " + totalAssets, "", "Elegí el mercado y el activo de la lista de IQ Option.", "Para usar otra duración, tocá MINUTOS PERSONALIZADOS y enviá /senal ACTIVO MINUTOS (por ejemplo: /senal EUR/USD 7).", "El análisis usa velas M1 y comunica el vencimiento real disponible en IQ Option.", "", "🔒 Solo señales: no abre operaciones."].join("\n");
@@ -254,7 +254,15 @@ export default async function handler(req, res) {
         const assets = await getAssets("turbo-options");
         const assetNames = assets.filter((item) => item.is_open !== false).map((item) => item.name);
         const selected = assetNames.includes("EUR/USD") ? "EUR/USD" : (assetNames[0] || "EUR/USD");
-        await telegram(token, "sendMessage", { chat_id: chatId, text: panelText("turbo-options", 1, selected, 0, assetNames.length), reply_markup: panelMarkup("turbo-options", 1, selected, 0, assetNames) });
+        try {
+          await telegram(token, "setChatMenuButton", {
+            chat_id: chatId,
+            menu_button: { type: "web_app", text: "Abrir robot", web_app: { url: BASE_URL } }
+          });
+        } catch (menuError) {
+          console.error("Telegram Mini App menu button setup:", menuError.message);
+        }
+        await telegram(token, "sendMessage", { chat_id: chatId, text: panelText("turbo-options", 1, selected, 0, assetNames.length) + "\n\n🚀 Tocá ABRIR ROBOT para entrar al panel completo.", reply_markup: panelMarkup("turbo-options", 1, selected, 0, assetNames) });
       } catch (error) {
         await reply(token, chatId, "⚠️ No pude cargar los activos desde IQ Option. " + (error.message || "Probá nuevamente."));
       }
