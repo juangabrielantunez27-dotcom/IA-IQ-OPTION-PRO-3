@@ -11,6 +11,7 @@ let latest = null;
 let allAssets = [];
 let voiceEnabled = false;
 let lastSpokenSignal = "";
+let currentVoiceAudio = null;
 let stats = {wins:0,losses:0};
 try { const saved=JSON.parse(localStorage.getItem("iqpro3-mini-stats")); if(saved&&Number.isInteger(saved.wins)&&Number.isInteger(saved.losses)) stats=saved; } catch {}
 
@@ -23,31 +24,22 @@ function setRobotMood(mood,label){
   $("android-state").textContent=label||({call:"SEÑAL CALL DETECTADA",put:"SEÑAL PUT DETECTADA",analyzing:"ANALIZANDO MERCADO"}[mood]||"LISTO PARA ANALIZAR");
 }
 function fmt(value){ return Number(value).toFixed(5); }
-function speakRobot(message){
-  const synth = window.speechSynthesis;
+async function speakRobot(message){
   if(!voiceEnabled) return;
-  if(!synth || typeof SpeechSynthesisUtterance === "undefined"){
-    setStatus("Este navegador de Telegram no admite voz automática. Abrí el robot en Chrome para probarla.");
-    return;
-  }
   try {
-    synth.cancel();
-    const utterance = new SpeechSynthesisUtterance(message);
-    utterance.lang = "es-419";
-    utterance.rate = 0.96;
-    utterance.pitch = 0.78;
-    const voices = synth.getVoices();
-    const spanish = voices.filter(v => /^es([_-]|$)/i.test(v.lang));
-    const voice = spanish.find(v => /es-MX|es-419|es-US/i.test(v.lang)) || spanish[0];
-    if(voice) utterance.voice = voice;
-    utterance.onstart = () => setStatus("🔊 Voz activada · el asistente está hablando.");
-    utterance.onend = () => setStatus("✓ Voz lista · podés seguir usando el robot.");
-    utterance.onerror = (event) => setStatus("No se pudo reproducir la voz (" + (event.error || "error de audio") + "). Revisá el motor de texto a voz de Android.");
-    synth.speak(utterance);
-    if(typeof synth.resume === "function") synth.resume();
-  } catch(error) {
-    setStatus("No se pudo iniciar la voz: " + error.message);
-  }
+    if(currentVoiceAudio){currentVoiceAudio.pause();currentVoiceAudio=null;}
+    setStatus("🎙️ Preparando voz Efrayn…");
+    const response=await fetch("/api/speech",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({text:message})});
+    if(!response.ok){let detail="No se pudo generar el audio.";try{const data=await response.json();detail=data.error||detail;}catch{}throw new Error(detail);}
+    const audioBlob=await response.blob();
+    const audioUrl=URL.createObjectURL(audioBlob);
+    const audio=new Audio(audioUrl);
+    currentVoiceAudio=audio;
+    audio.onplay=()=>setStatus("🔊 Voz Efrayn activada · asistente hablando.");
+    audio.onended=()=>{URL.revokeObjectURL(audioUrl);if(currentVoiceAudio===audio)currentVoiceAudio=null;setStatus("✓ Voz Efrayn lista.");};
+    audio.onerror=()=>{URL.revokeObjectURL(audioUrl);if(currentVoiceAudio===audio)currentVoiceAudio=null;setStatus("No se pudo reproducir el audio. Revisá el navegador.");};
+    await audio.play();
+  } catch(error) { setStatus("⚠️ Voz Efrayn: "+error.message); }
 }
 function renderSignal(result, payload){
   const card=$("signal-card"); card.classList.remove("call","put","neutral");
@@ -136,7 +128,7 @@ async function analyzeNow(){
 }
 $("market").addEventListener("change",()=>{$("asset-search").value="";setRobotMood("analyzing","BUSCANDO MERCADOS");loadAssets();});
 $("asset-search").addEventListener("input",renderAssetOptions);
-$("voice-toggle").addEventListener("click",()=>{voiceEnabled=!voiceEnabled;$("voice-toggle").textContent=voiceEnabled?"🔊 VOZ ACTIVADA":"🔇 ACTIVAR VOZ";$("voice-toggle").classList.toggle("voice-on",voiceEnabled);if(voiceEnabled)speakRobot("¡Hola! Soy tu asistente de análisis. ¡Vamos con todo, pero siempre con cuidado!");else if("speechSynthesis" in window)window.speechSynthesis.cancel();});
+$("voice-toggle").addEventListener("click",()=>{voiceEnabled=!voiceEnabled;$("voice-toggle").textContent=voiceEnabled?"🔊 VOZ ACTIVADA":"🔇 ACTIVAR VOZ";$("voice-toggle").classList.toggle("voice-on",voiceEnabled);if(voiceEnabled)speakRobot("¡Hola! Soy tu asistente de análisis. ¡Vamos con todo, pero siempre con cuidado!");else if(currentVoiceAudio){currentVoiceAudio.pause();currentVoiceAudio=null;}});
 $("voice-test").addEventListener("click",()=>{if(!voiceEnabled){voiceEnabled=true;$("voice-toggle").textContent="🔊 VOZ ACTIVADA";$("voice-toggle").classList.add("voice-on");}speakRobot("¡Vamos! Preparado para analizar el mercado. ¡La paciencia también es parte de la estrategia!");});
 $("analyze").addEventListener("click",analyzeNow);
 $("win-btn").addEventListener("click",()=>{if(!latest?.signal)return;stats.wins++;renderStats();$("win-btn").disabled=true;$("loss-btn").disabled=true;setStatus("WIN registrado manualmente.");});
