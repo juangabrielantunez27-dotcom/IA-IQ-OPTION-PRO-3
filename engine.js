@@ -164,13 +164,11 @@ export function evaluateSignal(closes, mode = "impulso", candles = []) {
   if (Array.isArray(mode)) {
     const selected = [...new Set(mode)].filter(item => ["impulso", "reversion", "ruptura", "auto"].includes(item));
     if (!selected.length) throw new Error("Seleccioná al menos una estrategia.");
-    if (selected.includes("auto")) {
-      const automatic = evaluateSignal(closes, "auto", candles);
-      return { ...automatic, confirmations: [...automatic.confirmations, "Modo combinado: " + selected.map(item => item.toUpperCase()).join(" + ")] };
-    }
-    if (selected.length === 1) return evaluateSignal(closes, selected[0], candles);
+    const concreteModes = selected.filter(item => item !== "auto");
+    if (!concreteModes.length) return evaluateSignal(closes, "auto", candles);
+    if (concreteModes.length === 1 && selected.length === 1) return evaluateSignal(closes, concreteModes[0], candles);
     const analysis = analyze(closes);
-    const results = selected.map(item => item === "impulso"
+    const results = concreteModes.map(item => item === "impulso"
       ? evaluateImpulse(closes, analysis)
       : item === "reversion"
         ? evaluateReversal(closes, analysis)
@@ -179,12 +177,19 @@ export function evaluateSignal(closes, mode = "impulso", candles = []) {
     const puts = results.filter(result => result.signal === "PUT");
     const consensus = calls.length >= 2 ? calls : puts.length >= 2 ? puts : [];
     const signal = consensus.length >= 2 ? consensus[0].signal : null;
-    const technicalStrength = signal
-      ? Math.round(consensus.reduce((sum, result) => sum + result.technicalStrength, 0) / consensus.length)
+    const opportunity = !signal && calls.length === 1 ? "CALL" : !signal && puts.length === 1 ? "PUT" : null;
+    const strengthGroup = consensus.length ? consensus : opportunity ? (calls.length ? calls : puts) : [];
+    const technicalStrength = strengthGroup.length
+      ? Math.round(strengthGroup.reduce((sum, result) => sum + result.technicalStrength, 0) / strengthGroup.length)
       : 0;
     const confirmations = results.map(result => result.mode.toUpperCase() + ": " + (result.signal || "sin confirmación"));
-    confirmations.push(signal ? "Coincidencia de " + consensus.length + " estrategias a favor de " + signal : "Sin coincidencia suficiente entre las estrategias seleccionadas");
-    return { ...analysis, signal, technicalStrength, confirmations, strategies: results, mode: "combinado" };
+    confirmations.push(signal
+      ? "Confirmación fuerte: coinciden " + consensus.length + " estrategias a favor de " + signal
+      : opportunity
+        ? "Oportunidad detectada: " + opportunity + " tiene el apoyo de una estrategia; falta una segunda confirmación."
+        : "Sin dirección clara: las estrategias no coinciden.");
+    if (selected.includes("auto")) confirmations.push("AUTO acompaña el análisis combinado sin duplicar el voto de las estrategias.");
+    return { ...analysis, signal, opportunity, technicalStrength, confirmations, strategies: results, mode: "combinado" };
   }
   const analysis = analyze(closes);
   if (mode === "impulso") return evaluateImpulse(closes, analysis);
@@ -200,17 +205,21 @@ export function evaluateSignal(closes, mode = "impulso", candles = []) {
     const puts = results.filter(result => result.signal === "PUT");
     const consensus = calls.length >= 2 ? calls : puts.length >= 2 ? puts : [];
     const signal = consensus.length >= 2 ? consensus[0].signal : null;
-    const technicalStrength = signal
-      ? Math.round(consensus.reduce((sum, result) => sum + result.technicalStrength, 0) / consensus.length)
+    const opportunity = !signal && calls.length === 1 ? "CALL" : !signal && puts.length === 1 ? "PUT" : null;
+    const strengthGroup = consensus.length ? consensus : opportunity ? (calls.length ? calls : puts) : [];
+    const technicalStrength = strengthGroup.length
+      ? Math.round(strengthGroup.reduce((sum, result) => sum + result.technicalStrength, 0) / strengthGroup.length)
       : 0;
     const confirmations = results.map(result => {
       const label = result.mode === "impulso" ? "Impulso" : result.mode === "reversion" ? "Reversión" : "Ruptura";
       return label + ": " + (result.signal || "sin confirmación");
     });
     confirmations.push(signal
-      ? "Consenso de " + consensus.length + " estrategias a favor de " + signal
-      : "AUTO espera coincidencia de al menos dos estrategias");
-    return { ...analysis, signal, technicalStrength, confirmations, strategies: results, mode: "auto" };
+      ? "Confirmación fuerte: coinciden " + consensus.length + " estrategias a favor de " + signal
+      : opportunity
+        ? "Oportunidad detectada: " + opportunity + " tiene el apoyo de una estrategia; falta una segunda confirmación."
+        : "AUTO no encuentra todavía una dirección clara.");
+    return { ...analysis, signal, opportunity, technicalStrength, confirmations, strategies: results, mode: "auto" };
   }
   throw new Error("Modalidad de análisis no válida.");
 }
