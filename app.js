@@ -93,7 +93,7 @@ function renderSignal(result, payload){
   $("rsi-note").textContent=result.rsi>=70?"Zona alta":result.rsi<=30?"Zona baja":result.rsi>50?"Sobre 50":"Bajo 50";
   $("confirmations").textContent=(result.confirmations||[]).map(x=>"• "+x).join("   ");
   if(signal && signal !== lastSpokenSignal){
-    const phrase = signal === "CALL" ? "¡Poder al máximo! ¡CALL detectada en " + (payload.symbol || $("asset").value) + "! Puntaje técnico: " + result.technicalStrength + " de 100. Mantené la concentración y revisá el vencimiento. ¡Vamos con todo!" : "¡Atención, guerrero! ¡PUT detectada en " + (payload.symbol || $("asset").value) + "! Puntaje técnico: " + result.technicalStrength + " de 100. Revisá las condiciones con calma antes de decidir. ¡集中 y estrategia!";
+    const phrase = signal === "CALL" ? "¡Poder al máximo! ¡CALL detectada en " + (payload.symbol || $("asset").value) + "! Puntaje técnico: " + result.technicalStrength + " de 100. Mantené la concentración y revisá el vencimiento. ¡Vamos con todo!" : "¡Atención, guerrero! ¡PUT detectada en " + (payload.symbol || $("asset").value) + "! Puntaje técnico: " + result.technicalStrength + " de 100. Revisá las condiciones con calma antes de decidir. ¡Concentración y estrategia!";
     speakRobot(phrase); lastSpokenSignal = signal;
   } else if(!signal){ lastSpokenSignal = ""; speakRobot("¡Alto ahí! Todavía no hay una señal suficientemente clara. Paciencia, guerrero. Esperemos el momento adecuado."); }
 }
