@@ -1,29 +1,27 @@
 # IA-IQ-OPTION-PRO-3
 
-Panel web de análisis técnico en modo demo. Esta versión no se conecta a la cuenta de IQ Option ni ejecuta operaciones.
+Bot de Telegram y panel de análisis técnico en modo informativo. El bot responde únicamente cuando el usuario solicita un análisis; no ejecuta operaciones.
 
-## Análisis disponible
-- 10 pares Forex normales: EUR/USD, GBP/USD, USD/JPY, USD/CHF, AUD/USD, USD/CAD, NZD/USD, EUR/GBP, EUR/JPY y GBP/JPY.
-- Temporalidades del panel: M1, M5 y M15.
-- Indicadores: EMA 9, EMA 21 y RSI 14.
-- Telegram responde solamente cuando el usuario solicita un análisis; no hay alertas automáticas programadas.
-- Comandos Telegram: /start, /ayuda, /activos, /senales, /senal y /senal EUR/USD (se puede reemplazar por otro par de la lista).
-- /senales analiza los 10 pares Forex normales en M1 y muestra solamente las señales CALL/PUT que cumplen las condiciones configuradas.
-- /senal analiza EUR/USD en M1; /senal GBP/USD analiza el par indicado.
-- La alineación técnica 90/100 indica que se cumplen las condiciones configuradas. No significa 90% de probabilidad de ganar.
+## Instrumentos y análisis
+- 10 pares Forex regulares registrados en la configuración.
+- 14 nombres OTC registrados en la biblioteca local de `iqoptionapi`.
+- Comandos Telegram: `/start`, `/ayuda`, `/activos`, `/senales`, `/senal EUR/USD` y `/senal EUR/USD-OTC`.
+- Temporalidad de señales: M1.
+- Indicadores: EMA 9, EMA 21, RSI 14 y momentum reciente.
+- El puntaje técnico 0–100 mide alineación de indicadores; no es una probabilidad de ganar.
 
-## Datos y límites
-- Las cotizaciones provienen de Twelve Data si está configurado y, como respaldo, Yahoo Finance público y no oficial. Pueden retrasarse, faltar o diferir de los precios de IQ Option.
-- El sistema descarta velas que no hayan cerrado y rechaza datos demasiado antiguos.
-- No hay integración OTC gratuita confirmada. Los activos OTC no se deben simular usando precios Forex normales.
-- Se debe comparar cualquier dato con IQ Option antes de usarlo para práctica.
+## Estado de la conexión
+- El endpoint `/api/candles` está cerrado de forma segura y devuelve HTTP 503 hasta que exista una conexión directa, verificada y de solo lectura con IQ Option.
+- No se utilizan Twelve Data, Yahoo Finance ni otros proveedores como sustitutos.
+- Los nombres OTC encontrados en constantes locales no demuestran que un instrumento esté abierto o disponible en tiempo real.
+- La biblioteca `iqoptionapi` examinada es comunitaria y no oficial. Su autenticación y estabilidad no están garantizadas. No introducir credenciales en el repositorio ni en conversaciones.
+- El despliegue serverless de Vercel no mantiene por sí solo una conexión WebSocket Python permanente. La arquitectura de conexión debe resolverse antes de habilitar señales.
 
 ## Seguridad
-- No ejecutar operaciones reales desde esta versión.
-- No solicitar ni almacenar contraseñas de IQ Option.
-- No guardar claves API ni tokens en el repositorio.
+- No hay métodos de compra, venta, apertura, cierre o cancelación de operaciones en el flujo de señales.
+- No solicitar ni almacenar contraseñas, códigos de verificación, cookies o tokens de sesión de IQ Option.
+- No guardar claves ni tokens en el repositorio.
 - Las señales son informativas, no garantizan resultados ni constituyen asesoramiento financiero.
-- El registro de resultados local no modifica las reglas automáticamente.
 
 ## Pruebas
-- Ejecutar `npm test` para validar el motor de indicadores.
+- Ejecutar `npm test` para validar las pruebas disponibles del motor.
