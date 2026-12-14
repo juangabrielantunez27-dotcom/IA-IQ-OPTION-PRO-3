@@ -138,9 +138,17 @@ function renderSignal(result, payload){
   $("result-mode").textContent = selectedModes.length === 4 ? "LAS 4 ESTRATEGIAS" : selectedModes.map(mode => analysisModes[mode].name).join(" + ");
   setRobotMood(direction==="CALL"?"call":direction==="PUT"?"put":"neutral", opportunityOnly ? "OPORTUNIDAD DETECTADA" : undefined);
   card.classList.add(direction==="CALL"?"call":direction==="PUT"?"put":"neutral");
-  $("signal-level").textContent=(Number.isInteger(result.tradeScore)?(result.tradeScore>=5?"🟢 ENTRADA HABILITADA · ":"🟠 ESPERAR · NO COMPRAR NI VENDER · ")+result.tradeScore+"/6":(signal?"🟢 CONFIRMACIÓN FUERTE":opportunityOnly?"🟡 OPORTUNIDAD · FALTA CONFIRMAR":"🟠 SIN DIRECCIÓN CLARA"));
+  $("signal-level").textContent=signal
+    ? "🟢 ENTRADA HABILITADA · "+result.tradeScore+"/6"
+    : Number.isInteger(result.tradeScore)
+      ? "🟠 ESPERAR · NO COMPRAR NI VENDER"
+      : "🟠 SIN DIRECCIÓN CLARA";
   $("signal-title").textContent=signal?(signal==="CALL"?"ALCISTA ↑ CONFIRMADA":"BAJISTA ↓ CONFIRMADA"):opportunityOnly?("OPORTUNIDAD "+(direction==="CALL"?"ALCISTA ↑":"BAJISTA ↓")):"ESPERAR";
-  $("signal-message").textContent=signal?(signal==="CALL"?"🟢 ALCISTA ↑ habilitada: el filtro alcanzó "+result.tradeScore+"/6 condiciones. Revisá el vencimiento y el riesgo antes de decidir.":"🔴 BAJISTA ↓ habilitada: el filtro alcanzó "+result.tradeScore+"/6 condiciones. Revisá el vencimiento y el riesgo antes de decidir."):Number.isInteger(result.tradeScore)?"🟠 "+result.tradeScore+"/6 condiciones. Se necesitan al menos 5/6. NO COMPRAR NI VENDER; esperar un nuevo análisis.":opportunityOnly?(direction==="CALL"?"🟡 Hay indicios alcistas, todavía sin consenso.":"🟡 Hay indicios bajistas, todavía sin consenso."):"🟠 El mercado está mezclado o sin una dirección clara. No se fuerza una señal.";
+  $("signal-message").textContent=signal
+    ? (signal==="CALL"?"🟢 ALCISTA ↑ habilitada: ":"🔴 BAJISTA ↓ habilitada: ")+"la dirección final confirmó "+result.tradeScore+"/6 condiciones sobre velas cerradas. Revisá el vencimiento y el riesgo."
+    : Number.isInteger(result.tradeScore)
+      ? "🟠 Sin dirección confirmada. ALCISTA "+(result.tradeScores?.CALL??0)+"/6 · BAJISTA "+(result.tradeScores?.PUT??0)+"/6. Se necesita una sola dirección con al menos 5/6. NO COMPRAR NI VENDER."
+      : "🟠 El mercado está mezclado o sin una dirección clara. No se fuerza una señal.";
   $("score").innerHTML=result.technicalStrength+'<small>/100</small>';
   $("score-bar").style.width=result.technicalStrength+"%";
   $("result-asset").textContent=payload.symbol||$("asset").value;
@@ -156,7 +164,7 @@ function renderSignal(result, payload){
   $("ema9-note").textContent=result.ema9>result.ema21?"Por encima de EMA 21":result.ema9<result.ema21?"Por debajo de EMA 21":"Sin diferencia";
   $("ema21-note").textContent=result.ema9>result.ema21?"Sesgo alcista":result.ema9<result.ema21?"Sesgo bajista":"Neutral";
   $("rsi-note").textContent=result.rsi>=70?"Zona alta":result.rsi<=30?"Zona baja":result.rsi>50?"Sobre 50":"Bajo 50";
-  $("confirmations").textContent=(result.confirmations||[]).map(x=>"• "+x).join("   ");
+  $("confirmations").textContent=(result.candleAudit||[]).concat(result.confirmations||[]).map(x=>"• "+x).join("   ");
   const speechKey=signal?"CONFIRMADA-"+signal:opportunityOnly?"OPORTUNIDAD-"+direction:"";
   if(speechKey && speechKey !== lastSpokenSignal){
     const phrase = opportunityOnly
@@ -235,7 +243,13 @@ function applyTradeGate(result, closes, candles = []) {
     : putScore >= 5 && putScore > callScore ? "PUT" : null;
   const bestScore = Math.max(callScore, putScore);
   result.tradeScore = winner ? bestScore : bestScore;
+  result.tradeScores = { CALL: callScore, PUT: putScore };
   result.tradeDirection = winner;
+  result.candleAudit = [
+    "Velas recibidas: "+candles.length+" · orden cronológico verificado en servidor.",
+    "Última vela cerrada: "+(candle.to ? new Date(candle.to).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",second:"2-digit"}) : "hora no disponible")+
+      " · "+(validCandle ? (candleClose>candleOpen?"cuerpo alcista":candleClose<candleOpen?"cuerpo bajista":"cuerpo neutro") : "OHLC incompleto")+"."
+  ];
   result.signal = winner;
   result.opportunity = null;
   result.confirmations = [
