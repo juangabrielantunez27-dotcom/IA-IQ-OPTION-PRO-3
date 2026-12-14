@@ -39,7 +39,34 @@ async function speakRobot(message){
     audio.onended=()=>{URL.revokeObjectURL(audioUrl);if(currentVoiceAudio===audio)currentVoiceAudio=null;setStatus("✓ Voz Efrayn lista.");};
     audio.onerror=()=>{URL.revokeObjectURL(audioUrl);if(currentVoiceAudio===audio)currentVoiceAudio=null;setStatus("No se pudo reproducir el audio. Revisá el navegador.");};
     await audio.play();
-  } catch(error) { setStatus("⚠️ Voz Efrayn: "+error.message); }
+  } catch(error) {
+    // Fallback gratuito del navegador cuando ElevenLabs no permite generar audio.
+    try {
+      if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
+        throw new Error("Este navegador no ofrece voz integrada. Probá abrir el robot en Chrome.");
+      }
+      const synth = window.speechSynthesis;
+      synth.cancel();
+      const utterance = new SpeechSynthesisUtterance(message);
+      const voices = synth.getVoices();
+      const spanishVoices = voices.filter(v => /^es(-|_)/i.test(v.lang));
+      const preferred = spanishVoices.find(v => /argentina|argentina|mexico|latin/i.test(v.name + " " + v.lang)) || spanishVoices[0];
+      if (preferred) {
+        utterance.voice = preferred;
+        utterance.lang = preferred.lang;
+      } else {
+        utterance.lang = "es-AR";
+      }
+      utterance.rate = 1.08;
+      utterance.pitch = 0.88;
+      utterance.onstart = () => setStatus("🔊 Voz gratuita del dispositivo activada.");
+      utterance.onend = () => setStatus("✓ Voz del dispositivo lista.");
+      utterance.onerror = () => setStatus("⚠️ El dispositivo no pudo reproducir la voz. Probá en Chrome.");
+      synth.speak(utterance);
+    } catch(fallbackError) {
+      setStatus("⚠️ No se pudo activar la voz: " + fallbackError.message);
+    }
+  }
 }
 function renderSignal(result, payload){
   const card=$("signal-card"); card.classList.remove("call","put","neutral");
