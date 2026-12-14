@@ -86,3 +86,9 @@
 @keyframes analyze-orange-glow{0%,100%{box-shadow:0 0 0 7px #ff9b3022,0 0 25px #ff982e77,0 0 48px #e96b1644,inset 0 3px 12px #ffffff66}50%{box-shadow:0 0 0 10px #ff9b3044,0 0 40px #ff982ecc,0 0 72px #e96b1688,inset 0 3px 16px #ffffff88}}
 @keyframes analyze-green-glow{0%,100%{box-shadow:0 0 0 7px #29f39a22,0 0 25px #29f39a77,0 0 48px #16c77b44,inset 0 3px 12px #ffffff66}50%{box-shadow:0 0 0 10px #29f39a44,0 0 40px #29f39acc,0 0 72px #16c77b88,inset 0 3px 16px #ffffff88}}
 @keyframes analyze-red-glow{0%,100%{box-shadow:0 0 0 7px #ff526d22,0 0 25px #ff526d77,0 0 48px #e52e5544,inset 0 3px 12px #ffffff66}50%{box-shadow:0 0 0 10px #ff526d44,0 0 40px #ff526dcc,0 0 72px #e52e5588,inset 0 3px 16px #ffffff88}}
+
+
+/* Niveles de lectura: oportunidad temprana y confirmación por consenso */
+.signal-level{display:inline-flex;align-items:center;margin:2px 0 10px;padding:7px 11px;border:1px solid #8a642b;border-radius:999px;background:#3a2a13;color:#ffd27a;font-size:9px;font-weight:900;letter-spacing:.07em}
+.signal-card.call .signal-level{border-color:#23895e;background:#10372c;color:#8bffca}
+.signal-card.put .signal-level{border-color:#9d354b;background:#3a1828;color:#ff9aaa}
