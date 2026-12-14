@@ -109,20 +109,34 @@ export async function getIqCandles(market, assetId, timeframe = "M1") {
     const data = await callReadTool("get_candles", { asset_id: assetId, size, count: 100 });
     if (!Array.isArray(data.candles)) throw new Error("IQ Option no devolvió velas.");
     const now = Date.now();
-    const closed = data.candles.filter((candle) => {
+    const byCloseTime = new Map();
+    for (const candle of data.candles) {
+      const fromAt = Date.parse(candle.from);
       const closeAt = Date.parse(candle.to);
-      return Number.isFinite(closeAt) && closeAt <= now &&
-        Number.isFinite(Number(candle.close)) && Number(candle.close) > 0;
-    });
-    if (closed.length < 22) throw new Error("IQ Option no devolvió suficientes velas cerradas.");
-    return closed.map((candle) => ({
-      open: Number(candle.open),
-      close: Number(candle.close),
-      high: Number(candle.max),
-      low: Number(candle.min),
-      timestamp: candle.from,
-      to: candle.to
-    }));
+      const open = Number(candle.open);
+      const close = Number(candle.close);
+      const high = Number(candle.max);
+      const low = Number(candle.min);
+      // Usar únicamente velas completas, recientes y con OHLC coherente.
+      if (!Number.isFinite(fromAt) || !Number.isFinite(closeAt) ||
+          closeAt <= fromAt || closeAt > now - 1500 ||
+          ![open, close, high, low].every(Number.isFinite) ||
+          open <= 0 || close <= 0 || low <= 0 ||
+          high < Math.max(open, close) || low > Math.min(open, close)) continue;
+      const normalized = {
+        open, close, high, low,
+        timestamp: candle.from,
+        from: candle.from,
+        to: candle.to,
+        _fromAt: fromAt,
+        _closeAt: closeAt
+      };
+      // Si IQ Option repite una vela, conservar una sola por hora de cierre.
+      byCloseTime.set(closeAt, normalized);
+    }
+    const closed = [...byCloseTime.values()].sort((a, b) => a._closeAt - b._closeAt);
+    if (closed.length < 22) throw new Error("IQ Option no devolvió 22 velas cerradas, válidas y ordenables.");
+    return closed.map(({ _fromAt, _closeAt, ...candle }) => candle);
   });
 }
 
