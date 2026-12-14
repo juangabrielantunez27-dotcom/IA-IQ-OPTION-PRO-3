@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "IA IQ OPTION PRO 3",
+  "short_name": "IA IQ PRO 3",
+  "description": "Robot de análisis técnico para IQ Option.",
+  "lang": "es-AR",
+  "start_url": "/?source=installed-app",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "fullscreen"],
+  "orientation": "portrait",
+  "theme_color": "#080d19",
+  "background_color": "#080d19",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
