@@ -207,8 +207,8 @@ function renderSignal(result, payload){
     const phrase = opportunityOnly
       ? "¡Atención, guerrero! Hay una oportunidad " + direction + " en " + (payload.symbol || $("asset").value) + ". Una estrategia la detecta, pero todavía falta consenso. Fuerza técnica: " + result.technicalStrength + " de 100. ¡Cuidado y concentración!"
       : direction === "CALL"
-        ? "¡Poder al máximo! ¡ALCISTA hacia arriba confirmada en " + (payload.symbol || $("asset").value) + "! Fuerza técnica: " + result.technicalStrength + " de 100. Revisá el vencimiento y el riesgo. ¡Vamos con todo!"
-        : "¡Atención, guerrero! ¡BAJISTA hacia abajo confirmada en " + (payload.symbol || $("asset").value) + "! Fuerza técnica: " + result.technicalStrength + " de 100. Revisá el riesgo antes de decidir.";
+        ? "¡Poder al máximo! ¡ALCISTA confirmada en " + (payload.symbol || $("asset").value) + "! Hora prevista de entrada " + new Date(entryAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"America/Argentina/Buenos_Aires"}) + ", hora argentina. Verificá que la señal siga vigente y controlá el riesgo."
+        : "¡Atención, guerrero! ¡BAJISTA confirmada en " + (payload.symbol || $("asset").value) + "! Hora prevista de entrada " + new Date(entryAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"America/Argentina/Buenos_Aires"}) + ", hora argentina. Verificá que la señal siga vigente y controlá el riesgo.";
     speakRobot(phrase); lastSpokenSignal = speechKey;
   } else if(!speechKey){ lastSpokenSignal = ""; speakRobot("¡El mercado todavía no muestra una dirección clara! Seguimos buscando una oportunidad con mejores condiciones."); }
 }
