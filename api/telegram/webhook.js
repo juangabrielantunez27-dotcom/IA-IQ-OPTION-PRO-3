@@ -98,17 +98,21 @@ async function analyzeSymbol(symbol, market) {
     .map((value) => Number(value) * 1000)
     .filter((value) => Number.isFinite(value) && value > entryAt)
     .sort((a, b) => a - b);
-  let expirationAt = expirations[0] || null;
-  if (!expirationAt) {
-    const sizes = (payload.expirationSizesSeconds || [])
-      .map(Number)
-      .filter((value) => Number.isInteger(value) && value > 0)
-      .sort((a, b) => a - b);
-    const duration = sizes.includes(60) ? 60 : sizes[0];
-    if (duration) expirationAt = entryAt + duration * 1000;
+  const sizes = (payload.expirationSizesSeconds || [])
+    .map(Number)
+    .filter((value) => Number.isInteger(value) && value > 0);
+  const oneMinuteAt = entryAt + 60_000;
+  const listedOneMinuteAt = expirations.find((value) => Math.abs(value - oneMinuteAt) <= 5_000);
+  let expirationAt = null;
+
+  if (sizes.includes(60)) {
+    expirationAt = oneMinuteAt;
+  } else if (listedOneMinuteAt) {
+    expirationAt = listedOneMinuteAt;
   }
+
   if (!expirationAt) {
-    throw new Error("IQ Option no informó un vencimiento disponible para este activo.");
+    throw new Error("IQ Option no ofrece un vencimiento de 1 minuto para este activo y mercado. No se eligió uno más largo.");
   }
 
   return {
@@ -186,7 +190,7 @@ export default async function handler(req, res) {
         "🤖 IA IQ OPTION PRO 3",
         "",
         "Comandos:",
-        "/senal EUR/USD — señal de Turbo a 1 minuto cuando IQ Option lo permita.",
+        "/senal EUR/USD — señal con vencimiento de 1 minuto cuando IQ Option lo permita.",
         "/senal Gold — analizar oro.",
         "/senal Bitcoin — analizar Bitcoin.",
         "/senal EUR/USD-OTC — analizar un activo OTC.",
@@ -198,7 +202,7 @@ export default async function handler(req, res) {
         "/senales — revisar una selección de activos.",
         "",
         "El bot solo analiza cuando lo pedís. No abre, cierra ni modifica operaciones.",
-        "La temporalidad del análisis es M1. El vencimiento se toma de los horarios reales que informe IQ Option."
+        "La temporalidad del análisis es M1. Se usa vencimiento de 1 minuto solo si IQ Option lo ofrece para ese activo y mercado."
       ].join("\n"));
       return res.status(200).json({ ok: true });
     }
