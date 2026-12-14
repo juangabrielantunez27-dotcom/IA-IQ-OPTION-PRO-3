@@ -1,234 +1,83 @@
-import { parseCandlesCSV, analyze } from "./engine.js";
+import { evaluateSignal } from "./engine.js";
 
-const STORAGE_KEY = "ia-iq-option-pro-3-results";
 const $ = (id) => document.getElementById(id);
+const tg = window.Telegram?.WebApp;
+tg?.ready?.();
+tg?.expand?.();
+try { if (tg?.setHeaderColor) tg.setHeaderColor("#080d19"); if (tg?.setBackgroundColor) tg.setBackgroundColor("#080d19"); } catch {}
 
-function loadResults() {
-  try {
-    const value = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    return value && Number.isInteger(value.wins) && Number.isInteger(value.losses)
-      ? value
-      : { wins: 0, losses: 0 };
-  } catch {
-    return { wins: 0, losses: 0 };
-  }
+const marketLabels = {"binary-options":"BINARIAS","turbo-options":"TURBO","blitz-options":"BLITZ"};
+let latest = null;
+let stats = {wins:0,losses:0};
+try { const saved=JSON.parse(localStorage.getItem("iqpro3-mini-stats")); if(saved&&Number.isInteger(saved.wins)&&Number.isInteger(saved.losses)) stats=saved; } catch {}
+
+function renderStats(){ $("wins").textContent=stats.wins; $("losses").textContent=stats.losses; const total=stats.wins+stats.losses; $("winrate").textContent=total?Math.round(stats.wins/total*100)+"%":"—"; localStorage.setItem("iqpro3-mini-stats",JSON.stringify(stats)); }
+function setStatus(text){ $("status").textContent=text; }
+function fmt(value){ return Number(value).toFixed(5); }
+function renderSignal(result, payload){
+  const card=$("signal-card"); card.classList.remove("call","put","neutral");
+  const signal=result.signal;
+  card.classList.add(signal==="CALL"?"call":signal==="PUT"?"put":"neutral");
+  $("signal-title").textContent=signal||"ESPERAR";
+  $("signal-message").textContent=signal==="CALL"?"🟢 Señal alcista confirmada por los filtros técnicos. Revisá el vencimiento antes de decidir.":signal==="PUT"?"🔴 Señal bajista confirmada por los filtros técnicos. Revisá el vencimiento antes de decidir.":"⚪ No hay una señal suficientemente confirmada. El robot recomienda esperar.";
+  $("score").innerHTML=result.technicalStrength+'<small>/100</small>';
+  $("score-bar").style.width=result.technicalStrength+"%";
+  $("result-asset").textContent=payload.symbol||$("asset").value;
+  const requested=Math.min(180,Math.max(1,Number($("minutes").value)||1));
+  const now=Date.now();
+  const entryAt=Math.ceil(now/60000)*60000;
+  const candidates=[...(payload.expirations||[]).map(x=>Number(x)*1000).filter(x=>Number.isFinite(x)&&x>entryAt),...(payload.expirationSizesSeconds||[]).map(Number).filter(x=>Number.isInteger(x)&&x>0).map(x=>entryAt+x*1000)];
+  const unique=[...new Set(candidates)];
+  const expiry=unique.sort((a,b)=>Math.abs(a-entryAt-requested*60000)-Math.abs(b-entryAt-requested*60000))[0];
+  if(expiry){const secs=Math.round((expiry-entryAt)/1000);$("expiry-result").textContent=secs%60===0?(secs/60)+" min":secs+" seg";}else{$("expiry-result").textContent="No informado";}
+  $("entry-result").textContent=new Date(entryAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"});
+  $("ema9").textContent=fmt(result.ema9); $("ema21").textContent=fmt(result.ema21); $("rsi").textContent=result.rsi.toFixed(2);
+  $("ema9-note").textContent=result.ema9>result.ema21?"Por encima de EMA 21":result.ema9<result.ema21?"Por debajo de EMA 21":"Sin diferencia";
+  $("ema21-note").textContent=result.ema9>result.ema21?"Sesgo alcista":result.ema9<result.ema21?"Sesgo bajista":"Neutral";
+  $("rsi-note").textContent=result.rsi>=70?"Zona alta":result.rsi<=30?"Zona baja":result.rsi>50?"Sobre 50":"Bajo 50";
+  $("confirmations").textContent=(result.confirmations||[]).map(x=>"• "+x).join("   ");
 }
-
-let results = loadResults();
-const PENDING_KEY = "ia-iq-option-pro-3-pending-binary";
-let pending = null;
-let latestAnalysis = null;
-let latestPrice = null;
-let countdownTimer = null;
-try { pending = JSON.parse(localStorage.getItem(PENDING_KEY)) || null; } catch { pending = null; }
-
-function renderPending() {
-  const start = $("start-binary");
-  const status = $("binary-status");
-  const direction = $("binary-direction");
-  const entry = $("binary-entry");
-  const countdown = $("binary-countdown");
-  if (!pending) {
-    direction.textContent = "—"; entry.textContent = "—"; countdown.textContent = "—";
-    status.textContent = latestAnalysis?.signal
-      ? "Señal confirmada. Podés registrar una entrada de práctica."
-      : "Esperando una señal CALL o PUT confirmada.";
-    start.disabled = !latestAnalysis?.signal || !Number.isFinite(latestPrice);
-    start.textContent = "Registrar entrada de demo";
-    $("win-btn").disabled = true; $("loss-btn").disabled = true;
-    return;
-  }
-  direction.textContent = pending.direction;
-  entry.textContent = Number(pending.entry).toFixed(5);
-  const remaining = Math.max(0, Math.ceil((pending.expiresAt - Date.now()) / 1000));
-  countdown.textContent = remaining ? remaining + " s" : "Vencida";
-  status.textContent = remaining
-    ? `Entrada ${pending.pair} registrada. Esperá el vencimiento de 1 minuto.`
-    : "Vencimiento cumplido. Revisá IQ Option y registrá el resultado real.";
-  start.disabled = true;
-  start.textContent = "Hay una operación pendiente";
-  $("win-btn").disabled = remaining > 0;
-  $("loss-btn").disabled = remaining > 0;
-  localStorage.setItem(PENDING_KEY, JSON.stringify(pending));
+function drawChart(candles){
+  const canvas=$("price-chart"), rect=canvas.getBoundingClientRect(), dpr=window.devicePixelRatio||1;
+  canvas.width=Math.max(1,Math.floor(rect.width*dpr)); canvas.height=Math.floor(180*dpr);
+  const ctx=canvas.getContext("2d"); ctx.scale(dpr,dpr); ctx.clearRect(0,0,rect.width,180);
+  const values=candles.slice(-42); if(!values.length)return;
+  const highs=values.map(c=>Number(c.high??c.close)), lows=values.map(c=>Number(c.low??c.close));
+  const max=Math.max(...highs), min=Math.min(...lows), range=max-min||1;
+  const pad=12, usable=rect.width-pad*2, step=usable/values.length, body=Math.max(3,step*.52);
+  ctx.strokeStyle="#263650";ctx.lineWidth=1;
+  for(let i=0;i<4;i++){const y=15+i*48;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(rect.width,y);ctx.stroke();}
+  values.forEach((c,i)=>{const open=Number(c.open??c.close),close=Number(c.close),high=Number(c.high??Math.max(open,close)),low=Number(c.low??Math.min(open,close));const x=pad+i*step+step/2;const y=v=>165-(v-min)/range*145;const up=close>=open;ctx.strokeStyle=up?"#29f39a":"#ff526d";ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(x,y(high));ctx.lineTo(x,y(low));ctx.stroke();const top=Math.min(y(open),y(close));const h=Math.max(2,Math.abs(y(open)-y(close)));ctx.fillRect(x-body/2,top,body,h);});
+  $("candle-count").textContent=values.length+" velas";
 }
-
-function startCountdown() {
-  if (countdownTimer) clearInterval(countdownTimer);
-  renderPending();
-  if (pending) countdownTimer = setInterval(() => {
-    renderPending();
-    if (Date.now() >= pending.expiresAt) clearInterval(countdownTimer);
-  }, 1000);
+async function loadAssets(){
+  const market=$("market").value, select=$("asset"); select.innerHTML='<option value="">Consultando IQ Option...</option>';
+  try{const response=await fetch("/api/assets?market="+encodeURIComponent(market),{cache:"no-store"});const data=await response.json();if(!response.ok)throw new Error(data.error||"No se pudieron cargar los activos.");const assets=(data.assets||[]).filter(a=>a.is_open!==false);select.innerHTML="";assets.forEach(a=>{const option=document.createElement("option");option.value=a.name;option.textContent=a.name;select.append(option);});const preferred=assets.find(a=>a.name==="EUR/USD")||assets[0];if(preferred)select.value=preferred.name;setStatus(assets.length+" activos disponibles en "+marketLabels[market]+" · Fuente IQ Option.");if(!assets.length)throw new Error("IQ Option no informó activos habilitados para este mercado.");}
+  catch(error){select.innerHTML='<option value="">Activos no disponibles</option>';setStatus(error.message);}
 }
-
-function registerBinaryResult(result) {
-  if (!pending || Date.now() < pending.expiresAt) return;
-  results[result === "WIN" ? "wins" : "losses"] += 1;
-  pending = null;
-  localStorage.removeItem(PENDING_KEY);
-  renderResults();
-  renderPending();
+async function analyzeNow(){
+  const market=$("market").value, symbol=$("asset").value, minutes=Number($("minutes").value);
+  if(!symbol){setStatus("Primero elegí un activo disponible.");return;}
+  if(!Number.isInteger(minutes)||minutes<1||minutes>180){setStatus("La duración debe ser un número entero entre 1 y 180 minutos.");$("minutes").focus();return;}
+  const button=$("analyze");button.disabled=true;button.textContent="ANALIZANDO IQ OPTION...";
+  setStatus("Consultando velas cerradas de "+symbol+" en "+marketLabels[market]+"...");
+  try{
+    const url="/api/candles?"+new URLSearchParams({symbol,timeframe:"M1",market});
+    const response=await fetch(url,{cache:"no-store"});const payload=await response.json();
+    if(!response.ok)throw new Error(payload.error||"IQ Option no devolvió cotizaciones.");
+    if(!Array.isArray(payload.candles)||payload.candles.length<22)throw new Error("No hay suficientes velas cerradas para analizar.");
+    const closes=payload.candles.map(c=>Number(c.close));if(closes.some(x=>!Number.isFinite(x)||x<=0))throw new Error("Los datos recibidos no son válidos.");
+    const lastAt=Date.parse(payload.lastCandleAt||payload.candles.at(-1).to);if(!Number.isFinite(lastAt)||Date.now()-lastAt>90000||lastAt>Date.now())throw new Error("Las velas de IQ Option están demoradas o no cerraron.");
+    const result=evaluateSignal(closes);latest=result;renderSignal(result,payload);drawChart(payload.candles);
+    setStatus("✓ Análisis actualizado · "+payload.source+" · última vela cerrada "+new Date(lastAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"}));
+    $("win-btn").disabled=!result.signal;$("loss-btn").disabled=!result.signal;
+  }catch(error){latest=null;$("signal-card").classList.remove("call","put");$("signal-title").textContent="ESPERAR";$("signal-message").textContent="No se generó señal: "+error.message;$("score").innerHTML="—<small>/100</small>";$("score-bar").style.width="0";$("confirmations").textContent="No se inventan datos ni señales.";setStatus("⚠ "+error.message);$("win-btn").disabled=true;$("loss-btn").disabled=true;}
+  finally{button.disabled=false;button.innerHTML='<span>✦</span> ANALIZAR AHORA <b>→</b>';}
 }
-
-function renderResults() {
-  $("wins").textContent = String(results.wins);
-  $("losses").textContent = String(results.losses);
-  const total = results.wins + results.losses;
-  $("winrate").textContent = total
-    ? `${Math.round((results.wins / total) * 100)}%`
-    : "—";
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(results));
-}
-
-function showAnalysis(data, count) {
-  $("ema9").textContent = data.ema9.toFixed(5);
-  $("ema21").textContent = data.ema21.toFixed(5);
-  $("rsi").textContent = data.rsi.toFixed(2);
-  $("ema9-state").textContent = data.ema9 > data.ema21
-    ? "Tendencia alcista"
-    : data.ema9 < data.ema21 ? "Tendencia bajista" : "Sin cruce";
-  $("ema21-state").textContent = "EMA 21";
-  $("rsi-state").textContent = data.rsi > 50
-    ? "Sobre 50"
-    : data.rsi < 50 ? "Bajo 50" : "En 50";
-  $("confidence").textContent = `${data.alignment}/100`;
-  $("candle-state").textContent = String(count);
-
-  latestAnalysis = { signal: data.bullish && data.alignment >= 90 ? "CALL" : data.bearish && data.alignment >= 90 ? "PUT" : null };
-  latestPrice = data.last;
-  renderPending();
-  const card = document.querySelector(".signal-panel");
-  card.classList.remove("call", "put");
-
-  if (data.bullish && data.alignment >= 90) {
-    $("signal-title").textContent = "CALL";
-    $("signal-tag").textContent = "ALINEACIÓN COMPLETA";
-    $("signal-copy").textContent =
-      "EMA 9 está sobre EMA 21, RSI sobre 50 y el último cierre está sobre EMA 9. Confirmá siempre el contexto antes de decidir.";
-    card.classList.add("call");
-  } else if (data.bearish && data.alignment >= 90) {
-    $("signal-title").textContent = "PUT";
-    $("signal-tag").textContent = "ALINEACIÓN COMPLETA";
-    $("signal-copy").textContent =
-      "EMA 9 está bajo EMA 21, RSI bajo 50 y el último cierre está bajo EMA 9. Confirmá siempre el contexto antes de decidir.";
-    card.classList.add("put");
-  } else {
-    $("signal-title").textContent = "ESPERAR";
-    $("signal-tag").textContent = "SIN CONFIRMACIÓN";
-    $("signal-copy").textContent =
-      "Los indicadores no muestran una alineación completa. No hay señal para mostrar.";
-  }
-}
-
-async function loadLiveCandles() {
-  const button = $("live-btn");
-  button.disabled = true;
-  button.textContent = "Conectando...";
-  $("market-status").textContent = "Consultando fuente de cotizaciones...";
-
-  try {
-    const symbol = $("pair").value.trim().toUpperCase().replaceAll(" ", "");
-    const timeframe = $("tf").value;
-    const response = await fetch(
-      `/api/candles?symbol=${encodeURIComponent(symbol)}&timeframe=${encodeURIComponent(timeframe)}`
-    );
-    const payload = await response.json();
-
-    if (!response.ok) {
-      throw new Error(payload.error || "No se pudieron obtener cotizaciones.");
-    }
-    if (!Array.isArray(payload.candles) || payload.candles.length < 22) {
-      throw new Error("La fuente no devolvió suficientes velas cerradas para analizar.");
-    }
-
-    const closes = payload.candles.map((candle) => Number(candle.close));
-    if (closes.some((close) => !Number.isFinite(close) || close <= 0)) {
-      throw new Error("La fuente devolvió cierres inválidos. No se generó una señal.");
-    }
-
-    const analysis = analyze(closes);
-    showAnalysis(analysis, closes.length);
-    const receivedAt = payload.receivedAt
-      ? new Date(payload.receivedAt).toLocaleTimeString()
-      : "hora no informada";
-    $("market-status").textContent =
-      `${payload.source || "Fuente de cotizaciones"} · ${payload.symbol || symbol} · velas cerradas · ${receivedAt}`;
-  } catch (error) {
-    $("market-status").textContent = "Cotizaciones en vivo no disponibles";
-    $("signal-title").textContent = "ESPERAR";
-    $("signal-tag").textContent = "SIN DATOS EN VIVO";
-    $("signal-copy").textContent = error.message || "Ocurrió un error al consultar las cotizaciones.";
-    document.querySelector(".signal-panel").classList.remove("call", "put");
-    $("confidence").textContent = "—";
-    $("candle-state").textContent = "0";
-    latestAnalysis = null;
-    latestPrice = null;
-    renderPending();
-  } finally {
-    button.disabled = false;
-    button.textContent = "Actualizar cotizaciones";
-  }
-}
-
-$("live-btn").addEventListener("click", loadLiveCandles);
-$("start-binary").addEventListener("click", () => {
-  if (!latestAnalysis?.signal || !Number.isFinite(latestPrice) || pending) return;
-  pending = {
-    direction: latestAnalysis.signal,
-    entry: latestPrice,
-    pair: $("pair").value.trim().toUpperCase(),
-    enteredAt: Date.now(),
-    expiresAt: Date.now() + 60000
-  };
-  startCountdown();
-});
-$("win-btn").addEventListener("click", () => registerBinaryResult("WIN"));
-$("loss-btn").addEventListener("click", () => registerBinaryResult("LOSS"));
-$("tf").addEventListener("change", (event) => {
-  $("timeframe").textContent = event.target.value;
-});
-$("pair").addEventListener("input", (event) => {
-  event.target.value = event.target.value.toUpperCase();
-});
-
-$("candle-file").addEventListener("change", async (event) => {
-  const file = event.target.files?.[0];
-  if (!file) return;
-
-  try {
-    if (file.size > 1024 * 1024) throw new Error("El archivo supera 1 MB.");
-    const closes = parseCandlesCSV(await file.text());
-    const analysis = analyze(closes);
-    showAnalysis(analysis, closes.length);
-    $("market-status").textContent = "Datos CSV cargados · análisis local";
-  } catch (error) {
-    $("market-status").textContent = "No se pudo analizar el archivo";
-    $("signal-title").textContent = "ESPERAR";
-    $("signal-tag").textContent = "DATOS NO VÁLIDOS";
-    $("signal-copy").textContent = error.message;
-    document.querySelector(".signal-panel").classList.remove("call", "put");
-  }
-});
-
-
-$("telegram-test-btn").addEventListener("click", async () => {
-  const button = $("telegram-test-btn");
-  const status = $("telegram-status");
-  button.disabled = true;
-  button.textContent = "Enviando prueba...";
-  status.textContent = "Conectando con Telegram...";
-  try {
-    const response = await fetch("/api/telegram/test", { method: "POST" });
-    const payload = await response.json();
-    if (!response.ok || !payload.ok) throw new Error(payload.error || "No se pudo enviar el mensaje.");
-    status.textContent = "✅ Mensaje enviado. Revisá el chat de tu bot en Telegram.";
-  } catch (error) {
-    status.textContent = "❌ " + (error.message || "Falló la prueba de Telegram.");
-  } finally {
-    button.disabled = false;
-    button.textContent = "Probar conexión con Telegram";
-  }
-});
-
-renderResults();
-startCountdown();
+$("market").addEventListener("change",loadAssets);
+$("analyze").addEventListener("click",analyzeNow);
+$("win-btn").addEventListener("click",()=>{if(!latest?.signal)return;stats.wins++;renderStats();$("win-btn").disabled=true;$("loss-btn").disabled=true;setStatus("WIN registrado manualmente.");});
+$("loss-btn").addEventListener("click",()=>{if(!latest?.signal)return;stats.losses++;renderStats();$("win-btn").disabled=true;$("loss-btn").disabled=true;setStatus("LOSS registrado manualmente.");});
+window.addEventListener("resize",()=>{if(latest){}});
+renderStats();
+loadAssets();
