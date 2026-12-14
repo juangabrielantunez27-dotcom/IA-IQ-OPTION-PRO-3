@@ -8,12 +8,24 @@ try { if (tg?.setHeaderColor) tg.setHeaderColor("#080d19"); if (tg?.setBackgroun
 
 const marketLabels = {"binary-options":"BINARIAS","turbo-options":"TURBO","blitz-options":"BLITZ"};
 let latest = null;
+let voiceEnabled = false;
+let lastSpokenSignal = "";
 let stats = {wins:0,losses:0};
 try { const saved=JSON.parse(localStorage.getItem("iqpro3-mini-stats")); if(saved&&Number.isInteger(saved.wins)&&Number.isInteger(saved.losses)) stats=saved; } catch {}
 
 function renderStats(){ $("wins").textContent=stats.wins; $("losses").textContent=stats.losses; const total=stats.wins+stats.losses; $("winrate").textContent=total?Math.round(stats.wins/total*100)+"%":"—"; localStorage.setItem("iqpro3-mini-stats",JSON.stringify(stats)); }
 function setStatus(text){ $("status").textContent=text; }
 function fmt(value){ return Number(value).toFixed(5); }
+function speakRobot(message){
+  if(!voiceEnabled || !("speechSynthesis" in window)) return;
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(message);
+  utterance.lang = "es-MX"; utterance.rate = 1.08; utterance.pitch = 0.88;
+  const spanish = window.speechSynthesis.getVoices().filter(v => /^es(-|_)/i.test(v.lang));
+  const voice = spanish.find(v => /es-MX|es-419/i.test(v.lang)) || spanish[0];
+  if(voice) utterance.voice = voice;
+  window.speechSynthesis.speak(utterance);
+}
 function renderSignal(result, payload){
   const card=$("signal-card"); card.classList.remove("call","put","neutral");
   const signal=result.signal;
@@ -36,6 +48,10 @@ function renderSignal(result, payload){
   $("ema21-note").textContent=result.ema9>result.ema21?"Sesgo alcista":result.ema9<result.ema21?"Sesgo bajista":"Neutral";
   $("rsi-note").textContent=result.rsi>=70?"Zona alta":result.rsi<=30?"Zona baja":result.rsi>50?"Sobre 50":"Bajo 50";
   $("confirmations").textContent=(result.confirmations||[]).map(x=>"• "+x).join("   ");
+  if(signal && signal !== lastSpokenSignal){
+    const phrase = signal === "CALL" ? "¡Vamos! Señal CALL detectada en " + (payload.symbol || $("asset").value) + ". Puntaje técnico " + result.technicalStrength + " sobre 100. Revisá las condiciones antes de decidir." : "¡Atención! Señal PUT detectada en " + (payload.symbol || $("asset").value) + ". Puntaje técnico " + result.technicalStrength + " sobre 100. Revisá las condiciones antes de decidir.";
+    speakRobot(phrase); lastSpokenSignal = signal;
+  } else if(!signal){ lastSpokenSignal = ""; speakRobot("¡Todavía no! No hay una señal suficientemente confirmada. Esperemos una mejor oportunidad."); }
 }
 function drawChart(candles){
   const canvas=$("price-chart"), rect=canvas.getBoundingClientRect(), dpr=window.devicePixelRatio||1;
@@ -75,6 +91,8 @@ async function analyzeNow(){
   finally{button.disabled=false;button.innerHTML='<span>✦</span> ANALIZAR AHORA <b>→</b>';}
 }
 $("market").addEventListener("change",loadAssets);
+$("voice-toggle").addEventListener("click",()=>{voiceEnabled=!voiceEnabled;$("voice-toggle").textContent=voiceEnabled?"🔊 VOZ ACTIVADA":"🔇 ACTIVAR VOZ";$("voice-toggle").classList.toggle("voice-on",voiceEnabled);if(voiceEnabled)speakRobot("¡Hola! Soy tu asistente de análisis. ¡Vamos con todo, pero siempre con cuidado!");else if("speechSynthesis" in window)window.speechSynthesis.cancel();});
+$("voice-test").addEventListener("click",()=>{if(!voiceEnabled){setStatus("Primero activá la voz.");return;}speakRobot("¡Vamos! Preparado para analizar el mercado. ¡La paciencia también es parte de la estrategia!");});
 $("analyze").addEventListener("click",analyzeNow);
 $("win-btn").addEventListener("click",()=>{if(!latest?.signal)return;stats.wins++;renderStats();$("win-btn").disabled=true;$("loss-btn").disabled=true;setStatus("WIN registrado manualmente.");});
 $("loss-btn").addEventListener("click",()=>{if(!latest?.signal)return;stats.losses++;renderStats();$("win-btn").disabled=true;$("loss-btn").disabled=true;setStatus("LOSS registrado manualmente.");});
