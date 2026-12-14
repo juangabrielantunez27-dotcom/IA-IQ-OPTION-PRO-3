@@ -58,7 +58,7 @@ function renderHistory(){
     const row=document.createElement("div");row.className="history-row";
     const main=document.createElement("div");main.className="history-main";
     const symbol=document.createElement("b");symbol.textContent=item.symbol||"Activo";
-    const detail=document.createElement("small");detail.textContent=new Date(item.at).toLocaleString("es-AR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})+" · "+item.direction+" · Fuerza "+item.strength+"/100";
+    const detail=document.createElement("small");detail.textContent=new Date(item.at).toLocaleString("es-AR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})+" · "+(item.direction==="CALL"?"ALCISTA ↑":"BAJISTA ↓")+" · Fuerza "+item.strength+"/100";
     main.append(symbol,detail);
     const outcome=document.createElement("strong");outcome.className=item.outcome==="WIN"?"history-win":"history-loss";outcome.textContent=item.outcome;
     row.append(main,outcome);root.append(row);
@@ -79,7 +79,7 @@ function setRobotMood(mood,label){
   const stage=$("android-stage");if(!stage)return;
   stage.classList.remove("call","put","analyzing");
   if(["call","put","analyzing"].includes(mood))stage.classList.add(mood);
-  $("android-state").textContent=label||({call:"SEÑAL CALL DETECTADA",put:"SEÑAL PUT DETECTADA",analyzing:"ANALIZANDO MERCADO"}[mood]||"LISTO PARA ANALIZAR");
+  $("android-state").textContent=label||({call:"SEÑAL ALCISTA ↑ DETECTADA",put:"SEÑAL BAJISTA ↓ DETECTADA",analyzing:"ANALIZANDO MERCADO"}[mood]||"LISTO PARA ANALIZAR");
 }
 function fmt(value){ return Number(value).toFixed(5); }
 async function speakRobot(message){
@@ -139,8 +139,8 @@ function renderSignal(result, payload){
   setRobotMood(direction==="CALL"?"call":direction==="PUT"?"put":"neutral", opportunityOnly ? "OPORTUNIDAD DETECTADA" : undefined);
   card.classList.add(direction==="CALL"?"call":direction==="PUT"?"put":"neutral");
   $("signal-level").textContent=(Number.isInteger(result.tradeScore)?(result.tradeScore>=5?"🟢 ENTRADA HABILITADA · ":"🟠 ESPERAR · NO COMPRAR NI VENDER · ")+result.tradeScore+"/6":(signal?"🟢 CONFIRMACIÓN FUERTE":opportunityOnly?"🟡 OPORTUNIDAD · FALTA CONFIRMAR":"🟠 SIN DIRECCIÓN CLARA"));
-  $("signal-title").textContent=signal?(signal==="CALL"?"CALL CONFIRMADA":"PUT CONFIRMADA"):opportunityOnly?("OPORTUNIDAD "+direction):"ESPERAR";
-  $("signal-message").textContent=signal?(signal==="CALL"?"🟢 CALL habilitada: el filtro alcanzó "+result.tradeScore+"/6 condiciones. Revisá el vencimiento y el riesgo antes de decidir.":"🔴 PUT habilitada: el filtro alcanzó "+result.tradeScore+"/6 condiciones. Revisá el vencimiento y el riesgo antes de decidir."):Number.isInteger(result.tradeScore)?"🟠 "+result.tradeScore+"/6 condiciones. Se necesitan al menos 5/6. NO COMPRAR NI VENDER; esperar un nuevo análisis.":opportunityOnly?(direction==="CALL"?"🟡 Hay indicios alcistas, todavía sin consenso.":"🟡 Hay indicios bajistas, todavía sin consenso."):"🟠 El mercado está mezclado o sin una dirección clara. No se fuerza una señal.";
+  $("signal-title").textContent=signal?(signal==="CALL"?"ALCISTA ↑ CONFIRMADA":"BAJISTA ↓ CONFIRMADA"):opportunityOnly?("OPORTUNIDAD "+(direction==="CALL"?"ALCISTA ↑":"BAJISTA ↓")):"ESPERAR";
+  $("signal-message").textContent=signal?(signal==="CALL"?"🟢 ALCISTA ↑ habilitada: el filtro alcanzó "+result.tradeScore+"/6 condiciones. Revisá el vencimiento y el riesgo antes de decidir.":"🔴 BAJISTA ↓ habilitada: el filtro alcanzó "+result.tradeScore+"/6 condiciones. Revisá el vencimiento y el riesgo antes de decidir."):Number.isInteger(result.tradeScore)?"🟠 "+result.tradeScore+"/6 condiciones. Se necesitan al menos 5/6. NO COMPRAR NI VENDER; esperar un nuevo análisis.":opportunityOnly?(direction==="CALL"?"🟡 Hay indicios alcistas, todavía sin consenso.":"🟡 Hay indicios bajistas, todavía sin consenso."):"🟠 El mercado está mezclado o sin una dirección clara. No se fuerza una señal.";
   $("score").innerHTML=result.technicalStrength+'<small>/100</small>';
   $("score-bar").style.width=result.technicalStrength+"%";
   $("result-asset").textContent=payload.symbol||$("asset").value;
@@ -162,8 +162,8 @@ function renderSignal(result, payload){
     const phrase = opportunityOnly
       ? "¡Atención, guerrero! Hay una oportunidad " + direction + " en " + (payload.symbol || $("asset").value) + ". Una estrategia la detecta, pero todavía falta consenso. Fuerza técnica: " + result.technicalStrength + " de 100. ¡Cuidado y concentración!"
       : direction === "CALL"
-        ? "¡Poder al máximo! ¡CALL confirmada en " + (payload.symbol || $("asset").value) + "! Fuerza técnica: " + result.technicalStrength + " de 100. Revisá el vencimiento y el riesgo. ¡Vamos con todo!"
-        : "¡Atención, guerrero! ¡PUT confirmada en " + (payload.symbol || $("asset").value) + "! Fuerza técnica: " + result.technicalStrength + " de 100. Revisá el riesgo antes de decidir.";
+        ? "¡Poder al máximo! ¡ALCISTA hacia arriba confirmada en " + (payload.symbol || $("asset").value) + "! Fuerza técnica: " + result.technicalStrength + " de 100. Revisá el vencimiento y el riesgo. ¡Vamos con todo!"
+        : "¡Atención, guerrero! ¡BAJISTA hacia abajo confirmada en " + (payload.symbol || $("asset").value) + "! Fuerza técnica: " + result.technicalStrength + " de 100. Revisá el riesgo antes de decidir.";
     speakRobot(phrase); lastSpokenSignal = speechKey;
   } else if(!speechKey){ lastSpokenSignal = ""; speakRobot("¡El mercado todavía no muestra una dirección clara! Seguimos buscando una oportunidad con mejores condiciones."); }
 }
@@ -281,9 +281,9 @@ async function scanMarkets(){
       const row=document.createElement("button");row.type="button";row.className="scan-result "+(direction==="CALL"?"scan-call":direction==="PUT"?"scan-put":"scan-neutral");
       const left=document.createElement("span");left.className="scan-result-main";
       const name=document.createElement("b");name.textContent=item.symbol;
-      const desc=document.createElement("small");desc.textContent=item.result.signal?"CONFIRMACIÓN":item.result.opportunity?"OPORTUNIDAD TEMPRANA":"SIN DIRECCIÓN CLARA";
+      const desc=document.createElement("small");desc.textContent=item.result.signal?(direction==="CALL"?"ALCISTA ↑ CONFIRMADA":"BAJISTA ↓ CONFIRMADA"):item.result.opportunity?"OPORTUNIDAD TEMPRANA":"SIN DIRECCIÓN CLARA";
       left.append(name,desc);
-      const right=document.createElement("strong");right.textContent=direction+" · "+item.result.technicalStrength+"/100";
+      const right=document.createElement("strong");right.textContent=(direction==="CALL"?"ALCISTA ↑":direction==="PUT"?"BAJISTA ↓":"NEUTRAL")+" · "+item.result.technicalStrength+"/100";
       row.append(left,right);
       row.addEventListener("click",()=>{$("asset").value=item.symbol;root.scrollIntoView({behavior:"smooth",block:"nearest"});analyzeNow();});
       root.append(row);
