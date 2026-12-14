@@ -101,12 +101,15 @@ function renderSignal(result, payload){
   const analyzeButton=$("analyze");
   analyzeButton.classList.remove("call","put","neutral");
   const signal=result.signal;
-  analyzeButton.classList.add(signal==="CALL"?"call":signal==="PUT"?"put":"neutral");
+  const direction=signal||result.opportunity||null;
+  const opportunityOnly=!signal&&Boolean(result.opportunity);
+  analyzeButton.classList.add(direction==="CALL"?"call":direction==="PUT"?"put":"neutral");
   $("result-mode").textContent = selectedModes.length === 4 ? "LAS 4 ESTRATEGIAS" : selectedModes.map(mode => analysisModes[mode].name).join(" + ");
-  setRobotMood(signal==="CALL"?"call":signal==="PUT"?"put":"neutral");
-  card.classList.add(signal==="CALL"?"call":signal==="PUT"?"put":"neutral");
-  $("signal-title").textContent=signal||"ESPERAR";
-  $("signal-message").textContent=signal==="CALL"?"🟢 Señal alcista confirmada por los filtros técnicos. Revisá el vencimiento antes de decidir.":signal==="PUT"?"🔴 Señal bajista confirmada por los filtros técnicos. Revisá el vencimiento antes de decidir.":"⚪ No hay una señal suficientemente confirmada. El robot recomienda esperar.";
+  setRobotMood(direction==="CALL"?"call":direction==="PUT"?"put":"neutral", opportunityOnly ? "OPORTUNIDAD DETECTADA" : undefined);
+  card.classList.add(direction==="CALL"?"call":direction==="PUT"?"put":"neutral");
+  $("signal-level").textContent=signal?"🟢 CONFIRMACIÓN FUERTE":opportunityOnly?"🟡 OPORTUNIDAD · FALTA CONFIRMAR":"🟠 SIN DIRECCIÓN CLARA";
+  $("signal-title").textContent=signal?(signal==="CALL"?"CALL CONFIRMADA":"PUT CONFIRMADA"):opportunityOnly?("OPORTUNIDAD "+direction):"ESPERAR";
+  $("signal-message").textContent=signal?(signal==="CALL"?"🟢 Señal alcista con coincidencia de varias estrategias. Revisá el vencimiento y el riesgo antes de decidir.":"🔴 Señal bajista con coincidencia de varias estrategias. Revisá el vencimiento y el riesgo antes de decidir."):opportunityOnly?(direction==="CALL"?"🟡 Hay indicios alcistas de una estrategia. Es una oportunidad temprana, todavía sin consenso; esperá o evaluá con cautela.":"🟡 Hay indicios bajistas de una estrategia. Es una oportunidad temprana, todavía sin consenso; esperá o evaluá con cautela."):"🟠 El mercado está mezclado o sin una dirección clara. No se fuerza una señal.";
   $("score").innerHTML=result.technicalStrength+'<small>/100</small>';
   $("score-bar").style.width=result.technicalStrength+"%";
   $("result-asset").textContent=payload.symbol||$("asset").value;
@@ -123,10 +126,15 @@ function renderSignal(result, payload){
   $("ema21-note").textContent=result.ema9>result.ema21?"Sesgo alcista":result.ema9<result.ema21?"Sesgo bajista":"Neutral";
   $("rsi-note").textContent=result.rsi>=70?"Zona alta":result.rsi<=30?"Zona baja":result.rsi>50?"Sobre 50":"Bajo 50";
   $("confirmations").textContent=(result.confirmations||[]).map(x=>"• "+x).join("   ");
-  if(signal && signal !== lastSpokenSignal){
-    const phrase = signal === "CALL" ? "¡Poder al máximo! ¡CALL detectada en " + (payload.symbol || $("asset").value) + "! Puntaje técnico: " + result.technicalStrength + " de 100. Mantené la concentración y revisá el vencimiento. ¡Vamos con todo!" : "¡Atención, guerrero! ¡PUT detectada en " + (payload.symbol || $("asset").value) + "! Puntaje técnico: " + result.technicalStrength + " de 100. Revisá las condiciones con calma antes de decidir. ¡Concentración y estrategia!";
-    speakRobot(phrase); lastSpokenSignal = signal;
-  } else if(!signal){ lastSpokenSignal = ""; speakRobot("¡Alto ahí! Todavía no hay una señal suficientemente clara. Paciencia, guerrero. Esperemos el momento adecuado."); }
+  const speechKey=signal?"CONFIRMADA-"+signal:opportunityOnly?"OPORTUNIDAD-"+direction:"";
+  if(speechKey && speechKey !== lastSpokenSignal){
+    const phrase = opportunityOnly
+      ? "¡Atención, guerrero! Hay una oportunidad " + direction + " en " + (payload.symbol || $("asset").value) + ". Una estrategia la detecta, pero todavía falta consenso. Fuerza técnica: " + result.technicalStrength + " de 100. ¡Cuidado y concentración!"
+      : direction === "CALL"
+        ? "¡Poder al máximo! ¡CALL confirmada en " + (payload.symbol || $("asset").value) + "! Fuerza técnica: " + result.technicalStrength + " de 100. Revisá el vencimiento y el riesgo. ¡Vamos con todo!"
+        : "¡Atención, guerrero! ¡PUT confirmada en " + (payload.symbol || $("asset").value) + "! Fuerza técnica: " + result.technicalStrength + " de 100. Revisá el riesgo antes de decidir.";
+    speakRobot(phrase); lastSpokenSignal = speechKey;
+  } else if(!speechKey){ lastSpokenSignal = ""; speakRobot("¡El mercado todavía no muestra una dirección clara! Seguimos buscando una oportunidad con mejores condiciones."); }
 }
 function drawChart(candles){
   const canvas=$("price-chart"), rect=canvas.getBoundingClientRect(), dpr=window.devicePixelRatio||1;
