@@ -1,18 +1,11 @@
-const NORMAL_PAIRS = new Set([
-  "EUR/USD", "GBP/USD", "USD/JPY", "USD/CHF", "AUD/USD",
-  "USD/CAD", "NZD/USD", "EUR/GBP", "EUR/JPY", "GBP/JPY"
-]);
-const OTC_PAIRS = new Set([
-  "EUR/USD", "EUR/GBP", "USD/CHF", "EUR/JPY", "NZD/USD",
-  "GBP/USD", "GBP/JPY", "USD/JPY", "AUD/CAD", "USD/XOF",
-  "USD/ZAR", "USD/SGD", "USD/HKD", "USD/INR"
-]);
-const TIMEFRAMES = new Set(["M1", "M5", "M15"]);
+import { getIqAssets, getIqCandles, IQ_OPTION_MARKETS } from "../iqoption.js";
 
-function canonicalPair(value) {
-  const compact = String(value || "").toUpperCase().replace(/[^A-Z]/g, "");
-  return [...new Set([...NORMAL_PAIRS, ...OTC_PAIRS])]
-    .find((pair) => pair.replace("/", "") === compact) || null;
+function canonicalAssetInput(value) {
+  let name = String(value || "").trim();
+  if (/(?:-OTC|\sOTC|\s*\(OTC\))$/i.test(name)) {
+    name = name.replace(/(?:-OTC|\sOTC|\s*\(OTC\))$/i, "").trim() + " (OTC)";
+  }
+  return name.replace(/\s+/g, " ").toUpperCase();
 }
 
 export default async function handler(req, res) {
@@ -23,25 +16,52 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Método no permitido." });
   }
 
-  const requested = String(req.query.symbol || "EUR/USD").trim().toUpperCase();
-  const isOTC = /(?:-OTC|\sOTC)$/i.test(requested);
-  const rawPair = requested.replace(/(?:-OTC|\sOTC)$/i, "");
-  const baseSymbol = canonicalPair(rawPair);
+  const requested = String(req.query.symbol || "EUR/USD").trim();
   const timeframe = String(req.query.timeframe || "M1").trim().toUpperCase();
+  const market = String(req.query.market || "turbo-options").trim().toLowerCase();
 
-  if (!baseSymbol || (isOTC ? !OTC_PAIRS.has(baseSymbol) : !NORMAL_PAIRS.has(baseSymbol))) {
-    return res.status(400).json({ error: "Par no permitido para esa modalidad." });
+  if (!IQ_OPTION_MARKETS.includes(market)) {
+    return res.status(400).json({ error: "Tipo de opción no permitido." });
   }
-  if (!TIMEFRAMES.has(timeframe)) {
+  if (!["M1", "M5", "M15"].includes(timeframe)) {
     return res.status(400).json({ error: "Temporalidad no permitida." });
   }
 
-  // Fail closed: no official, authenticated IQ Option market-data connection
-  // is configured in this serverless project. Never substitute another feed.
-  return res.status(503).json({
-    error: "La conexión directa de solo lectura con IQ Option todavía no está configurada. No se generó ninguna señal.",
-    source: "IQ Option: conexión directa no disponible",
-    symbol: baseSymbol + (isOTC ? "-OTC" : ""),
-    timeframe
-  });
+  try {
+    const assets = await getIqAssets(market);
+    const target = canonicalAssetInput(requested);
+    const asset = assets.find((item) => canonicalAssetInput(item.name) === target);
+
+    if (!asset) {
+      return res.status(404).json({
+        error: "Ese activo no está habilitado en IQ Option para " + market + ". Consultá /activos para ver los disponibles.",
+        market
+      });
+    }
+
+    const candles = await getIqCandles(market, asset.asset_id, timeframe);
+    if (candles.length < 22) {
+      return res.status(503).json({ error: "No hay suficientes velas cerradas para analizar.", market, symbol: asset.name });
+    }
+
+    return res.status(200).json({
+      source: "IQ Option · " + market,
+      market,
+      symbol: asset.name,
+      assetId: asset.asset_id,
+      timeframe,
+      candles,
+      lastCandleAt: candles.at(-1).to,
+      expirations: Array.isArray(asset.expirations) ? asset.expirations : [],
+      expirationSizesSeconds: Array.isArray(asset.expiration_sizes_seconds) ? asset.expiration_sizes_seconds : []
+    });
+  } catch (error) {
+    return res.status(503).json({
+      error: error.message || "No se pudieron consultar los datos de IQ Option.",
+      source: "IQ Option",
+      market,
+      symbol: requested,
+      timeframe
+    });
+  }
 }
