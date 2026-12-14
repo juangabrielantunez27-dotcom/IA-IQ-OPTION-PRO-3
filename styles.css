@@ -3,3 +3,42 @@
 .voice-controls{display:flex;gap:9px;margin:12px 0 2px}.voice-controls button{flex:1;min-height:40px;border-radius:10px;border:1px solid #35516d;background:#0b1929;color:#a9c7e7;font:800 10px Inter,system-ui;letter-spacing:.04em;cursor:pointer}.voice-controls button.voice-on{border-color:#20b982;background:#10372f;color:#8bffca;box-shadow:0 0 18px #29f39a22}.voice-controls button:active{transform:scale(.98)}@media(max-width:360px){.voice-controls{flex-direction:column}}
 
 #asset-search{margin:0 0 8px;height:42px;border-color:#24506a;background:#0b1929}#asset-search::placeholder{color:#7188a7;font-size:11px}#asset-search:focus{border-color:var(--cyan)}
+
+/* Androide animado del centro de control */
+.hero{gap:12px}.hero-copy{min-width:0}.android-stage{position:relative;width:148px;height:174px;flex:none;display:flex;align-items:center;justify-content:center;flex-direction:column;isolation:isolate}
+.android-halo{position:absolute;width:136px;height:136px;border:1px solid #48f0d05c;border-radius:50%;box-shadow:0 0 35px #48f0d022,inset 0 0 28px #48f0d018;animation:halo-pulse 3s ease-in-out infinite;z-index:-1}
+.android{position:relative;width:112px;height:135px;animation:android-float 3.4s ease-in-out infinite;filter:drop-shadow(0 9px 15px #0008)}
+.android-antenna{position:absolute;top:0;left:53px;width:6px;height:17px;background:linear-gradient(#8afbea,#238caa);border-radius:5px}
+.android-antenna i{position:absolute;top:-5px;left:-3px;width:12px;height:12px;border-radius:50%;background:#62ffe1;box-shadow:0 0 13px #62ffe1;animation:antenna-blink 1.6s infinite}
+.android-head{position:absolute;top:15px;left:12px;width:88px;height:68px;border-radius:27px 27px 23px 23px;background:linear-gradient(145deg,#d9faff 0%,#739eb8 24%,#1b3854 54%,#102238 100%);border:2px solid #78e8e2;box-shadow:inset 0 0 0 4px #142d43,0 0 22px #3fe8d65c}
+.android-head:before{content:"";position:absolute;inset:7px 9px auto;height:8px;border-radius:50%;background:#d9ffff55;filter:blur(3px)}
+.android-ear{position:absolute;top:36px;width:13px;height:25px;border:2px solid #54e7dc;background:#173c55;border-radius:6px;box-shadow:0 0 12px #48f0d066}
+.android-ear.left{left:2px}.android-ear.right{right:2px}
+.android-brow{position:absolute;top:20px;left:20px;width:48px;height:3px;border-radius:50%;background:#4eead8;opacity:.75}
+.android-eyes{position:absolute;top:28px;left:15px;right:15px;display:flex;justify-content:space-between}
+.android-eyes i{display:block;width:19px;height:9px;border-radius:8px 8px 10px 10px;background:#55ffe4;box-shadow:0 0 8px #55ffe4,0 0 17px #55ffe4;animation:eye-glow 2s ease-in-out infinite}
+.android-eyes i:last-child{animation-delay:.25s}
+.android-mouth{position:absolute;bottom:13px;left:34px;width:19px;height:5px;border-radius:0 0 8px 8px;border-bottom:2px solid #65e9e0;box-shadow:0 3px 8px #48f0d066}
+.android-cheek{position:absolute;top:43px;width:7px;height:3px;border-radius:50%;background:#5bded7;opacity:.45}
+.android-cheek.left{left:8px}.android-cheek.right{right:8px}
+.android-neck{position:absolute;top:80px;left:46px;width:20px;height:13px;background:linear-gradient(90deg,#23465c,#8bd8d5,#23465c);border-radius:4px}
+.android-body{position:absolute;top:89px;left:25px;width:62px;height:43px;border:2px solid #55d9d2;border-radius:16px 16px 12px 12px;background:linear-gradient(145deg,#315d77,#10243b);box-shadow:inset 0 0 13px #53e8db44,0 0 16px #48f0d044}
+.android-body i{position:absolute;top:9px;width:6px;height:17px;border-radius:5px;background:#61ffe0;box-shadow:0 0 8px #61ffe0}.android-body i:first-child{left:8px}.android-body i:nth-child(2){right:8px}
+.android-body b{position:absolute;top:12px;left:23px;width:13px;height:13px;border:2px solid #74fff0;border-radius:50%;box-shadow:0 0 12px #48f0d0;animation:core-pulse 1.8s infinite}
+.android-caption{display:flex;align-items:center;gap:6px;margin-top:3px;padding:5px 8px;border:1px solid #2b5c66;border-radius:30px;background:#0a1c2b;color:#9cefe2;font-size:7px;font-weight:900;letter-spacing:.1em;white-space:nowrap}
+.android-caption i{width:5px;height:5px;border-radius:50%;background:#29f39a;box-shadow:0 0 8px #29f39a}
+#android-stage.call .android-head{border-color:#29f39a;box-shadow:0 0 25px #29f39a88,inset 0 0 0 4px #173d36}
+#android-stage.call .android-eyes i,#android-stage.call .android-body b{background:#29f39a;box-shadow:0 0 12px #29f39a,0 0 22px #29f39a}
+#android-stage.put .android-head{border-color:#ff526d;box-shadow:0 0 25px #ff526d88,inset 0 0 0 4px #401d30}
+#android-stage.put .android-eyes i,#android-stage.put .android-body b{background:#ff526d;box-shadow:0 0 12px #ff526d,0 0 22px #ff526d}
+#android-stage.call .android-caption{color:#8bffca;border-color:#29f39a66}
+#android-stage.put .android-caption{color:#ff9aaa;border-color:#ff526d66}
+#android-stage.analyzing .android-eyes i{animation:scan-eye .8s ease-in-out infinite alternate}
+#android-stage.analyzing .android-caption i{background:#69a7ff;box-shadow:0 0 10px #69a7ff}
+@keyframes android-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@keyframes halo-pulse{0%,100%{transform:scale(.94);opacity:.55}50%{transform:scale(1.06);opacity:1}}
+@keyframes eye-glow{0%,100%{opacity:.8}50%{opacity:1;filter:brightness(1.5)}}
+@keyframes antenna-blink{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes core-pulse{0%,100%{transform:scale(.85);opacity:.7}50%{transform:scale(1.12);opacity:1}}
+@keyframes scan-eye{from{transform:scaleX(.6)}to{transform:scaleX(1.2)}}
+@media(max-width:390px){.android-stage{width:118px;transform:scale(.88);transform-origin:center right;margin-left:-8px}.hero{padding-left:2px;padding-right:0}.hero h2{font-size:29px}}
