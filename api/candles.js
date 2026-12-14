@@ -10,7 +10,6 @@ function canonicalAssetInput(value) {
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
-
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
     return res.status(405).json({ error: "Método no permitido." });
@@ -18,9 +17,9 @@ export default async function handler(req, res) {
 
   const requested = String(req.query.symbol || "EUR/USD").trim();
   const timeframe = String(req.query.timeframe || "M1").trim().toUpperCase();
-  const market = String(req.query.market || "turbo-options").trim().toLowerCase();
+  const requestedMarket = String(req.query.market || "turbo-options").trim().toLowerCase();
 
-  if (!IQ_OPTION_MARKETS.includes(market)) {
+  if (!IQ_OPTION_MARKETS.includes(requestedMarket)) {
     return res.status(400).json({ error: "Tipo de opción no permitido." });
   }
   if (!["M1", "M5", "M15"].includes(timeframe)) {
@@ -28,25 +27,39 @@ export default async function handler(req, res) {
   }
 
   try {
-    const assets = await getIqAssets(market);
     const target = canonicalAssetInput(requested);
-    const asset = assets.find((item) => canonicalAssetInput(item.name) === target);
+    const marketsToTry = requestedMarket === "turbo-options"
+      ? ["turbo-options", "binary-options", "blitz-options"]
+      : [requestedMarket];
+
+    let selectedMarket = null;
+    let asset = null;
+    for (const market of marketsToTry) {
+      const assets = await getIqAssets(market);
+      const match = assets.find((item) => canonicalAssetInput(item.name) === target);
+      if (match) {
+        selectedMarket = market;
+        asset = match;
+        break;
+      }
+    }
 
     if (!asset) {
       return res.status(404).json({
-        error: "Ese activo no está habilitado en IQ Option para " + market + ". Consultá /activos para ver los disponibles.",
-        market
+        error: "Ese activo no está habilitado en los mercados de opciones de IQ Option que consulté. Revisá /activos binary o /activos blitz.",
+        market: requestedMarket
       });
     }
 
-    const candles = await getIqCandles(market, asset.asset_id, timeframe);
+    const candles = await getIqCandles(selectedMarket, asset.asset_id, timeframe);
     if (candles.length < 22) {
-      return res.status(503).json({ error: "No hay suficientes velas cerradas para analizar.", market, symbol: asset.name });
+      return res.status(503).json({ error: "No hay suficientes velas cerradas para analizar.", market: selectedMarket, symbol: asset.name });
     }
 
     return res.status(200).json({
-      source: "IQ Option · " + market,
-      market,
+      source: "IQ Option · " + selectedMarket,
+      market: selectedMarket,
+      requestedMarket,
       symbol: asset.name,
       assetId: asset.asset_id,
       timeframe,
@@ -59,7 +72,7 @@ export default async function handler(req, res) {
     return res.status(503).json({
       error: error.message || "No se pudieron consultar los datos de IQ Option.",
       source: "IQ Option",
-      market,
+      market: requestedMarket,
       symbol: requested,
       timeframe
     });
