@@ -161,6 +161,31 @@ function evaluateBreakout(closes, analysis, candles = []) {
 }
 
 export function evaluateSignal(closes, mode = "impulso", candles = []) {
+  if (Array.isArray(mode)) {
+    const selected = [...new Set(mode)].filter(item => ["impulso", "reversion", "ruptura", "auto"].includes(item));
+    if (!selected.length) throw new Error("Seleccioná al menos una estrategia.");
+    if (selected.includes("auto")) {
+      const automatic = evaluateSignal(closes, "auto", candles);
+      return { ...automatic, confirmations: [...automatic.confirmations, "Modo combinado: " + selected.map(item => item.toUpperCase()).join(" + ")] };
+    }
+    if (selected.length === 1) return evaluateSignal(closes, selected[0], candles);
+    const analysis = analyze(closes);
+    const results = selected.map(item => item === "impulso"
+      ? evaluateImpulse(closes, analysis)
+      : item === "reversion"
+        ? evaluateReversal(closes, analysis)
+        : evaluateBreakout(closes, analysis, candles));
+    const calls = results.filter(result => result.signal === "CALL");
+    const puts = results.filter(result => result.signal === "PUT");
+    const consensus = calls.length >= 2 ? calls : puts.length >= 2 ? puts : [];
+    const signal = consensus.length >= 2 ? consensus[0].signal : null;
+    const technicalStrength = signal
+      ? Math.round(consensus.reduce((sum, result) => sum + result.technicalStrength, 0) / consensus.length)
+      : 0;
+    const confirmations = results.map(result => result.mode.toUpperCase() + ": " + (result.signal || "sin confirmación"));
+    confirmations.push(signal ? "Coincidencia de " + consensus.length + " estrategias a favor de " + signal : "Sin coincidencia suficiente entre las estrategias seleccionadas");
+    return { ...analysis, signal, technicalStrength, confirmations, strategies: results, mode: "combinado" };
+  }
   const analysis = analyze(closes);
   if (mode === "impulso") return evaluateImpulse(closes, analysis);
   if (mode === "reversion") return evaluateReversal(closes, analysis);
