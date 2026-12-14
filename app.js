@@ -370,12 +370,17 @@ function calculateLocalEMA(values,period){
 }
 function avgFirst(values,period){return values.slice(0,period).reduce((a,b)=>a+b,0)/period;}
 
-function applyTradeGate(result, closes, candles = []) {
+function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
   const last=Number(closes.at(-1)),ema9=Number(result.ema9),ema21=Number(result.ema21),rsi=Number(result.rsi);
   const moves=closes.slice(-6).slice(1).map((value,index)=>Number(value)-Number(closes.slice(-6)[index]));
   const alignedUp=moves.filter(move=>move>0).length,alignedDown=moves.filter(move=>move<0).length;
   const candle=candles.at(-1)||{},candleOpen=Number(candle.open),candleClose=Number(candle.close??last);
   const validCandle=Number.isFinite(candleOpen)&&Number.isFinite(candleClose);
+  const previousCandle=candles.at(-2)||{};
+  const previousOpen=Number(previousCandle.open),previousClose=Number(previousCandle.close);
+  const lastTwoValid=[candleOpen,candleClose,previousOpen,previousClose].every(Number.isFinite);
+  const twoBullish=lastTwoValid&&candleClose>candleOpen&&previousClose>previousOpen;
+  const twoBearish=lastTwoValid&&candleClose<candleOpen&&previousClose<previousOpen;
   const scoreFor=direction=>{
     const up=direction==="CALL";
     const checks=[
@@ -391,6 +396,17 @@ function applyTradeGate(result, closes, candles = []) {
   const callScore=scoreFor("CALL"),putScore=scoreFor("PUT");
   const candidate=callScore>=5&&callScore>putScore?"CALL":putScore>=5&&putScore>callScore?"PUT":null;
   const quality=assessMarketQuality(closes,candles);
+  if(candidate){
+    if(candidate==="CALL"&&!twoBullish)quality.blockers.push("Las últimas dos velas M1 cerradas no confirman continuidad alcista.");
+    if(candidate==="PUT"&&!twoBearish)quality.blockers.push("Las últimas dos velas M1 cerradas no confirman continuidad bajista.");
+    if(!multiTimeframe?.ready){
+      quality.blockers.push("Confirmación M5/M15 no disponible o desactualizada; se bloquea la entrada.");
+    } else {
+      const expected=candidate==="CALL"?"ALCISTA":"BAJISTA";
+      if(multiTimeframe.M5!==expected)quality.blockers.push("M5 no confirma "+expected+"; tendencia "+multiTimeframe.M5+".");
+      if(multiTimeframe.M15!==expected)quality.blockers.push("M15 no confirma "+expected+"; tendencia "+multiTimeframe.M15+".");
+    }
+  }
   if(candidate&&quality.ready){
     if(candidate==="CALL"&&quality.trend!=="ALCISTA")quality.blockers.push("EMA 20/50 no confirma la dirección alcista.");
     if(candidate==="PUT"&&quality.trend!=="BAJISTA")quality.blockers.push("EMA 20/50 no confirma la dirección bajista.");
@@ -414,6 +430,9 @@ function applyTradeGate(result, closes, candles = []) {
     ...(result.confirmations||[]).filter(item=>!/FILTRO DE ENTRADA|Confirmación fuerte:|Oportunidad temprana:/i.test(item)),
     "FILTRO DIRECCIONAL: ALCISTA "+callScore+"/6 · BAJISTA "+putScore+"/6.",
     ...quality.notes,
+    multiTimeframe?.ready
+      ?"CONFLUENCIA MULTITEMPORAL: M1 + M5 + M15 · M5 "+multiTimeframe.M5+" · M15 "+multiTimeframe.M15
+      :"CONFIRMACIÓN MULTITEMPORAL: M5 "+(multiTimeframe?.M5||"NO DISPONIBLE")+" · M15 "+(multiTimeframe?.M15||"NO DISPONIBLE")+".",
     ...(quality.blockers.length?quality.blockers.map(x=>"BLOQUEO DE CALIDAD: "+x):[]),
     winner
       ?"DIRECCIÓN ÚNICA + CALIDAD CONFIRMADAS: "+(winner==="CALL"?"ALCISTA ↑":"BAJISTA ↓")+" · "+bestScore+"/6."
@@ -486,7 +505,24 @@ async function analyzeNow(){
     if(!Array.isArray(payload.candles)||payload.candles.length<22)throw new Error("No hay suficientes velas cerradas para analizar.");
     const closes=payload.candles.map(c=>Number(c.close));if(closes.some(x=>!Number.isFinite(x)||x<=0))throw new Error("Los datos recibidos no son válidos.");
     const lastAt=Date.parse(payload.lastCandleAt||payload.candles.at(-1).to);if(!Number.isFinite(lastAt)||Date.now()-lastAt>90000||lastAt>Date.now())throw new Error("Las velas de IQ Option están demoradas o no cerraron.");
-    const result=applyTradeGate(evaluateSignal(closes,selectedModes,payload.candles),closes,payload.candles);latest=result;renderSignal(result,payload);drawChart(payload.candles);
+    const mtfResults=await Promise.all(["M5","M15"].map(async timeframe=>{
+      try{
+        const mtfUrl="/api/candles?"+new URLSearchParams({symbol,timeframe,market});
+        const mtfResponse=await fetch(mtfUrl,{cache:"no-store"});
+        const mtfPayload=await mtfResponse.json();
+        if(!mtfResponse.ok||!Array.isArray(mtfPayload.candles)||mtfPayload.candles.length<50)throw new Error("velas insuficientes");
+        const mtfLastAt=Date.parse(mtfPayload.lastCandleAt||mtfPayload.candles.at(-1).to);
+        const maxAge=timeframe==="M5"?600000:1800000;
+        if(!Number.isFinite(mtfLastAt)||mtfLastAt>Date.now()||Date.now()-mtfLastAt>maxAge)throw new Error("datos desactualizados");
+        const mtfCloses=mtfPayload.candles.map(c=>Number(c.close));
+        if(mtfCloses.some(value=>!Number.isFinite(value)||value<=0))throw new Error("datos inválidos");
+        const trend=evaluateSignal(mtfCloses,"impulso",mtfPayload.candles);
+        return [timeframe,trend.bullish?"ALCISTA":trend.bearish?"BAJISTA":"LATERAL"];
+      }catch{return [timeframe,"NO DISPONIBLE"];}
+    }));
+    const mtfValues=Object.fromEntries(mtfResults);
+    const multiTimeframe={ready:mtfValues.M5!=="NO DISPONIBLE"&&mtfValues.M15!=="NO DISPONIBLE",...mtfValues};
+    const result=applyTradeGate(evaluateSignal(closes,selectedModes,payload.candles),closes,payload.candles,multiTimeframe);latest=result;renderSignal(result,payload);drawChart(payload.candles);
     setStatus("✓ Análisis actualizado · "+payload.source+" · última vela cerrada "+new Date(lastAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"}));
     $("win-btn").disabled=!result.signal;$("loss-btn").disabled=!result.signal;
   }catch(error){setRobotMood("neutral","ANÁLISIS INTERRUMPIDO");latest=null;updateEntryCountdown(null);$("signal-card").classList.remove("call","put");$("signal-card").classList.add("neutral");$("analyze").classList.remove("call","put");$("analyze").classList.add("neutral");$("signal-title").textContent="ESPERAR";$("signal-message").textContent="No se generó señal: "+error.message;$("score").innerHTML="—<small>/100</small>";$("score-bar").style.width="0";$("confirmations").textContent="No se inventan datos ni señales.";setStatus("⚠ "+error.message);$("win-btn").disabled=true;$("loss-btn").disabled=true;}
