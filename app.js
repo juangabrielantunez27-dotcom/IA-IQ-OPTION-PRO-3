@@ -8,6 +8,7 @@ try { if (tg?.setHeaderColor) tg.setHeaderColor("#080d19"); if (tg?.setBackgroun
 
 const marketLabels = {"binary-options":"BINARIAS","turbo-options":"TURBO","blitz-options":"BLITZ"};
 let latest = null;
+let allAssets = [];
 let voiceEnabled = false;
 let lastSpokenSignal = "";
 let stats = {wins:0,losses:0};
@@ -17,14 +18,30 @@ function renderStats(){ $("wins").textContent=stats.wins; $("losses").textConten
 function setStatus(text){ $("status").textContent=text; }
 function fmt(value){ return Number(value).toFixed(5); }
 function speakRobot(message){
-  if(!voiceEnabled || !("speechSynthesis" in window)) return;
-  window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(message);
-  utterance.lang = "es-MX"; utterance.rate = 1.08; utterance.pitch = 0.88;
-  const spanish = window.speechSynthesis.getVoices().filter(v => /^es(-|_)/i.test(v.lang));
-  const voice = spanish.find(v => /es-MX|es-419/i.test(v.lang)) || spanish[0];
-  if(voice) utterance.voice = voice;
-  window.speechSynthesis.speak(utterance);
+  const synth = window.speechSynthesis;
+  if(!voiceEnabled) return;
+  if(!synth || typeof SpeechSynthesisUtterance === "undefined"){
+    setStatus("Este navegador de Telegram no admite voz automática. Abrí el robot en Chrome para probarla.");
+    return;
+  }
+  try {
+    synth.cancel();
+    const utterance = new SpeechSynthesisUtterance(message);
+    utterance.lang = "es-419";
+    utterance.rate = 0.96;
+    utterance.pitch = 0.78;
+    const voices = synth.getVoices();
+    const spanish = voices.filter(v => /^es([_-]|$)/i.test(v.lang));
+    const voice = spanish.find(v => /es-MX|es-419|es-US/i.test(v.lang)) || spanish[0];
+    if(voice) utterance.voice = voice;
+    utterance.onstart = () => setStatus("🔊 Voz activada · el asistente está hablando.");
+    utterance.onend = () => setStatus("✓ Voz lista · podés seguir usando el robot.");
+    utterance.onerror = (event) => setStatus("No se pudo reproducir la voz (" + (event.error || "error de audio") + "). Revisá el motor de texto a voz de Android.");
+    synth.speak(utterance);
+    if(typeof synth.resume === "function") synth.resume();
+  } catch(error) {
+    setStatus("No se pudo iniciar la voz: " + error.message);
+  }
 }
 function renderSignal(result, payload){
   const card=$("signal-card"); card.classList.remove("call","put","neutral");
@@ -66,10 +83,29 @@ function drawChart(candles){
   values.forEach((c,i)=>{const open=Number(c.open??c.close),close=Number(c.close),high=Number(c.high??Math.max(open,close)),low=Number(c.low??Math.min(open,close));const x=pad+i*step+step/2;const y=v=>165-(v-min)/range*145;const up=close>=open;ctx.strokeStyle=up?"#29f39a":"#ff526d";ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(x,y(high));ctx.lineTo(x,y(low));ctx.stroke();const top=Math.min(y(open),y(close));const h=Math.max(2,Math.abs(y(open)-y(close)));ctx.fillRect(x-body/2,top,body,h);});
   $("candle-count").textContent=values.length+" velas";
 }
+function renderAssetOptions(){
+  const select=$("asset"), query=($("asset-search").value||"").trim().toLowerCase();
+  const current=select.value;
+  const matches=allAssets.filter(a=>a.name.toLowerCase().includes(query));
+  select.innerHTML="";
+  if(!matches.length){
+    const option=document.createElement("option");option.value="";option.textContent=query?"No hay coincidencias":"No hay activos disponibles";select.append(option);return;
+  }
+  matches.forEach(a=>{const option=document.createElement("option");option.value=a.name;option.textContent=a.name;select.append(option);});
+  select.value=matches.some(a=>a.name===current)?current:matches[0].name;
+}
 async function loadAssets(){
   const market=$("market").value, select=$("asset"); select.innerHTML='<option value="">Consultando IQ Option...</option>';
-  try{const response=await fetch("/api/assets?market="+encodeURIComponent(market),{cache:"no-store"});const data=await response.json();if(!response.ok)throw new Error(data.error||"No se pudieron cargar los activos.");const assets=(data.assets||[]).filter(a=>a.is_open!==false);select.innerHTML="";assets.forEach(a=>{const option=document.createElement("option");option.value=a.name;option.textContent=a.name;select.append(option);});const preferred=assets.find(a=>a.name==="EUR/USD")||assets[0];if(preferred)select.value=preferred.name;setStatus(assets.length+" activos disponibles en "+marketLabels[market]+" · Fuente IQ Option.");if(!assets.length)throw new Error("IQ Option no informó activos habilitados para este mercado.");}
-  catch(error){select.innerHTML='<option value="">Activos no disponibles</option>';setStatus(error.message);}
+  allAssets=[];
+  try{
+    const response=await fetch("/api/assets?market="+encodeURIComponent(market),{cache:"no-store"});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||"No se pudieron cargar los activos.");
+    allAssets=(data.assets||[]).filter(a=>a.is_open!==false);
+    renderAssetOptions();
+    setStatus(allAssets.length+" activos disponibles en "+marketLabels[market]+" · Fuente IQ Option.");
+    if(!allAssets.length)throw new Error("IQ Option no informó activos habilitados para este mercado.");
+  } catch(error){allAssets=[];select.innerHTML='<option value="">Activos no disponibles</option>';setStatus(error.message);}
 }
 async function analyzeNow(){
   const market=$("market").value, symbol=$("asset").value, minutes=Number($("minutes").value);
@@ -90,9 +126,10 @@ async function analyzeNow(){
   }catch(error){latest=null;$("signal-card").classList.remove("call","put");$("signal-title").textContent="ESPERAR";$("signal-message").textContent="No se generó señal: "+error.message;$("score").innerHTML="—<small>/100</small>";$("score-bar").style.width="0";$("confirmations").textContent="No se inventan datos ni señales.";setStatus("⚠ "+error.message);$("win-btn").disabled=true;$("loss-btn").disabled=true;}
   finally{button.disabled=false;button.innerHTML='<span>✦</span> ANALIZAR AHORA <b>→</b>';}
 }
-$("market").addEventListener("change",loadAssets);
+$("market").addEventListener("change",()=>{$("asset-search").value="";loadAssets();});
+$("asset-search").addEventListener("input",renderAssetOptions);
 $("voice-toggle").addEventListener("click",()=>{voiceEnabled=!voiceEnabled;$("voice-toggle").textContent=voiceEnabled?"🔊 VOZ ACTIVADA":"🔇 ACTIVAR VOZ";$("voice-toggle").classList.toggle("voice-on",voiceEnabled);if(voiceEnabled)speakRobot("¡Hola! Soy tu asistente de análisis. ¡Vamos con todo, pero siempre con cuidado!");else if("speechSynthesis" in window)window.speechSynthesis.cancel();});
-$("voice-test").addEventListener("click",()=>{if(!voiceEnabled){setStatus("Primero activá la voz.");return;}speakRobot("¡Vamos! Preparado para analizar el mercado. ¡La paciencia también es parte de la estrategia!");});
+$("voice-test").addEventListener("click",()=>{if(!voiceEnabled){voiceEnabled=true;$("voice-toggle").textContent="🔊 VOZ ACTIVADA";$("voice-toggle").classList.add("voice-on");}speakRobot("¡Vamos! Preparado para analizar el mercado. ¡La paciencia también es parte de la estrategia!");});
 $("analyze").addEventListener("click",analyzeNow);
 $("win-btn").addEventListener("click",()=>{if(!latest?.signal)return;stats.wins++;renderStats();$("win-btn").disabled=true;$("loss-btn").disabled=true;setStatus("WIN registrado manualmente.");});
 $("loss-btn").addEventListener("click",()=>{if(!latest?.signal)return;stats.losses++;renderStats();$("win-btn").disabled=true;$("loss-btn").disabled=true;setStatus("LOSS registrado manualmente.");});
