@@ -16,6 +16,12 @@ try { const saved=JSON.parse(localStorage.getItem("iqpro3-mini-stats")); if(save
 
 function renderStats(){ $("wins").textContent=stats.wins; $("losses").textContent=stats.losses; const total=stats.wins+stats.losses; $("winrate").textContent=total?Math.round(stats.wins/total*100)+"%":"—"; localStorage.setItem("iqpro3-mini-stats",JSON.stringify(stats)); }
 function setStatus(text){ $("status").textContent=text; }
+function setRobotMood(mood,label){
+  const stage=$("android-stage");if(!stage)return;
+  stage.classList.remove("call","put","analyzing");
+  if(["call","put","analyzing"].includes(mood))stage.classList.add(mood);
+  $("android-state").textContent=label||({call:"SEÑAL CALL DETECTADA",put:"SEÑAL PUT DETECTADA",analyzing:"ANALIZANDO MERCADO"}[mood]||"LISTO PARA ANALIZAR");
+}
 function fmt(value){ return Number(value).toFixed(5); }
 function speakRobot(message){
   const synth = window.speechSynthesis;
@@ -45,7 +51,7 @@ function speakRobot(message){
 }
 function renderSignal(result, payload){
   const card=$("signal-card"); card.classList.remove("call","put","neutral");
-  const signal=result.signal;
+  const signal=result.signal;\n  setRobotMood(signal==="CALL"?"call":signal==="PUT"?"put":"neutral");
   card.classList.add(signal==="CALL"?"call":signal==="PUT"?"put":"neutral");
   $("signal-title").textContent=signal||"ESPERAR";
   $("signal-message").textContent=signal==="CALL"?"🟢 Señal alcista confirmada por los filtros técnicos. Revisá el vencimiento antes de decidir.":signal==="PUT"?"🔴 Señal bajista confirmada por los filtros técnicos. Revisá el vencimiento antes de decidir.":"⚪ No hay una señal suficientemente confirmada. El robot recomienda esperar.";
@@ -111,7 +117,7 @@ async function analyzeNow(){
   const market=$("market").value, symbol=$("asset").value, minutes=Number($("minutes").value);
   if(!symbol){setStatus("Primero elegí un activo disponible.");return;}
   if(!Number.isInteger(minutes)||minutes<1||minutes>180){setStatus("La duración debe ser un número entero entre 1 y 180 minutos.");$("minutes").focus();return;}
-  const button=$("analyze");button.disabled=true;button.textContent="ANALIZANDO IQ OPTION...";
+  setRobotMood("analyzing");\n  const button=$("analyze");button.disabled=true;button.textContent="ANALIZANDO IQ OPTION...";
   setStatus("Consultando velas cerradas de "+symbol+" en "+marketLabels[market]+"...");
   try{
     const url="/api/candles?"+new URLSearchParams({symbol,timeframe:"M1",market});
@@ -123,10 +129,10 @@ async function analyzeNow(){
     const result=evaluateSignal(closes);latest=result;renderSignal(result,payload);drawChart(payload.candles);
     setStatus("✓ Análisis actualizado · "+payload.source+" · última vela cerrada "+new Date(lastAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"}));
     $("win-btn").disabled=!result.signal;$("loss-btn").disabled=!result.signal;
-  }catch(error){latest=null;$("signal-card").classList.remove("call","put");$("signal-title").textContent="ESPERAR";$("signal-message").textContent="No se generó señal: "+error.message;$("score").innerHTML="—<small>/100</small>";$("score-bar").style.width="0";$("confirmations").textContent="No se inventan datos ni señales.";setStatus("⚠ "+error.message);$("win-btn").disabled=true;$("loss-btn").disabled=true;}
+  }catch(error){setRobotMood("neutral","ANÁLISIS INTERRUMPIDO");latest=null;$("signal-card").classList.remove("call","put");$("signal-title").textContent="ESPERAR";$("signal-message").textContent="No se generó señal: "+error.message;$("score").innerHTML="—<small>/100</small>";$("score-bar").style.width="0";$("confirmations").textContent="No se inventan datos ni señales.";setStatus("⚠ "+error.message);$("win-btn").disabled=true;$("loss-btn").disabled=true;}
   finally{button.disabled=false;button.innerHTML='<span>✦</span> ANALIZAR AHORA <b>→</b>';}
 }
-$("market").addEventListener("change",()=>{$("asset-search").value="";loadAssets();});
+$("market").addEventListener("change",()=>{$("asset-search").value="";setRobotMood("analyzing","BUSCANDO MERCADOS");loadAssets();});
 $("asset-search").addEventListener("input",renderAssetOptions);
 $("voice-toggle").addEventListener("click",()=>{voiceEnabled=!voiceEnabled;$("voice-toggle").textContent=voiceEnabled?"🔊 VOZ ACTIVADA":"🔇 ACTIVAR VOZ";$("voice-toggle").classList.toggle("voice-on",voiceEnabled);if(voiceEnabled)speakRobot("¡Hola! Soy tu asistente de análisis. ¡Vamos con todo, pero siempre con cuidado!");else if("speechSynthesis" in window)window.speechSynthesis.cancel();});
 $("voice-test").addEventListener("click",()=>{if(!voiceEnabled){voiceEnabled=true;$("voice-toggle").textContent="🔊 VOZ ACTIVADA";$("voice-toggle").classList.add("voice-on");}speakRobot("¡Vamos! Preparado para analizar el mercado. ¡La paciencia también es parte de la estrategia!");});
