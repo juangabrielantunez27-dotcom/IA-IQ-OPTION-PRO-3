@@ -2,80 +2,83 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#101827" />
-  <meta name="description" content="Panel de análisis de señales para IQ Option." />
-  <title>IA IQ Option Pro 3</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#080d19" />
+  <meta name="description" content="Robot de análisis técnico para IQ Option." />
+  <title>IA IQ Option PRO 3</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css" />
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
-  <main class="shell">
+  <div class="app-shell">
     <header class="topbar">
-      <div class="brand-mark">IQ</div>
-      <div><p class="eyebrow">ASISTENTE DE ANÁLISIS</p><h1>IA IQ Option <span>PRO 3</span></h1></div>
-      <div class="mode-pill"><i></i> MODO DEMO</div>
+      <div class="brand">
+        <div class="brand-logo"><span>IQ</span><i></i></div>
+        <div><p class="eyebrow">INTELIGENCIA DE MERCADO</p><h1>IA IQ OPTION <b>PRO 3</b></h1></div>
+      </div>
+      <div class="online"><i></i><span>ROBOT ACTIVO</span></div>
     </header>
 
-    <section class="intro">
-      <div><p class="eyebrow">CENTRO DE CONTROL</p><h2>Tu análisis, claro y ordenado.</h2><p class="muted">Señales basadas en velas cerradas, EMA 9, EMA 21 y RSI 14.</p></div>
-      <div class="market-state"><span class="dot"></span><span id="market-status">Esperando datos</span></div>
+    <section class="hero">
+      <div class="hero-copy"><span class="eyebrow">CENTRO DE TRADING</span><h2>Tu próximo análisis<br><em>empieza acá.</em></h2><p>Datos de IQ Option · Análisis técnico M1 · Señales a pedido</p></div>
+      <div class="orb"><div class="orb-core">AI</div><span class="orbit orbit-a"></span><span class="orbit orbit-b"></span></div>
     </section>
 
-    <section class="grid">
-      <article class="panel signal-panel">
-        <div class="panel-head"><div><p class="eyebrow">SEÑAL ACTUAL</p><h3 id="signal-title">ESPERAR</h3></div><span class="tag neutral" id="signal-tag">SIN DATOS REALES</span></div>
-        <p class="signal-copy" id="signal-copy">Todavía no hay una fuente de cotizaciones conectada. No se generan señales ficticias.</p>
-        <div class="signal-metrics"><div><span>Temporalidad</span><strong id="timeframe">M1</strong></div><div><span>Alineación técnica</span><strong id="confidence">—</strong></div><div><span>Velas cargadas</span><strong id="candle-state">0</strong></div></div>
-      </article>
-
-      <article class="panel">
-        <div class="panel-head"><div><p class="eyebrow">INDICADORES</p><h3>Lectura técnica</h3></div><span class="tag">EMA / RSI</span></div>
-        <div class="indicator"><span>EMA 9</span><strong id="ema9">—</strong><small id="ema9-state">Sin datos</small></div>
-        <div class="indicator"><span>EMA 21</span><strong id="ema21">—</strong><small id="ema21-state">Sin datos</small></div>
-        <div class="indicator"><span>RSI 14</span><strong id="rsi">—</strong><small id="rsi-state">Sin datos</small></div>
-      </article>
-
-      <article class="panel">
-        <div class="panel-head"><div><p class="eyebrow">CONFIGURACIÓN</p><h3>Mercado y tiempo</h3></div></div>
-        <label for="pair">Par / activo</label>
-        <input id="pair" value="EUR/USD" autocomplete="off" />
-        <label for="tf">Temporalidad</label>
-        <select id="tf"><option value="M1">M1 · 1 minuto</option><option value="M5">M5 · 5 minutos</option><option value="M15">M15 · 15 minutos</option></select>
-        <label for="expiry">Vencimiento de la binaria</label>
-        <select id="expiry"><option value="60">1 minuto</option></select>
-        <p class="hint">Análisis M1 y vencimiento de 1 minuto. Son dos ajustes distintos.</p>
-        <label for="candle-file">Importar velas CSV</label>
-        <input id="candle-file" type="file" accept=".csv,text/csv" />
-        <p class="hint">Usá un archivo exportado de una fuente fiable con encabezado <code>close</code>. Los datos cargados se analizan en este navegador.</p>
-        <button id="live-btn" type="button" class="live-btn">Actualizar cotizaciones</button>
-        <p class="hint">La conexión usa una clave protegida en el servidor. Solo se analizan velas cerradas de pares Forex permitidos.</p>
-      </article>
-
-      <article class="panel">
-        <div class="panel-head"><div><p class="eyebrow">AVISOS</p><h3>Telegram</h3></div><span class="tag">Prueba</span></div>
-        <p class="signal-copy">Comprobá que el bot pueda enviarte mensajes. Esto no genera señales ni ejecuta operaciones.</p>
-        <button id="telegram-test-btn" class="live-btn" type="button">Probar conexión con Telegram</button>
-        <p id="telegram-status" class="hint" role="status">Todavía no se realizó la prueba.</p>
-      </article>
-
-      <article class="panel">
-        <div class="panel-head"><div><p class="eyebrow">OPERACIÓN BINARIA DEMO</p><h3>Seguimiento de señal</h3></div><span class="tag">Manual</span></div>
-        <p id="binary-status" class="signal-copy">Esperando una señal CALL o PUT confirmada.</p>
-        <div class="signal-metrics"><div><span>Dirección</span><strong id="binary-direction">—</strong></div><div><span>Entrada</span><strong id="binary-entry">—</strong></div><div><span>Vencimiento</span><strong id="binary-countdown">—</strong></div></div>
-        <button id="start-binary" class="live-btn" type="button" disabled>Registrar entrada de demo</button>
-        <p class="hint">Al pasar 1 minuto, comprobá el resultado en IQ Option y registrá WIN o LOSS. El panel no puede verificar por sí solo el precio exacto de la plataforma.</p>
-      </article>
-
-      <article class="panel">
-        <div class="panel-head"><div><p class="eyebrow">APRENDIZAJE</p><h3>Resultados registrados</h3></div><span class="tag">Manual</span></div>
-        <div class="stats"><div><strong id="wins">0</strong><span>WIN</span></div><div><strong id="losses">0</strong><span>LOSS</span></div><div><strong id="winrate">—</strong><span>EFECTIVIDAD</span></div></div>
-        <div class="record-actions"><button id="win-btn" class="win-btn">Registrar WIN</button><button id="loss-btn" class="loss-btn">Registrar LOSS</button></div>
-        <p class="hint">El registro aprende de estadísticas, pero no modifica las reglas de entrada por sí solo.</p>
-      </article>
+    <section class="control-card">
+      <div class="section-heading"><div><span class="eyebrow">CONFIGURACIÓN</span><h3>Preparar análisis</h3></div><span class="live-chip"><i></i> IQ OPTION</span></div>
+      <label for="market">Mercado</label>
+      <select id="market">
+        <option value="turbo-options">⚡ Turbo</option>
+        <option value="binary-options">💎 Binarias clásicas</option>
+        <option value="blitz-options">🚀 Blitz</option>
+      </select>
+      <label for="asset">Activo</label>
+      <select id="asset"><option value="">Cargando activos de IQ Option...</option></select>
+      <div class="two-fields">
+        <div><label for="minutes">Duración deseada</label><div class="minute-input"><input id="minutes" type="number" min="1" max="180" value="1"><span>MIN</span></div></div>
+        <div><label>Temporalidad</label><div class="fixed-field">M1 <small>ANÁLISIS</small></div></div>
+      </div>
+      <button id="analyze" class="analyze-button"><span>✦</span> ANALIZAR AHORA <b>→</b></button>
+      <p id="status" class="status">Conectando con los instrumentos disponibles de IQ Option...</p>
     </section>
 
-    <footer><span>IA IQ OPTION PRO 3</span><span>Las operaciones son manuales. El panel no ejecuta órdenes.</span></footer>
-  </main>
+    <section id="signal-card" class="signal-card neutral">
+      <div class="signal-top"><div><span class="eyebrow">RESULTADO DEL ROBOT</span><h3 id="signal-title">EN ESPERA</h3></div><div class="signal-lamp"><i></i><i></i><i></i></div></div>
+      <p id="signal-message">Elegí un mercado y un activo. Después tocá “Analizar ahora”.</p>
+      <div class="score-wrap"><div><span class="eyebrow">PUNTAJE TÉCNICO</span><strong id="score">—<small>/100</small></strong></div><div class="score-track"><i id="score-bar"></i></div></div>
+      <div class="signal-details">
+        <div><span>ACTIVO</span><b id="result-asset">—</b></div>
+        <div><span>VENCIMIENTO REAL</span><b id="expiry-result">—</b></div>
+        <div><span>ENTRADA (ARG)</span><b id="entry-result">—</b></div>
+      </div>
+    </section>
+
+    <section class="chart-card">
+      <div class="section-heading"><div><span class="eyebrow">MOVIMIENTO DEL PRECIO</span><h3>Gráfico de velas</h3></div><span class="chart-tag">M1 · IQ OPTION</span></div>
+      <canvas id="price-chart" height="180" aria-label="Gráfico de precios"></canvas>
+      <div class="chart-legend"><span><i class="green-dot"></i> Alcista</span><span><i class="red-dot"></i> Bajista</span><span id="candle-count">Sin velas</span></div>
+    </section>
+
+    <section class="indicators-card">
+      <div class="section-heading"><div><span class="eyebrow">LECTURA TÉCNICA</span><h3>Indicadores</h3></div><span class="chart-tag">EMA 9 / 21 · RSI 14</span></div>
+      <div class="indicator-row"><div class="indicator-icon cyan">↗</div><div class="indicator-name"><b>EMA 9</b><small id="ema9-note">Esperando datos</small></div><strong id="ema9">—</strong></div>
+      <div class="indicator-row"><div class="indicator-icon blue">⌁</div><div class="indicator-name"><b>EMA 21</b><small id="ema21-note">Esperando datos</small></div><strong id="ema21">—</strong></div>
+      <div class="indicator-row"><div class="indicator-icon purple">◉</div><div class="indicator-name"><b>RSI 14</b><small id="rsi-note">Esperando datos</small></div><strong id="rsi">—</strong></div>
+      <p id="confirmations" class="confirmations">Las confirmaciones aparecerán después del análisis.</p>
+    </section>
+
+    <section class="stats-card">
+      <div class="section-heading"><div><span class="eyebrow">SEGUIMIENTO PERSONAL</span><h3>Mis resultados</h3></div><span class="chart-tag">REGISTRO MANUAL</span></div>
+      <div class="stats-grid"><div><strong id="wins">0</strong><span>WIN</span></div><div><strong id="losses">0</strong><span>LOSS</span></div><div><strong id="winrate">—</strong><span>PORCENTAJE</span></div></div>
+      <div class="stats-actions"><button id="win-btn" disabled>＋ Registrar WIN</button><button id="loss-btn" disabled>＋ Registrar LOSS</button></div>
+      <p class="disclaimer">El registro es manual y no verifica operaciones en tu cuenta.</p>
+    </section>
+
+    <footer><span>✦ IA IQ OPTION PRO 3</span><span>Solo análisis · No ejecuta operaciones · Sin garantías de resultados</span></footer>
+  </div>
   <script type="module" src="./app.js"></script>
 </body>
 </html>
