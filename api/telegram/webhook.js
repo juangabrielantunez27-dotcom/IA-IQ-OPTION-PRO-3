@@ -41,10 +41,13 @@ async function reply(token, chatId, text) {
 
 function parseMarketArgs(tokens, defaultMarket = "turbo-options") {
   const values = [...tokens];
+  let minutes = 1;
+  const lastValue = String(values.at(-1) || "");
+  if (/^\\d+$/.test(lastValue)) minutes = Math.min(180, Math.max(1, Number(values.pop())));
   const last = String(values.at(-1) || "").toLowerCase();
   const market = MARKET_ALIASES[last] || defaultMarket;
   if (MARKET_ALIASES[last]) values.pop();
-  return { symbol: values.join(" ").trim(), market };
+  return { symbol: values.join(" ").trim(), market, minutes };
 }
 
 function normalizeAssetName(value) {
@@ -67,7 +70,7 @@ async function getAssets(market) {
   return payload.assets;
 }
 
-async function analyzeSymbol(symbol, market) {
+async function analyzeSymbol(symbol, market, requestedMinutes = 1) {
   const url = new URL("/api/candles", BASE_URL);
   url.search = new URLSearchParams({ symbol, timeframe: "M1", market }).toString();
   const response = await fetch(url, {
@@ -96,24 +99,24 @@ async function analyzeSymbol(symbol, market) {
   const entryAt = Math.ceil(now / 60_000) * 60_000;
   const expirations = (payload.expirations || [])
     .map((value) => Number(value) * 1000)
-    .filter((value) => Number.isFinite(value) && value > entryAt)
-    .sort((a, b) => a - b);
+    .filter((value) => Number.isFinite(value) && value > entryAt);
   const sizes = (payload.expirationSizesSeconds || [])
     .map(Number)
     .filter((value) => Number.isInteger(value) && value > 0);
-  const oneMinuteAt = entryAt + 60_000;
-  const listedOneMinuteAt = expirations.find((value) => Math.abs(value - oneMinuteAt) <= 5_000);
-  let expirationAt = null;
-
-  if (sizes.includes(60)) {
-    expirationAt = oneMinuteAt;
-  } else if (listedOneMinuteAt) {
-    expirationAt = listedOneMinuteAt;
+  const candidates = [
+    ...expirations,
+    ...sizes.map((seconds) => entryAt + seconds * 1000)
+  ].filter((value, index, all) => all.indexOf(value) === index);
+  if (!candidates.length) {
+    throw new Error("IQ Option no informó vencimientos disponibles para este activo y mercado.");
   }
-
-  if (!expirationAt) {
-    throw new Error("IQ Option no ofrece un vencimiento de 1 minuto para este activo y mercado. No se eligió uno más largo.");
-  }
+  const requestedSeconds = requestedMinutes * 60;
+  const expirationAt = candidates.sort((a, b) => {
+    const diffA = Math.abs((a - entryAt) / 1000 - requestedSeconds);
+    const diffB = Math.abs((b - entryAt) / 1000 - requestedSeconds);
+    return diffA - diffB || a - b;
+  })[0];
+  const actualMinutes = Math.max(1, Math.round((expirationAt - entryAt) / 60_000));
 
   return {
     symbol: payload.symbol || symbol,
@@ -125,6 +128,8 @@ async function analyzeSymbol(symbol, market) {
     candleAt,
     entryAt,
     expirationAt,
+    requestedMinutes,
+    actualMinutes,
     source: payload.source || "IQ Option"
   };
 }
@@ -190,19 +195,20 @@ export default async function handler(req, res) {
         "🤖 IA IQ OPTION PRO 3",
         "",
         "Comandos:",
-        "/senal EUR/USD — señal con vencimiento de 1 minuto cuando IQ Option lo permita.",
-        "/senal Gold — analizar oro.",
-        "/senal Bitcoin — analizar Bitcoin.",
-        "/senal EUR/USD-OTC — analizar un activo OTC.",
-        "/senal EUR/USD binary — opciones binarias clásicas.",
-        "/senal EUR/USD blitz — mercado Blitz.",
+        "/senal EUR/USD 5 — señal con vencimiento cercano a 5 minutos.",
+        "/senal Gold 15 — analizar oro con vencimiento cercano a 15 minutos.",
+        "/senal Bitcoin 3 — analizar Bitcoin con vencimiento cercano a 3 minutos.",
+        "/senal EUR/USD-OTC 5 — analizar un activo OTC.",
+        "/senal EUR/USD binary 5 — binarias clásicas, cerca de 5 minutos.",
+        "/senal EUR/USD blitz 1 — mercado Blitz.",
+        "Podés pedir entre 1 y 180 minutos; si no existe exacto, elige el vencimiento disponible más cercano y te informa cuánto dura.",
         "/activos — lista de activos Turbo disponibles.",
         "/activos binary — activos de binarias clásicas.",
         "/activos blitz — activos Blitz.",
         "/senales — revisar una selección de activos.",
         "",
         "El bot solo analiza cuando lo pedís. No abre, cierra ni modifica operaciones.",
-        "La temporalidad del análisis es M1. Se usa vencimiento de 1 minuto solo si IQ Option lo ofrece para ese activo y mercado."
+        "La temporalidad del análisis es M1. El vencimiento se adapta a las opciones reales que informa IQ Option."
       ].join("\n"));
       return res.status(200).json({ ok: true });
     }
@@ -254,10 +260,10 @@ export default async function handler(req, res) {
     }
 
     if (command === "/senal") {
-      const { symbol, market } = parseMarketArgs(parts.slice(1), "turbo-options");
+      const { symbol, market, minutes } = parseMarketArgs(parts.slice(1), "turbo-options");
       const assetName = normalizeAssetName(symbol || "EUR/USD");
       try {
-        const result = await analyzeSymbol(assetName, market);
+        const result = await analyzeSymbol(assetName, market, minutes);
         await reply(token, chatId, [
           "📊 IA IQ OPTION PRO 3 · SEÑAL A PEDIDO",
           formatAnalysis(result),
