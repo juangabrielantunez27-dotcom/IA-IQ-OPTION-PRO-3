@@ -165,6 +165,16 @@ function renderSignal(result, payload){
   $("ema21-note").textContent=result.ema9>result.ema21?"Sesgo alcista":result.ema9<result.ema21?"Sesgo bajista":"Neutral";
   $("rsi-note").textContent=result.rsi>=70?"Zona alta":result.rsi<=30?"Zona baja":result.rsi>50?"Sobre 50":"Bajo 50";
   $("confirmations").textContent=(result.candleAudit||[]).concat(result.confirmations||[]).map(x=>"• "+x).join("   ");
+  const patternBox=$("candle-patterns");
+  if(patternBox){
+    const reading=result.candlePatterns||{bias:"MIXTA / NEUTRAL",items:[],last:""};
+    patternBox.innerHTML="";
+    const bias=document.createElement("strong");bias.className="candle-bias";bias.textContent="Lectura de velas: "+reading.bias;
+    patternBox.append(bias);
+    [reading.last,...reading.items].filter(Boolean).forEach(line=>{const p=document.createElement("p");p.textContent="• "+line;patternBox.append(p);});
+    const note=document.createElement("small");note.textContent="Los patrones describen el comportamiento observado; no predicen con certeza la próxima vela ni reemplazan el filtro 5/6.";
+    patternBox.append(note);
+  }
   const speechKey=signal?"CONFIRMADA-"+signal:opportunityOnly?"OPORTUNIDAD-"+direction:"";
   if(speechKey && speechKey !== lastSpokenSignal){
     const phrase = opportunityOnly
@@ -213,6 +223,52 @@ async function loadAssets(){
   } catch(error){allAssets=[];select.innerHTML='<option value="">Activos no disponibles</option>';setStatus(error.message);}
 }
 
+
+function readCandlePatterns(candles) {
+  const data = (candles || []).slice(-3).map(c => {
+    const open=Number(c.open), close=Number(c.close), high=Number(c.high), low=Number(c.low);
+    const range=Math.max(high-low, Number.EPSILON), body=Math.abs(close-open);
+    return {open,close,high,low,range,body,upper:high-Math.max(open,close),lower:Math.min(open,close)-low,
+      bullish:close>open,bearish:close<open,bodyRatio:body/range};
+  }).filter(c => [c.open,c.close,c.high,c.low].every(Number.isFinite));
+  if (!data.length) return {bias:"NEUTRAL", items:["No hay velas válidas para interpretar."]};
+  const last=data.at(-1), prev=data.at(-2), first=data.at(-3);
+  const items=[];
+  let bullish=0, bearish=0;
+  const add=(label,meaning,direction,weight=1)=>{items.push(label+": "+meaning);if(direction==="CALL")bullish+=weight;if(direction==="PUT")bearish+=weight;};
+  if (data.length>=2) {
+    if (last.bullish && prev.bearish && last.open<=prev.close && last.close>=prev.open)
+      add("Envolvente alcista","la vela verde cubre el cuerpo rojo anterior; posible presión compradora.","CALL",2);
+    else if (last.bearish && prev.bullish && last.open>=prev.close && last.close<=prev.open)
+      add("Envolvente bajista","la vela roja cubre el cuerpo verde anterior; posible presión vendedora.","PUT",2);
+    if (last.high<prev.high && last.low>prev.low) add("Vela interna","el precio quedó dentro del rango previo; puede anticipar expansión, sin dirección confirmada.","NEUTRAL",0);
+  }
+  if (data.length>=3 && first && prev) {
+    const midpoint=(first.open+first.close)/2;
+    if (first.bearish && prev.bodyRatio<0.35 && last.bullish && last.close>midpoint)
+      add("Estrella de la mañana","posible giro alcista tras presión vendedora.","CALL",2);
+    if (first.bullish && prev.bodyRatio<0.35 && last.bearish && last.close<midpoint)
+      add("Estrella de la tarde","posible giro bajista tras presión compradora.","PUT",2);
+    if (first.bullish && prev.bullish && last.bullish && last.close>prev.close && prev.close>first.close)
+      add("Tres soldados blancos","tres cierres ascendentes; posible continuidad alcista.","CALL",2);
+    if (first.bearish && prev.bearish && last.bearish && last.close<prev.close && prev.close<first.close)
+      add("Tres cuervos negros","tres cierres descendentes; posible continuidad bajista.","PUT",2);
+  }
+  const body=Math.max(last.body,last.range*0.015);
+  if (last.bodyRatio<=0.1) add("Doji","apertura y cierre muy próximos; indecisión, no señala compra ni venta.","NEUTRAL",0);
+  else if (last.lower>=body*2 && last.upper<=body*0.7 && last.bodyRatio<0.4)
+    add(last.bullish?"Martillo":"Hombre colgado","sombra inferior larga; puede señalar rechazo de precios bajos. El contexto decide si es giro o pausa.",last.bullish?"CALL":"NEUTRAL",1);
+  else if (last.upper>=body*2 && last.lower<=body*0.7 && last.bodyRatio<0.4)
+    add(last.bearish?"Estrella fugaz":"Martillo invertido","sombra superior larga; puede señalar rechazo de precios altos. Requiere confirmación.",last.bearish?"PUT":"NEUTRAL",1);
+  else if (last.bodyRatio>=0.85)
+    add(last.bullish?"Marubozu alcista":"Marubozu bajista","cuerpo amplio y sombras pequeñas; predominó "+(last.bullish?"la compra":"la venta")+".",last.bullish?"CALL":"PUT",1);
+  else if (last.bodyRatio<0.3 && items.length===0)
+    add("Peonza","cuerpo pequeño y sombras visibles; equilibrio e indecisión.","NEUTRAL",0);
+  if (!items.length) add(last.bullish?"Vela verde":"Vela roja",last.bullish?"cerró por encima de su apertura; presión compradora en esta vela.":"cerró por debajo de su apertura; presión vendedora en esta vela.",last.bullish?"CALL":"PUT",0.5);
+  const bias=bullish>bearish?"ALCISTA ↑":bearish>bullish?"BAJISTA ↓":"MIXTA / NEUTRAL";
+  return {bias,items:items.slice(0,4),last:last.bullish?"Última vela: alcista (cierre > apertura).":last.bearish?"Última vela: bajista (cierre < apertura).":"Última vela: doji/neutra (cierre = apertura)."};
+}
+
 function applyTradeGate(result, closes, candles = []) {
   const last = Number(closes.at(-1));
   const ema9 = Number(result.ema9);
@@ -244,6 +300,7 @@ function applyTradeGate(result, closes, candles = []) {
   const bestScore = Math.max(callScore, putScore);
   result.tradeScore = winner ? bestScore : bestScore;
   result.tradeScores = { CALL: callScore, PUT: putScore };
+  result.candlePatterns = readCandlePatterns(candles);
   result.tradeDirection = winner;
   result.candleAudit = [
     "Velas recibidas: "+candles.length+" · orden cronológico verificado en servidor.",
