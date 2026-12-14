@@ -1,14 +1,14 @@
 const PAIRS = {
-  "EUR/USD": "EURUSD=X",
-  "GBP/USD": "GBPUSD=X",
-  "USD/JPY": "JPY=X",
-  "USD/CHF": "CHF=X",
-  "AUD/USD": "AUDUSD=X",
-  "USD/CAD": "CAD=X",
-  "NZD/USD": "NZDUSD=X",
-  "EUR/GBP": "EURGBP=X",
-  "EUR/JPY": "EURJPY=X",
-  "GBP/JPY": "GBPJPY=X"
+  "EUR/USD": "EURUSD",
+  "GBP/USD": "GBPUSD",
+  "USD/JPY": "USDJPY",
+  "USD/CHF": "USDCHF",
+  "AUD/USD": "AUDUSD",
+  "USD/CAD": "USDCAD",
+  "NZD/USD": "NZDUSD",
+  "EUR/GBP": "EURGBP",
+  "EUR/JPY": "EURJPY",
+  "GBP/JPY": "GBPJPY"
 };
 const TWELVE_INTERVALS = { M1: "1min", M5: "5min", M15: "15min" };
 const YAHOO_INTERVALS = { M1: "1m", M5: "5m", M15: "15m" };
@@ -19,6 +19,45 @@ function parseTwelveDate(value) {
   const withZone = /(?:Z|[+-]\\d{2}:?\\d{2})$/i.test(normalized) ? normalized : normalized + "Z";
   const milliseconds = Date.parse(withZone);
   return Number.isFinite(milliseconds) ? milliseconds : NaN;
+}
+
+async function getIQOptionData(symbol, timeframe, apiKey) {
+  const durationSeconds = DURATIONS[timeframe] / 1000;
+  const endpoint = new URL("https://otcharts.com/v1/candles");
+  endpoint.search = new URLSearchParams({
+    venue: "iq",
+    symbol,
+    tf: String(durationSeconds),
+    limit: "100"
+  }).toString();
+
+  const response = await fetch(endpoint, {
+    headers: { Accept: "application/json", Authorization: "Bearer " + apiKey },
+    signal: AbortSignal.timeout(12_000)
+  });
+  const payload = await response.json();
+  if (!response.ok || !Array.isArray(payload?.candles)) {
+    const message = payload?.error || payload?.message || "OTCharts no devolvió velas de IQ Option.";
+    throw new Error("Datos IQ Option: " + String(message).slice(0, 200));
+  }
+
+  const candles = payload.candles.map((item) => {
+    const seconds = Number(item.time);
+    const close = Number(item.close);
+    if (!Number.isFinite(seconds) || !Number.isFinite(close) || close <= 0) return null;
+    return { timestamp: new Date(seconds * 1000).toISOString(), close };
+  }).filter(Boolean).sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
+
+  if (payload.gaps?.missingBars > 0) {
+    // A gap in the recent window can distort short-term momentum; reject it.
+    const recent = candles.slice(-6);
+    for (let i = 1; i < recent.length; i++) {
+      if (Date.parse(recent[i].timestamp) - Date.parse(recent[i - 1].timestamp) !== durationSeconds * 1000) {
+        throw new Error("IQ Option informó un salto entre velas recientes. No se generó señal.");
+      }
+    }
+  }
+  return candles;
 }
 
 async function getTwelveData(symbol, timeframe, apiKey) {
@@ -93,41 +132,61 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Método no permitido." });
   }
 
-  const symbol = String(req.query.symbol || "EUR/USD").trim().toUpperCase();
+  const requested = String(req.query.symbol || "EUR/USD").trim().toUpperCase();
+  const isOTC = /(?:-OTC|\\sOTC)$/i.test(requested);
+  const baseSymbol = requested.replace(/(?:-OTC|\\sOTC)$/i, "").replace(/-/g, "/");
   const timeframe = String(req.query.timeframe || "M1").trim().toUpperCase();
-  if (!PAIRS[symbol]) return res.status(400).json({ error: "Par no permitido. Elegí un par Forex normal de la lista." });
+  if (!PAIRS[baseSymbol]) {
+    return res.status(400).json({ error: "Par no permitido. Usá, por ejemplo, EUR/USD o EUR/USD-OTC." });
+  }
   if (!TWELVE_INTERVALS[timeframe]) return res.status(400).json({ error: "Temporalidad no permitida." });
 
   const durationMs = DURATIONS[timeframe];
   const now = Date.now();
-  const sources = [];
   let candles = null;
   let source = "";
 
-  if (process.env.TWELVE_DATA_API_KEY) {
-    try {
-      candles = await getTwelveData(symbol, timeframe, process.env.TWELVE_DATA_API_KEY);
-      source = "Twelve Data (datos Forex; no son cotizaciones oficiales de IQ Option)";
-    } catch (error) {
-      sources.push(error.message || "Twelve Data no disponible.");
-    }
+  // Prefer IQ Option's own recorded feed. Never silently substitute another broker's prices.
+  if (process.env.OTCHARTS_API_KEY) {
+    const iqSymbol = PAIRS[baseSymbol] + (isOTC ? "-OTC" : "");
+    candles = await getIQOptionData(iqSymbol, timeframe, process.env.OTCHARTS_API_KEY);
+    source = "IQ Option (feed de mercado OTCharts; solo lectura)";
+  } else if (isOTC) {
+    return res.status(503).json({
+      error: "Falta configurar OTCHARTS_API_KEY en Vercel. No usaré precios de otro mercado para una señal OTC.",
+      source: "Sin fuente IQ Option configurada"
+    });
   } else {
-    sources.push("Falta configurar TWELVE_DATA_API_KEY en Vercel.");
-  }
-
-  if (!candles || candles.length < 22) {
-    try {
-      candles = await getYahooData(PAIRS[symbol], timeframe);
-      source = "Yahoo Finance (fuente pública no oficial; respaldo)";
-    } catch (error) {
-      sources.push(error.message || "Yahoo Finance no disponible.");
+    // Temporary fallback for normal Forex only, clearly labelled as non-IQ data.
+    const symbol = baseSymbol.replace("/", "");
+    if (process.env.TWELVE_DATA_API_KEY) {
+      try {
+        candles = await getTwelveData(symbol, timeframe, process.env.TWELVE_DATA_API_KEY);
+        source = "Twelve Data (Forex externo; puede diferir de IQ Option)";
+      } catch {
+        candles = null;
+      }
+    }
+    if (!candles || candles.length < 22) {
+      const yahooSymbol = {
+        "EUR/USD": "EURUSD=X", "GBP/USD": "GBPUSD=X", "USD/JPY": "JPY=X",
+        "USD/CHF": "CHF=X", "AUD/USD": "AUDUSD=X", "USD/CAD": "CAD=X",
+        "NZD/USD": "NZDUSD=X", "EUR/GBP": "EURGBP=X", "EUR/JPY": "EURJPY=X",
+        "GBP/JPY": "GBPJPY=X"
+      }[baseSymbol];
+      try {
+        candles = await getYahooData(yahooSymbol, timeframe);
+        source = "Yahoo Finance (Forex externo; puede diferir de IQ Option)";
+      } catch {
+        candles = null;
+      }
     }
   }
 
   if (!candles || candles.length < 22) {
     return res.status(502).json({
-      error: "No se pudieron obtener al menos 22 velas. " + sources.join(" "),
-      source: source || "Fuentes públicas"
+      error: "No se pudieron obtener al menos 22 velas cerradas de la fuente seleccionada. No se generó ninguna señal.",
+      source: source || "Fuente no disponible"
     });
   }
 
@@ -140,7 +199,7 @@ export default async function handler(req, res) {
   const lastCandleClose = Date.parse(lastCandleAt) + durationMs;
   if (now - lastCandleClose > durationMs * 3) {
     return res.status(503).json({
-      error: "No hay cotizaciones recientes para este par. El mercado Forex podría estar cerrado o la fuente estar demorada. No se generó ninguna señal.",
+      error: "No hay cotizaciones recientes para este par. Puede estar cerrado o la fuente demorada. No se generó ninguna señal.",
       source,
       lastCandleAt
     });
@@ -148,7 +207,7 @@ export default async function handler(req, res) {
 
   return res.status(200).json({
     source,
-    symbol,
+    symbol: baseSymbol + (isOTC ? "-OTC" : ""),
     timeframe,
     receivedAt: new Date().toISOString(),
     lastCandleAt,
