@@ -149,8 +149,15 @@ export default async function handler(req, res) {
   // Prefer IQ Option's own recorded feed. Never silently substitute another broker's prices.
   if (process.env.OTCHARTS_API_KEY) {
     const iqSymbol = PAIRS[baseSymbol] + (isOTC ? "-OTC" : "");
-    candles = await getIQOptionData(iqSymbol, timeframe, process.env.OTCHARTS_API_KEY);
-    source = "IQ Option (feed de mercado OTCharts; solo lectura)";
+    try {
+      candles = await getIQOptionData(iqSymbol, timeframe, process.env.OTCHARTS_API_KEY);
+      source = "IQ Option (feed de mercado OTCharts; solo lectura)";
+    } catch (error) {
+      return res.status(502).json({
+        error: (error.message || "No se pudieron leer las velas de IQ Option.") + " No se usará otra fuente para reemplazar el precio de IQ Option.",
+        source: "IQ Option / OTCharts"
+      });
+    }
   } else if (isOTC) {
     return res.status(503).json({
       error: "Falta configurar OTCHARTS_API_KEY en Vercel. No usaré precios de otro mercado para una señal OTC.",
