@@ -243,7 +243,7 @@ export default async function handler(req, res) {
       const info = await telegram(token, "getWebhookInfo", {});
       const data = info.result || {};
       const allowed = Array.isArray(data.allowed_updates) ? data.allowed_updates.join(", ") : "(Telegram usa los valores predeterminados)";
-      const lastError = data.last_error_message ? "\\nÚltimo error: " + String(data.last_error_message).slice(0, 250) : "";
+      const lastError = data.last_error_message ? "\nÚltimo error: " + String(data.last_error_message).slice(0, 250) : "";
       await reply(token, chatId, [
         "🔧 DIAGNÓSTICO DEL BOT",
         "Webhook configurado: " + (data.url ? "Sí" : "No"),
@@ -253,7 +253,7 @@ export default async function handler(req, res) {
         lastError,
         "",
         "No se muestra ningún token ni dato de acceso."
-      ].filter(Boolean).join("\\n"));
+      ].filter(Boolean).join("\n"));
       return res.status(200).json({ ok: true });
     }
 
@@ -361,7 +361,7 @@ export default async function handler(req, res) {
         });
         const chatId = callback.message?.chat?.id;
         if (chatId && String(chatId) === String(ALLOWED_CHAT_ID)) {
-          await reply(token, chatId, "⚠️ Falló el botón del panel: " + String(error.message || "error interno").slice(0, 250) + "\\nEscribí /diagnostico para revisar la conexión.");
+          await reply(token, chatId, "⚠️ Falló el botón del panel: " + String(error.message || "error interno").slice(0, 250) + "\nEscribí /diagnostico para revisar la conexión.");
         }
       }
     } catch (notifyError) {
