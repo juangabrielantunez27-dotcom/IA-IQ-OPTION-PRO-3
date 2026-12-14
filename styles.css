@@ -62,3 +62,25 @@
 .mode-result span{font-size:8px;color:#8297b6;font-weight:900;letter-spacing:.13em}
 .mode-result b{font-size:10px;color:var(--cyan);letter-spacing:.05em}
 @media(max-width:370px){.mode-grid{grid-template-columns:1fr}.mode-option{padding:10px}}
+
+
+/* El botón refleja la dirección de la señal confirmada */
+.analyze-button.call{
+  border-color:#a5ffd0;
+  background:radial-gradient(circle at 32% 24%,#fff8 0 3%,transparent 24%),linear-gradient(145deg,#35ff9b 0%,#08b86c 52%,#087d58 100%);
+  color:#042317;
+  box-shadow:0 0 0 7px #29f39a2b,0 0 30px #29f39a99,0 0 62px #16c77b66,inset 0 3px 12px #ffffff77;
+  animation:analyze-green-glow 2.2s ease-in-out infinite;
+}
+.analyze-button.call:before{border-color:#79ffc077}
+.analyze-button.put{
+  border-color:#ffc0ca;
+  background:radial-gradient(circle at 32% 24%,#fff8 0 3%,transparent 24%),linear-gradient(145deg,#ff7187 0%,#e52e55 52%,#a8173c 100%);
+  color:#2b0610;
+  box-shadow:0 0 0 7px #ff526d2b,0 0 30px #ff526d99,0 0 62px #e52e5566,inset 0 3px 12px #ffffff77;
+  animation:analyze-red-glow 2.2s ease-in-out infinite;
+}
+.analyze-button.put:before{border-color:#ff9aaa77}
+.analyze-button.neutral{background:radial-gradient(circle at 32% 24%,#fff6 0 3%,transparent 24%),linear-gradient(145deg,#24e5c4 0%,#248dff 48%,#8b5cff 100%);color:#061523}
+@keyframes analyze-green-glow{0%,100%{box-shadow:0 0 0 7px #29f39a22,0 0 25px #29f39a77,0 0 48px #16c77b44,inset 0 3px 12px #ffffff66}50%{box-shadow:0 0 0 10px #29f39a44,0 0 40px #29f39acc,0 0 72px #16c77b88,inset 0 3px 16px #ffffff88}}
+@keyframes analyze-red-glow{0%,100%{box-shadow:0 0 0 7px #ff526d22,0 0 25px #ff526d77,0 0 48px #e52e5544,inset 0 3px 12px #ffffff66}50%{box-shadow:0 0 0 10px #ff526d44,0 0 40px #ff526dcc,0 0 72px #e52e5588,inset 0 3px 16px #ffffff88}}
