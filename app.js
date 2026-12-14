@@ -98,7 +98,10 @@ async function speakRobot(message){
 }
 function renderSignal(result, payload){
   const card=$("signal-card"); card.classList.remove("call","put","neutral");
+  const analyzeButton=$("analyze");
+  analyzeButton.classList.remove("call","put","neutral");
   const signal=result.signal;
+  analyzeButton.classList.add(signal==="CALL"?"call":signal==="PUT"?"put":"neutral");
   $("result-mode").textContent = selectedModes.length === 4 ? "LAS 4 ESTRATEGIAS" : selectedModes.map(mode => analysisModes[mode].name).join(" + ");
   setRobotMood(signal==="CALL"?"call":signal==="PUT"?"put":"neutral");
   card.classList.add(signal==="CALL"?"call":signal==="PUT"?"put":"neutral");
@@ -167,7 +170,7 @@ async function analyzeNow(){
   if(!symbol){setStatus("Primero elegí un activo disponible.");return;}
   if(!Number.isInteger(minutes)||minutes<1||minutes>180){setStatus("La duración debe ser un número entero entre 1 y 180 minutos.");$("minutes").focus();return;}
   setRobotMood("analyzing");
-  const button=$("analyze");button.disabled=true;button.textContent="ANALIZANDO IQ OPTION...";
+  const button=$("analyze");button.classList.remove("call","put");button.classList.add("neutral");button.disabled=true;button.innerHTML='<span class="analyze-symbol">✦</span><strong>ANALIZANDO</strong><small>IQ OPTION...</small>';
   setStatus("Consultando velas cerradas de "+symbol+" en "+marketLabels[market]+"...");
   try{
     const url="/api/candles?"+new URLSearchParams({symbol,timeframe:"M1",market});
@@ -179,8 +182,8 @@ async function analyzeNow(){
     const result=evaluateSignal(closes,selectedModes,payload.candles);latest=result;renderSignal(result,payload);drawChart(payload.candles);
     setStatus("✓ Análisis actualizado · "+payload.source+" · última vela cerrada "+new Date(lastAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"}));
     $("win-btn").disabled=!result.signal;$("loss-btn").disabled=!result.signal;
-  }catch(error){setRobotMood("neutral","ANÁLISIS INTERRUMPIDO");latest=null;$("signal-card").classList.remove("call","put");$("signal-title").textContent="ESPERAR";$("signal-message").textContent="No se generó señal: "+error.message;$("score").innerHTML="—<small>/100</small>";$("score-bar").style.width="0";$("confirmations").textContent="No se inventan datos ni señales.";setStatus("⚠ "+error.message);$("win-btn").disabled=true;$("loss-btn").disabled=true;}
-  finally{button.disabled=false;button.innerHTML='<span>✦</span> ANALIZAR AHORA <b>→</b>';}
+  }catch(error){setRobotMood("neutral","ANÁLISIS INTERRUMPIDO");latest=null;$("signal-card").classList.remove("call","put");$("signal-card").classList.add("neutral");$("analyze").classList.remove("call","put");$("analyze").classList.add("neutral");$("signal-title").textContent="ESPERAR";$("signal-message").textContent="No se generó señal: "+error.message;$("score").innerHTML="—<small>/100</small>";$("score-bar").style.width="0";$("confirmations").textContent="No se inventan datos ni señales.";setStatus("⚠ "+error.message);$("win-btn").disabled=true;$("loss-btn").disabled=true;}
+  finally{button.disabled=false;button.innerHTML='<span class="analyze-symbol">✦</span><strong>ANALIZAR</strong><small>AHORA</small><b>➜</b>';}
 }
 document.querySelectorAll("[data-analysis-mode]").forEach(button => {
   button.addEventListener("click", () => {
