@@ -98,7 +98,15 @@ async function analyzeSymbol(symbol, market) {
     .map((value) => Number(value) * 1000)
     .filter((value) => Number.isFinite(value) && value > entryAt)
     .sort((a, b) => a - b);
-  const expirationAt = expirations[0] || null;
+  let expirationAt = expirations[0] || null;
+  if (!expirationAt) {
+    const sizes = (payload.expirationSizesSeconds || [])
+      .map(Number)
+      .filter((value) => Number.isInteger(value) && value > 0)
+      .sort((a, b) => a - b);
+    const duration = sizes.includes(60) ? 60 : sizes[0];
+    if (duration) expirationAt = entryAt + duration * 1000;
+  }
   if (!expirationAt) {
     throw new Error("IQ Option no informó un vencimiento disponible para este activo.");
   }
@@ -128,7 +136,10 @@ function localTime(value) {
 
 function formatAnalysis(result) {
   const { symbol, market, signal, analysis, technicalStrength, confirmations, candleAt, entryAt, expirationAt, source } = result;
-  const durationMinutes = Math.max(1, Math.round((expirationAt - entryAt) / 60_000));
+  const durationSeconds = Math.max(1, Math.round((expirationAt - entryAt) / 1000));
+  const durationLabel = durationSeconds % 60 === 0
+    ? (durationSeconds / 60) + " min"
+    : durationSeconds + " seg";
   return [
     "📊 " + symbol + " · " + (signal || "SIN SEÑAL"),
     "Mercado: " + (MARKET_LABELS[market] || market.toUpperCase()),
@@ -138,7 +149,7 @@ function formatAnalysis(result) {
     signal ? "ℹ️ Es una puntuación de indicadores, no una probabilidad de ganar." : "🔎 Filtros: " + confirmations.join("; "),
     signal ? "✅ Confirmaciones: " + confirmations.join("; ") : null,
     signal ? "🕒 ENTRADA (Argentina): " + localTime(entryAt) : null,
-    signal ? "⌛ VENCIMIENTO REAL (Argentina): " + localTime(expirationAt) + " · " + durationMinutes + " min aprox." : null,
+    signal ? "⌛ VENCIMIENTO (Argentina): " + localTime(expirationAt) + " · " + durationLabel : null,
     "Cierre: " + analysis.last,
     "EMA 9: " + analysis.ema9.toFixed(5) + " · EMA 21: " + analysis.ema21.toFixed(5),
     "RSI 14: " + analysis.rsi.toFixed(2),
