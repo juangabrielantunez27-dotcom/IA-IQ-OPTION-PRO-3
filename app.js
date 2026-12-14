@@ -183,7 +183,11 @@ async function analyzeNow(){
   finally{button.disabled=false;button.innerHTML='<span>✦</span> ANALIZAR AHORA <b>→</b>';}
 }
 document.querySelectorAll("[data-analysis-mode]").forEach(button => {
-  button.addEventListener("click", () => setAnalysisMode(button.dataset.analysisMode));
+  button.addEventListener("click", () => {
+    const mode = button.dataset.analysisMode;
+    const next = selectedModes.includes(mode) ? selectedModes.filter(item => item !== mode) : [...selectedModes, mode];
+    setSelectedModes(next);
+  });
 });
 $("market").addEventListener("change",()=>{$("asset-search").value="";setRobotMood("analyzing","BUSCANDO MERCADOS");loadAssets();});
 $("asset-search").addEventListener("input",renderAssetOptions);
