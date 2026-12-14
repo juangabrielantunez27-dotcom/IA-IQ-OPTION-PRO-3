@@ -6,7 +6,7 @@ const ALLOWED_CHAT_ID = process.env.TELEGRAM_CHAT_ID || "9242125988";
 const BASE_URL = "https://ia-iq-option-pro-3.vercel.app";
 const DEFAULT_SCAN = [
   "EUR/USD", "GBP/USD", "USD/JPY", "Gold", "Silver",
-  "Bitcoin", "Ethereum", "Tesla", "Crude Oil WTI", "EUR/USD (OTC)"
+  "Bitcoin", "Ethereum", "Tesla", "Crude Oil WTI", "USD/ZAR (OTC)"
 ];
 const MARKET_ALIASES = {
   binary: "binary-options",
@@ -105,7 +105,7 @@ async function analyzeSymbol(symbol, market) {
 
   return {
     symbol: payload.symbol || symbol,
-    market,
+    market: payload.market || market,
     signal: analysis.signal,
     analysis,
     technicalStrength: analysis.technicalStrength,
