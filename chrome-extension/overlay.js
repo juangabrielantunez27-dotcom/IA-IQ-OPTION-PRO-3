@@ -95,7 +95,8 @@
         const frame=panel?.querySelector("iframe");
         if(!frame?.contentWindow) throw new Error("Abrí primero el panel IA PRO.");
         frame.contentWindow.postMessage({type:"IA_VISUAL_SCAN_CAPTURE",image:canvas.toDataURL("image/jpeg",0.88)},"https://ia-iq-option-pro-3.vercel.app");
-        scanner.classList.remove("ia-capturing");\n        button.textContent="CAPTURA ENVIADA ✓";
+        scanner.classList.remove("ia-capturing");
+        button.textContent="CAPTURA ENVIADA ✓";
         setTimeout(()=>{if(button.isConnected){button.textContent="ESCANEAR ESTA ZONA";button.disabled=false;}},1800);
       } catch(error) { scanner?.classList.remove("ia-capturing");button.textContent="ERROR · REINTENTAR";button.disabled=false;console.warn("IA visual scanner:",error); }
     });
@@ -116,7 +117,9 @@
     if (message?.type === "IA_PANEL_SHOW") {
       createPanel();
       sendResponse({ ok: true });
-    } else if (message?.type === "IA_SCANNER_START") {\n      createPanel(); startScanner(); sendResponse({ok:true});\n    } else if (message?.type === "IA_PANEL_HIDE") {
+    } else if (message?.type === "IA_SCANNER_START") {
+      createPanel(); startScanner(); sendResponse({ok:true});
+    } else if (message?.type === "IA_PANEL_HIDE") {
       panel?.classList.add("ia-hidden");
       sendResponse({ ok: true });
     }
