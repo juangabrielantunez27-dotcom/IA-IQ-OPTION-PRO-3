@@ -26,7 +26,7 @@ async function reply(token, chatId, text) {
 }
 
 function normalizeSymbol(value) {
-  return String(value || "").trim().toUpperCase().replace(/\\s+OTC$/, "-OTC").replace(/-/g, (match, offset, whole) => whole.endsWith("-OTC") && offset === whole.length - 4 ? "-" : "/");
+  return String(value || "").trim().toUpperCase().replace(/\s+OTC$/, "-OTC").replace(/-/g, (match, offset, whole) => whole.endsWith("-OTC") && offset === whole.length - 4 ? "-" : "/");
 }
 
 async function analyzeSymbol(symbol) {
