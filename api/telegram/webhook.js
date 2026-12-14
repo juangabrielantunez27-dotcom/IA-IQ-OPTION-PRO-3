@@ -167,6 +167,20 @@ function formatAnalysis(result) {
   ].filter(Boolean).join("\n");
 }
 
+
+function panelMarkup(market = "turbo-options", minutes = 1, asset = "EUR/USD") {
+  const markets = ["binary-options", "turbo-options", "blitz-options"];
+  const marketButtons = markets.map((value) => ({ text: (value === market ? "✓ " : "") + MARKET_LABELS[value], callback_data: "p|" + value + "|" + minutes + "|" + encodeURIComponent(asset) }));
+  const minuteValues = [1, 2, 3, 5, 10, 15, 30, 60];
+  const minuteButtons = minuteValues.map((value) => ({ text: (value === minutes ? "✓ " : "") + value + " min", callback_data: "p|" + market + "|" + value + "|" + encodeURIComponent(asset) }));
+  const assetValues = ["EUR/USD", "GBP/USD", "USD/JPY", "Gold", "Silver", "Bitcoin"];
+  const assetButtons = assetValues.map((value) => ({ text: (value === asset ? "✓ " : "") + value, callback_data: "p|" + market + "|" + minutes + "|" + encodeURIComponent(value) }));
+  return { inline_keyboard: [marketButtons, minuteButtons.slice(0, 4), minuteButtons.slice(4), assetButtons.slice(0, 3), assetButtons.slice(3), [{ text: "📊 GENERAR SEÑAL", callback_data: "g|" + market + "|" + minutes + "|" + encodeURIComponent(asset) }]] };
+}
+function panelText(market = "turbo-options", minutes = 1, asset = "EUR/USD") {
+  return ["🤖 IA IQ OPTION PRO 3", "", "⚙️ PANEL DE CONTROL", "Mercado: " + MARKET_LABELS[market], "Activo: " + asset, "Duración solicitada: " + minutes + " minuto(s)", "", "Elegí tus opciones y tocá GENERAR SEÑAL.", "El análisis usa velas M1 y comunica el vencimiento real disponible en IQ Option.", "", "🔒 Solo señales: no abre operaciones."].join("\n");
+}
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") {
@@ -179,10 +193,39 @@ export default async function handler(req, res) {
 
   try {
     const update = req.body || {};
+    const callback = update.callback_query;
+    if (callback) {
+      const callbackChatId = callback.message && callback.message.chat && callback.message.chat.id;
+      if (!callbackChatId || String(callbackChatId) !== String(ALLOWED_CHAT_ID)) {
+        await telegram(token, "answerCallbackQuery", { callback_query_id: callback.id });
+        return res.status(200).json({ ok: true });
+      }
+      const [action, marketRaw, minutesRaw, assetRaw] = String(callback.data || "").split("|");
+      const market = MARKET_ALIASES[String(marketRaw || "").toLowerCase()];
+      const minutes = Math.min(180, Math.max(1, Number(minutesRaw) || 1));
+      const asset = normalizeAssetName(decodeURIComponent(assetRaw || "EUR%2FUSD"));
+      if (!market || !["p", "g"].includes(action)) {
+        await telegram(token, "answerCallbackQuery", { callback_query_id: callback.id, text: "Opción no válida." });
+        return res.status(200).json({ ok: true });
+      }
+      await telegram(token, "answerCallbackQuery", { callback_query_id: callback.id });
+      if (action === "p") {
+        await telegram(token, "editMessageText", { chat_id: callbackChatId, message_id: callback.message.message_id, text: panelText(market, minutes, asset), reply_markup: panelMarkup(market, minutes, asset) });
+      } else {
+        await telegram(token, "sendMessage", { chat_id: callbackChatId, text: "🔎 Analizando " + asset + " en " + MARKET_LABELS[market] + "…" });
+        try {
+          const result = await analyzeSymbol(asset, market, minutes);
+          await reply(token, callbackChatId, ["📊 IA IQ OPTION PRO 3 · SEÑAL A PEDIDO", formatAnalysis(result), "Solo análisis. No ejecuta operaciones ni garantiza resultados."].join("\n\n"));
+        } catch (error) {
+          await reply(token, callbackChatId, "⚠️ No puedo analizar " + asset + " ahora.\n" + (error.message || "No hay datos disponibles.") + "\nNo voy a inventar una señal.");
+        }
+      }
+      return res.status(200).json({ ok: true });
+    }
+
     const message = update.message || update.edited_message;
     const chatId = message && message.chat && message.chat.id;
     const input = message && typeof message.text === "string" ? message.text.trim() : "";
-
     if (!chatId || String(chatId) !== String(ALLOWED_CHAT_ID) || !input.startsWith("/")) {
       return res.status(200).json({ ok: true });
     }
@@ -190,7 +233,12 @@ export default async function handler(req, res) {
     const parts = input.split(/\s+/);
     const command = parts[0].split("@")[0].toLowerCase();
 
-    if (command === "/start" || command === "/ayuda") {
+    if (command === "/start" || command === "/panel") {
+      await telegram(token, "sendMessage", { chat_id: chatId, text: panelText(), reply_markup: panelMarkup() });
+      return res.status(200).json({ ok: true });
+    }
+
+    if (command === "/ayuda") {
       await reply(token, chatId, [
         "🤖 IA IQ OPTION PRO 3",
         "",
