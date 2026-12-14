@@ -138,9 +138,9 @@ function renderSignal(result, payload){
   $("result-mode").textContent = selectedModes.length === 4 ? "LAS 4 ESTRATEGIAS" : selectedModes.map(mode => analysisModes[mode].name).join(" + ");
   setRobotMood(direction==="CALL"?"call":direction==="PUT"?"put":"neutral", opportunityOnly ? "OPORTUNIDAD DETECTADA" : undefined);
   card.classList.add(direction==="CALL"?"call":direction==="PUT"?"put":"neutral");
-  $("signal-level").textContent=signal?"🟢 CONFIRMACIÓN FUERTE":opportunityOnly?"🟡 OPORTUNIDAD · FALTA CONFIRMAR":"🟠 SIN DIRECCIÓN CLARA";
+  $("signal-level").textContent=(Number.isInteger(result.tradeScore)?(result.tradeScore>=5?"🟢 ENTRADA HABILITADA · ":"🟠 ESPERAR · NO COMPRAR NI VENDER · ")+result.tradeScore+"/6":(signal?"🟢 CONFIRMACIÓN FUERTE":opportunityOnly?"🟡 OPORTUNIDAD · FALTA CONFIRMAR":"🟠 SIN DIRECCIÓN CLARA"));
   $("signal-title").textContent=signal?(signal==="CALL"?"CALL CONFIRMADA":"PUT CONFIRMADA"):opportunityOnly?("OPORTUNIDAD "+direction):"ESPERAR";
-  $("signal-message").textContent=signal?(signal==="CALL"?"🟢 Señal alcista con coincidencia de varias estrategias. Revisá el vencimiento y el riesgo antes de decidir.":"🔴 Señal bajista con coincidencia de varias estrategias. Revisá el vencimiento y el riesgo antes de decidir."):opportunityOnly?(direction==="CALL"?"🟡 Hay indicios alcistas de una estrategia. Es una oportunidad temprana, todavía sin consenso; esperá o evaluá con cautela.":"🟡 Hay indicios bajistas de una estrategia. Es una oportunidad temprana, todavía sin consenso; esperá o evaluá con cautela."):"🟠 El mercado está mezclado o sin una dirección clara. No se fuerza una señal.";
+  $("signal-message").textContent=signal?(signal==="CALL"?"🟢 CALL habilitada: el filtro alcanzó "+result.tradeScore+"/6 condiciones. Revisá el vencimiento y el riesgo antes de decidir.":"🔴 PUT habilitada: el filtro alcanzó "+result.tradeScore+"/6 condiciones. Revisá el vencimiento y el riesgo antes de decidir."):Number.isInteger(result.tradeScore)?"🟠 "+result.tradeScore+"/6 condiciones. Se necesitan al menos 5/6. NO COMPRAR NI VENDER; esperar un nuevo análisis.":opportunityOnly?(direction==="CALL"?"🟡 Hay indicios alcistas, todavía sin consenso.":"🟡 Hay indicios bajistas, todavía sin consenso."):"🟠 El mercado está mezclado o sin una dirección clara. No se fuerza una señal.";
   $("score").innerHTML=result.technicalStrength+'<small>/100</small>';
   $("score-bar").style.width=result.technicalStrength+"%";
   $("result-asset").textContent=payload.symbol||$("asset").value;
@@ -204,6 +204,46 @@ async function loadAssets(){
     if(!allAssets.length)throw new Error("IQ Option no informó activos habilitados para este mercado.");
   } catch(error){allAssets=[];select.innerHTML='<option value="">Activos no disponibles</option>';setStatus(error.message);}
 }
+
+function applyTradeGate(result, closes, candles = []) {
+  const last = Number(closes.at(-1));
+  const ema9 = Number(result.ema9);
+  const ema21 = Number(result.ema21);
+  const rsi = Number(result.rsi);
+  const inferred = ema9 > ema21 && rsi > 50 ? "CALL"
+    : ema9 < ema21 && rsi < 50 ? "PUT" : null;
+  const direction = result.signal || result.opportunity || inferred;
+  if (!direction) {
+    result.tradeScore = 0;
+    result.tradeDirection = null;
+    result.signal = null;
+    result.opportunity = null;
+    result.confirmations = [...(result.confirmations || []), "FILTRO 0/6: sin dirección coincidente. NO COMPRAR NI VENDER."];
+    return result;
+  }
+  const up = direction === "CALL";
+  const moves = closes.slice(-6).slice(1).map((value, index) => Number(value) - Number(closes.slice(-6)[index]));
+  const aligned = moves.filter(move => up ? move > 0 : move < 0).length;
+  const candle = candles.at(-1) || {};
+  const candleOpen = Number(candle.open);
+  const candleClose = Number(candle.close ?? last);
+  const checks = [
+    up ? ema9 > ema21 : ema9 < ema21,
+    up ? last > ema9 : last < ema9,
+    up ? rsi > 50 : rsi < 50,
+    up ? rsi >= 54 : rsi <= 46,
+    aligned >= 3,
+    Number.isFinite(candleOpen) && Number.isFinite(candleClose) && (up ? candleClose > candleOpen : candleClose < candleOpen)
+  ];
+  const score = checks.filter(Boolean).length;
+  result.tradeScore = score;
+  result.tradeDirection = direction;
+  result.signal = score >= 5 ? direction : null;
+  result.opportunity = null;
+  result.confirmations = [...(result.confirmations || []), "FILTRO DE ENTRADA: " + score + "/6 condiciones a favor de " + direction + (score >= 5 ? " · ENTRADA HABILITADA" : " · ESPERAR: NO COMPRAR NI VENDER")];
+  return result;
+}
+
 function signalRank(result){
   if(result.signal) return 1000+Number(result.technicalStrength||0);
   if(result.opportunity) return 500+Number(result.technicalStrength||0);
@@ -265,7 +305,7 @@ async function analyzeNow(){
     if(!Array.isArray(payload.candles)||payload.candles.length<22)throw new Error("No hay suficientes velas cerradas para analizar.");
     const closes=payload.candles.map(c=>Number(c.close));if(closes.some(x=>!Number.isFinite(x)||x<=0))throw new Error("Los datos recibidos no son válidos.");
     const lastAt=Date.parse(payload.lastCandleAt||payload.candles.at(-1).to);if(!Number.isFinite(lastAt)||Date.now()-lastAt>90000||lastAt>Date.now())throw new Error("Las velas de IQ Option están demoradas o no cerraron.");
-    const result=evaluateSignal(closes,selectedModes,payload.candles);latest=result;renderSignal(result,payload);drawChart(payload.candles);
+    const result=applyTradeGate(evaluateSignal(closes,selectedModes,payload.candles),closes,payload.candles);latest=result;renderSignal(result,payload);drawChart(payload.candles);
     setStatus("✓ Análisis actualizado · "+payload.source+" · última vela cerrada "+new Date(lastAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"}));
     $("win-btn").disabled=!result.signal;$("loss-btn").disabled=!result.signal;
   }catch(error){setRobotMood("neutral","ANÁLISIS INTERRUMPIDO");latest=null;$("signal-card").classList.remove("call","put");$("signal-card").classList.add("neutral");$("analyze").classList.remove("call","put");$("analyze").classList.add("neutral");$("signal-title").textContent="ESPERAR";$("signal-message").textContent="No se generó señal: "+error.message;$("score").innerHTML="—<small>/100</small>";$("score-bar").style.width="0";$("confirmations").textContent="No se inventan datos ni señales.";setStatus("⚠ "+error.message);$("win-btn").disabled=true;$("loss-btn").disabled=true;}
