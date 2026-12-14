@@ -92,3 +92,25 @@
 .signal-level{display:inline-flex;align-items:center;margin:2px 0 10px;padding:7px 11px;border:1px solid #8a642b;border-radius:999px;background:#3a2a13;color:#ffd27a;font-size:9px;font-weight:900;letter-spacing:.07em}
 .signal-card.call .signal-level{border-color:#23895e;background:#10372c;color:#8bffca}
 .signal-card.put .signal-level{border-color:#9d354b;background:#3a1828;color:#ff9aaa}
+
+/* Escáner de oportunidades e historial persistente */
+.scan-button{width:100%;margin-top:12px;padding:14px;border:1px solid #3d9ac0;border-radius:14px;background:linear-gradient(120deg,#123d59,#174b62);color:#d9f7ff;font:900 12px Inter,system-ui;letter-spacing:.06em;cursor:pointer;box-shadow:0 0 20px #36bce522}
+.scan-button small{display:block;margin-top:4px;color:#8ecde2;font-size:8px;letter-spacing:.12em}
+.scan-button:disabled{opacity:.55;cursor:wait}
+.scan-status{margin:9px 2px;color:#8da4c3;font-size:10px;line-height:1.5}
+.scan-results{display:grid;gap:7px}
+.scan-result{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:11px;border:1px solid #31445f;border-radius:11px;background:#0b1728;color:#e5f0ff;text-align:left;cursor:pointer}
+.scan-result-main{display:flex;flex-direction:column;gap:4px;min-width:0}
+.scan-result b{font-size:11px}.scan-result small{font-size:8px;color:#9db1cb}
+.scan-result>strong{font-size:9px;white-space:nowrap}
+.scan-call{border-color:#258b61}.scan-call>strong{color:#8bffca}
+.scan-put{border-color:#a43b52}.scan-put>strong{color:#ff9aaa}
+.scan-neutral{border-color:#8b682f}.scan-neutral>strong{color:#ffd27a}
+.history-card{background:linear-gradient(145deg,#14243b,#101a2b);border:1px solid #2b4562;border-radius:20px;padding:19px;margin:14px 0;box-shadow:0 12px 34px #0003}
+.signal-history{display:grid;gap:7px}
+.history-empty{margin:0;color:#91a5c0;font-size:10px;line-height:1.6}
+.history-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border:1px solid #293d58;border-radius:10px;background:#0a1525}
+.history-main{display:flex;flex-direction:column;gap:4px;min-width:0}
+.history-main b{font-size:11px;color:#e6f2ff}.history-main small{font-size:8px;color:#8da4c3}
+.history-row>strong{font-size:10px}.history-win{color:#8bffca}.history-loss{color:#ff9aaa}
+.clear-history{margin-top:12px;width:100%;padding:10px;border:1px solid #754052;border-radius:9px;background:#301b2a;color:#ffb1c0;font:800 9px Inter;cursor:pointer}
