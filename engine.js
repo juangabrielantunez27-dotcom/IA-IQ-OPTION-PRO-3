@@ -81,8 +81,7 @@ export function analyze(closes) {
 }
 
 
-export function evaluateSignal(closes) {
-  const analysis = analyze(closes);
+function evaluateImpulse(closes, analysis) {
   const recent = closes.slice(-6);
   const moves = recent.slice(1).map((value, index) => value - recent[index]);
   const averageMove = moves.reduce((sum, move) => sum + Math.abs(move), 0) / Math.max(moves.length, 1);
@@ -93,13 +92,11 @@ export function evaluateSignal(closes) {
   const emaGapRatio = averageMove > 0 ? Math.abs(analysis.ema9 - analysis.ema21) / averageMove : 0;
   const priceDistance = direction ? (analysis.last - analysis.ema9) * direction : 0;
   const rsiDistance = candidate === "CALL" ? analysis.rsi - 50 : candidate === "PUT" ? 50 - analysis.rsi : 0;
-
   const emaScore = Math.min(1, emaGapRatio / 0.5) * 25;
   const rsiScore = Math.max(0, Math.min(1, rsiDistance / 15)) * 25;
   const priceScore = averageMove > 0 ? Math.max(0, Math.min(1, priceDistance / averageMove)) * 20 : 0;
   const momentumScore = momentumRatio * 30;
   const technicalStrength = Math.round(emaScore + rsiScore + priceScore + momentumScore);
-
   const reasons = [];
   if (!candidate) reasons.push("EMA y RSI no apuntan en la misma dirección");
   if (candidate === "CALL" && analysis.rsi < 54) reasons.push("RSI sin fuerza alcista suficiente");
@@ -110,10 +107,85 @@ export function evaluateSignal(closes) {
   if (direction && alignedMoves < 3) reasons.push("Momentum reciente poco consistente");
   if (direction && emaGapRatio < 0.08) reasons.push("EMA 9 y EMA 21 demasiado juntas");
   if (direction && technicalStrength < 65) reasons.push("Puntaje técnico inferior al mínimo de 65/100");
-
   const signal = candidate && reasons.length === 0 ? candidate : null;
   const confirmations = signal
     ? ["EMA 9/21 alineadas", "RSI " + analysis.rsi.toFixed(1), alignedMoves + " de " + moves.length + " movimientos a favor", "Precio del lado correcto de EMA 9"]
     : reasons;
-  return { ...analysis, signal, technicalStrength, confirmations, alignedMoves, totalMoves: moves.length };
+  return { ...analysis, signal, technicalStrength, confirmations, alignedMoves, totalMoves: moves.length, mode: "impulso" };
+}
+
+function evaluateReversal(closes, analysis) {
+  const recent = closes.slice(-12);
+  const last = recent.at(-1), previous = recent.at(-2), beforePrevious = recent.at(-3);
+  const low = Math.min(...recent), high = Math.max(...recent), range = high - low || 1;
+  const distanceToLow = (last - low) / range;
+  const distanceToHigh = (high - last) / range;
+  const bullishTurn = last > previous && previous > beforePrevious;
+  const bearishTurn = last < previous && previous < beforePrevious;
+  const callCandidate = analysis.rsi <= 45 && bullishTurn && distanceToLow <= 0.4;
+  const putCandidate = analysis.rsi >= 55 && bearishTurn && distanceToHigh <= 0.4;
+  const candidate = callCandidate ? "CALL" : putCandidate ? "PUT" : null;
+  const proximity = candidate === "CALL" ? 1 - distanceToLow : candidate === "PUT" ? 1 - distanceToHigh : 0;
+  const rsiEdge = candidate === "CALL" ? 45 - analysis.rsi : candidate === "PUT" ? analysis.rsi - 55 : 0;
+  const technicalStrength = candidate ? Math.min(100, Math.round(45 + rsiEdge * 1.1 + proximity * 20)) : 0;
+  const signal = candidate && technicalStrength >= 65 ? candidate : null;
+  const confirmations = signal
+    ? [candidate === "CALL" ? "Rebote desde la zona baja del rango" : "Rechazo desde la zona alta del rango", "Dos cierres consecutivos giran la dirección", "RSI " + analysis.rsi.toFixed(1) + " acompaña la posible reversión"]
+    : ["No se confirmó un giro desde un extremo del rango", "Se necesitan cierres consecutivos en la nueva dirección", "RSI actual: " + analysis.rsi.toFixed(1)];
+  return { ...analysis, signal, technicalStrength, confirmations, mode: "reversion" };
+}
+
+function evaluateBreakout(closes, analysis, candles = []) {
+  const usableCandles = Array.isArray(candles) && candles.length >= 9 ? candles.slice(-13, -1) : [];
+  const priorValues = closes.slice(-13, -1);
+  const rangeHigh = usableCandles.length
+    ? Math.max(...usableCandles.map(c => Number(c.high ?? c.close)).filter(Number.isFinite))
+    : Math.max(...priorValues);
+  const rangeLow = usableCandles.length
+    ? Math.min(...usableCandles.map(c => Number(c.low ?? c.close)).filter(Number.isFinite))
+    : Math.min(...priorValues);
+  const last = closes.at(-1), previous = closes.at(-2);
+  const callBreak = last > rangeHigh && previous <= rangeHigh && analysis.rsi > 50;
+  const putBreak = last < rangeLow && previous >= rangeLow && analysis.rsi < 50;
+  const candidate = callBreak ? "CALL" : putBreak ? "PUT" : null;
+  const averageMove = closes.slice(-7).slice(1).reduce((sum, value, index, arr) => sum + Math.abs(value - closes.slice(-7)[index]), 0) / 6;
+  const excess = candidate === "CALL" ? last - rangeHigh : candidate === "PUT" ? rangeLow - last : 0;
+  const extension = averageMove > 0 ? excess / averageMove : 0;
+  const rsiSupport = candidate === "CALL" ? analysis.rsi - 50 : candidate === "PUT" ? 50 - analysis.rsi : 0;
+  const technicalStrength = candidate ? Math.min(100, Math.round(65 + Math.min(20, extension * 8) + Math.min(15, rsiSupport * 0.6))) : 0;
+  const signal = candidate && technicalStrength >= 65 ? candidate : null;
+  const confirmations = signal
+    ? ["Cierre fuera del rango reciente", candidate === "CALL" ? "Ruptura por encima de la resistencia cercana" : "Ruptura por debajo del soporte cercano", "RSI " + analysis.rsi.toFixed(1) + " acompaña la dirección"]
+    : ["No se confirmó un cierre fuera del rango reciente", "Se espera una ruptura real, no solo un toque del nivel", "RSI actual: " + analysis.rsi.toFixed(1)];
+  return { ...analysis, signal, technicalStrength, confirmations, rangeHigh, rangeLow, mode: "ruptura" };
+}
+
+export function evaluateSignal(closes, mode = "impulso", candles = []) {
+  const analysis = analyze(closes);
+  if (mode === "impulso") return evaluateImpulse(closes, analysis);
+  if (mode === "reversion") return evaluateReversal(closes, analysis);
+  if (mode === "ruptura") return evaluateBreakout(closes, analysis, candles);
+  if (mode === "auto") {
+    const results = [
+      evaluateImpulse(closes, analysis),
+      evaluateReversal(closes, analysis),
+      evaluateBreakout(closes, analysis, candles)
+    ];
+    const calls = results.filter(result => result.signal === "CALL");
+    const puts = results.filter(result => result.signal === "PUT");
+    const consensus = calls.length >= 2 ? calls : puts.length >= 2 ? puts : [];
+    const signal = consensus.length >= 2 ? consensus[0].signal : null;
+    const technicalStrength = signal
+      ? Math.round(consensus.reduce((sum, result) => sum + result.technicalStrength, 0) / consensus.length)
+      : 0;
+    const confirmations = results.map(result => {
+      const label = result.mode === "impulso" ? "Impulso" : result.mode === "reversion" ? "Reversión" : "Ruptura";
+      return label + ": " + (result.signal || "sin confirmación");
+    });
+    confirmations.push(signal
+      ? "Consenso de " + consensus.length + " estrategias a favor de " + signal
+      : "AUTO espera coincidencia de al menos dos estrategias");
+    return { ...analysis, signal, technicalStrength, confirmations, strategies: results, mode: "auto" };
+  }
+  throw new Error("Modalidad de análisis no válida.");
 }
