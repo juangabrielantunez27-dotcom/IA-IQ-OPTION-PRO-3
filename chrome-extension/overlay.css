@@ -1,0 +1,70 @@
+#ia-iq-option-launcher {
+  all: initial !important;
+  position: fixed !important;
+  right: 22px !important;
+  bottom: 22px !important;
+  z-index: 2147483646 !important;
+  padding: 13px 18px !important;
+  border: 2px solid #70e29a !important;
+  border-radius: 999px !important;
+  background: linear-gradient(135deg,#073d2a,#087b49) !important;
+  color: #fff !important;
+  font: 800 14px/1.2 Arial,sans-serif !important;
+  cursor: pointer !important;
+  box-shadow: 0 6px 24px #0008 !important;
+}
+#ia-iq-option-launcher:hover { filter: brightness(1.15); transform: translateY(-1px); }
+#ia-iq-option-floating-panel {
+  all: initial !important;
+  position: fixed !important;
+  top: 70px !important;
+  right: 24px !important;
+  z-index: 2147483647 !important;
+  display: block !important;
+  width: min(410px, calc(100vw - 24px)) !important;
+  height: min(820px, calc(100vh - 95px)) !important;
+  min-height: 360px !important;
+  background: #10151d !important;
+  border: 1px solid #d4a84f !important;
+  border-radius: 14px !important;
+  overflow: hidden !important;
+  box-shadow: 0 16px 55px #000b !important;
+}
+#ia-iq-option-floating-panel.ia-hidden { display: none !important; }
+#ia-iq-option-floating-panel .ia-panel-header {
+  all: initial !important;
+  box-sizing: border-box !important;
+  height: 48px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 0 12px !important;
+  background: #171f2b !important;
+  color: white !important;
+  font: 700 13px Arial,sans-serif !important;
+  cursor: move !important;
+  touch-action: none !important;
+  user-select: none !important;
+}
+#ia-iq-option-floating-panel .ia-panel-brand { color: #f4c86a !important; }
+#ia-iq-option-floating-panel .ia-panel-actions { display:flex !important; gap:8px !important; }
+#ia-iq-option-floating-panel .ia-panel-actions button {
+  all: initial !important;
+  display: grid !important;
+  place-items: center !important;
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 7px !important;
+  background: #303b4a !important;
+  color: white !important;
+  font: 22px/1 Arial,sans-serif !important;
+  cursor: pointer !important;
+}
+#ia-iq-option-floating-panel .ia-panel-actions .ia-close { background: #8f2929 !important; }
+#ia-iq-option-floating-panel .ia-panel-body { all: initial !important; display:block !important; height:calc(100% - 48px) !important; }
+#ia-iq-option-floating-panel iframe { all: initial !important; display:block !important; width:100% !important; height:100% !important; border:0 !important; background:#10151d !important; }
+#ia-iq-option-floating-panel.ia-minimized { height:48px !important; min-height:48px !important; }
+#ia-iq-option-floating-panel.ia-minimized .ia-panel-body { display:none !important; }
+@media (max-width: 600px) {
+  #ia-iq-option-floating-panel { top: 12px !important; right: 12px !important; height: calc(100vh - 80px) !important; }
+}
