@@ -56,8 +56,20 @@
       <p id="status" class="status">Conectando con los instrumentos disponibles de IQ Option...</p>
     </section>
 
+    <section class="mode-card" aria-labelledby="mode-heading">
+      <div class="section-heading"><div><span class="eyebrow">TU FORMA DE ANALIZAR</span><h3 id="mode-heading">Elegí una estrategia</h3></div><span class="chart-tag">4 MODOS</span></div>
+      <div class="mode-grid">
+        <button class="mode-option active" type="button" data-analysis-mode="impulso" aria-pressed="true"><span class="mode-icon impulse">↗</span><span><b>📈 IMPULSO</b><small>Tras el movimiento</small></span><i>✓</i></button>
+        <button class="mode-option" type="button" data-analysis-mode="reversion" aria-pressed="false"><span class="mode-icon reversal">↩</span><span><b>🔄 REVERSIÓN</b><small>Busca cambios de dirección</small></span><i>✓</i></button>
+        <button class="mode-option" type="button" data-analysis-mode="ruptura" aria-pressed="false"><span class="mode-icon breakout">⇧</span><span><b>📉 RUPTURA</b><small>Salida de rangos y niveles</small></span><i>✓</i></button>
+        <button class="mode-option" type="button" data-analysis-mode="auto" aria-pressed="false"><span class="mode-icon automatic">✦</span><span><b>⚛️ AUTO</b><small>Combina las estrategias</small></span><i>✓</i></button>
+      </div>
+      <p class="mode-note">Todas las modalidades están desbloqueadas. Podés cambiar cuando quieras.</p>
+    </section>
+
     <section id="signal-card" class="signal-card neutral">
       <div class="signal-top"><div><span class="eyebrow">RESULTADO DEL ROBOT</span><h3 id="signal-title">EN ESPERA</h3></div><div class="signal-lamp"><i></i><i></i><i></i></div></div>
+      <div class="mode-result"><span>MODO ACTIVO</span><b id="result-mode">📈 IMPULSO</b></div>
       <p id="signal-message">Elegí un mercado y un activo. Después tocá “Analizar ahora”.</p>
       <div class="voice-controls"><button id="voice-toggle" type="button">🔇 ACTIVAR VOZ</button><button id="voice-test" type="button">▶ PROBAR VOZ</button></div>
       <div class="score-wrap"><div><span class="eyebrow">PUNTAJE TÉCNICO</span><strong id="score">—<small>/100</small></strong></div><div class="score-track"><i id="score-bar"></i></div></div>

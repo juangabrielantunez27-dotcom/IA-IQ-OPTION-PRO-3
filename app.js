@@ -13,8 +13,32 @@ let voiceEnabled = false;
 let lastSpokenSignal = "";
 let currentVoiceAudio = null;
 let stats = {wins:0,losses:0};
+const analysisModes = {
+  impulso: {label:"📈 IMPULSO", name:"IMPULSO"},
+  reversion: {label:"🔄 REVERSIÓN", name:"REVERSIÓN"},
+  ruptura: {label:"📉 RUPTURA", name:"RUPTURA"},
+  auto: {label:"⚛️ AUTO", name:"AUTO"}
+};
+let analysisMode = "impulso";
+try {
+  const savedMode = localStorage.getItem("iqpro3-analysis-mode");
+  if (savedMode && analysisModes[savedMode]) analysisMode = savedMode;
+} catch {}
 try { const saved=JSON.parse(localStorage.getItem("iqpro3-mini-stats")); if(saved&&Number.isInteger(saved.wins)&&Number.isInteger(saved.losses)) stats=saved; } catch {}
 
+function setAnalysisMode(mode, announce = true){
+  if(!analysisModes[mode]) return;
+  analysisMode = mode;
+  try { localStorage.setItem("iqpro3-analysis-mode", mode); } catch {}
+  document.querySelectorAll("[data-analysis-mode]").forEach(button => {
+    const active = button.dataset.analysisMode === mode;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  const resultMode = $("result-mode");
+  if(resultMode) resultMode.textContent = analysisModes[mode].label;
+  if(announce) setStatus("Estrategia seleccionada: " + analysisModes[mode].name + ". Tocá Analizar ahora cuando quieras.");
+}
 function renderStats(){ $("wins").textContent=stats.wins; $("losses").textContent=stats.losses; const total=stats.wins+stats.losses; $("winrate").textContent=total?Math.round(stats.wins/total*100)+"%":"—"; localStorage.setItem("iqpro3-mini-stats",JSON.stringify(stats)); }
 function setStatus(text){ $("status").textContent=text; }
 function setRobotMood(mood,label){
@@ -72,6 +96,7 @@ async function speakRobot(message){
 function renderSignal(result, payload){
   const card=$("signal-card"); card.classList.remove("call","put","neutral");
   const signal=result.signal;
+  $("result-mode").textContent = analysisModes[analysisMode].label;
   setRobotMood(signal==="CALL"?"call":signal==="PUT"?"put":"neutral");
   card.classList.add(signal==="CALL"?"call":signal==="PUT"?"put":"neutral");
   $("signal-title").textContent=signal||"ESPERAR";
@@ -148,12 +173,15 @@ async function analyzeNow(){
     if(!Array.isArray(payload.candles)||payload.candles.length<22)throw new Error("No hay suficientes velas cerradas para analizar.");
     const closes=payload.candles.map(c=>Number(c.close));if(closes.some(x=>!Number.isFinite(x)||x<=0))throw new Error("Los datos recibidos no son válidos.");
     const lastAt=Date.parse(payload.lastCandleAt||payload.candles.at(-1).to);if(!Number.isFinite(lastAt)||Date.now()-lastAt>90000||lastAt>Date.now())throw new Error("Las velas de IQ Option están demoradas o no cerraron.");
-    const result=evaluateSignal(closes);latest=result;renderSignal(result,payload);drawChart(payload.candles);
+    const result=evaluateSignal(closes,analysisMode,payload.candles);latest=result;renderSignal(result,payload);drawChart(payload.candles);
     setStatus("✓ Análisis actualizado · "+payload.source+" · última vela cerrada "+new Date(lastAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"}));
     $("win-btn").disabled=!result.signal;$("loss-btn").disabled=!result.signal;
   }catch(error){setRobotMood("neutral","ANÁLISIS INTERRUMPIDO");latest=null;$("signal-card").classList.remove("call","put");$("signal-title").textContent="ESPERAR";$("signal-message").textContent="No se generó señal: "+error.message;$("score").innerHTML="—<small>/100</small>";$("score-bar").style.width="0";$("confirmations").textContent="No se inventan datos ni señales.";setStatus("⚠ "+error.message);$("win-btn").disabled=true;$("loss-btn").disabled=true;}
   finally{button.disabled=false;button.innerHTML='<span>✦</span> ANALIZAR AHORA <b>→</b>';}
 }
+document.querySelectorAll("[data-analysis-mode]").forEach(button => {
+  button.addEventListener("click", () => setAnalysisMode(button.dataset.analysisMode));
+});
 $("market").addEventListener("change",()=>{$("asset-search").value="";setRobotMood("analyzing","BUSCANDO MERCADOS");loadAssets();});
 $("asset-search").addEventListener("input",renderAssetOptions);
 $("voice-toggle").addEventListener("click",()=>{voiceEnabled=!voiceEnabled;$("voice-toggle").textContent=voiceEnabled?"🔊 VOZ ACTIVADA":"🔇 ACTIVAR VOZ";$("voice-toggle").classList.toggle("voice-on",voiceEnabled);if(voiceEnabled)speakRobot("¡Hola, guerrero! Soy tu compañero de análisis. ¡Energía, concentración y estrategia! ¡Vamos a por ello!");else if(currentVoiceAudio){currentVoiceAudio.pause();currentVoiceAudio=null;}});
@@ -163,4 +191,5 @@ $("win-btn").addEventListener("click",()=>{if(!latest?.signal)return;stats.wins+
 $("loss-btn").addEventListener("click",()=>{if(!latest?.signal)return;stats.losses++;renderStats();$("win-btn").disabled=true;$("loss-btn").disabled=true;setStatus("LOSS registrado manualmente.");});
 window.addEventListener("resize",()=>{if(latest){}});
 renderStats();
+setAnalysisMode(analysisMode, false);
 loadAssets();
