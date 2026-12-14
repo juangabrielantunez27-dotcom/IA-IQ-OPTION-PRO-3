@@ -132,8 +132,8 @@ function renderSignal(result, payload){
   const analyzeButton=$("analyze");
   analyzeButton.classList.remove("call","put","neutral");
   const signal=result.signal;
-  const direction=signal||result.opportunity||null;
-  const opportunityOnly=!signal&&Boolean(result.opportunity);
+  const direction=signal||null;
+  const opportunityOnly=false;
   analyzeButton.classList.add(direction==="CALL"?"call":direction==="PUT"?"put":"neutral");
   $("result-mode").textContent = selectedModes.length === 4 ? "LAS 4 ESTRATEGIAS" : selectedModes.map(mode => analysisModes[mode].name).join(" + ");
   setRobotMood(direction==="CALL"?"call":direction==="PUT"?"put":"neutral", opportunityOnly ? "OPORTUNIDAD DETECTADA" : undefined);
@@ -210,40 +210,43 @@ function applyTradeGate(result, closes, candles = []) {
   const ema9 = Number(result.ema9);
   const ema21 = Number(result.ema21);
   const rsi = Number(result.rsi);
-  const inferred = ema9 > ema21 && rsi > 50 ? "CALL"
-    : ema9 < ema21 && rsi < 50 ? "PUT" : null;
-  const direction = result.signal || result.opportunity || inferred;
-  if (!direction) {
-    result.tradeScore = 0;
-    result.tradeDirection = null;
-    result.signal = null;
-    result.opportunity = null;
-    result.confirmations = [...(result.confirmations || []), "FILTRO 0/6: sin dirección coincidente. NO COMPRAR NI VENDER."];
-    return result;
-  }
-  const up = direction === "CALL";
   const moves = closes.slice(-6).slice(1).map((value, index) => Number(value) - Number(closes.slice(-6)[index]));
-  const aligned = moves.filter(move => up ? move > 0 : move < 0).length;
+  const alignedUp = moves.filter(move => move > 0).length;
+  const alignedDown = moves.filter(move => move < 0).length;
   const candle = candles.at(-1) || {};
   const candleOpen = Number(candle.open);
   const candleClose = Number(candle.close ?? last);
-  const checks = [
-    up ? ema9 > ema21 : ema9 < ema21,
-    up ? last > ema9 : last < ema9,
-    up ? rsi > 50 : rsi < 50,
-    up ? rsi >= 54 : rsi <= 46,
-    aligned >= 3,
-    Number.isFinite(candleOpen) && Number.isFinite(candleClose) && (up ? candleClose > candleOpen : candleClose < candleOpen)
-  ];
-  const score = checks.filter(Boolean).length;
-  result.tradeScore = score;
-  result.tradeDirection = direction;
-  result.signal = score >= 5 ? direction : null;
+  const validCandle = Number.isFinite(candleOpen) && Number.isFinite(candleClose);
+  const scoreFor = direction => {
+    const up = direction === "CALL";
+    const checks = [
+      up ? ema9 > ema21 : ema9 < ema21,
+      up ? last > ema9 : last < ema9,
+      up ? rsi > 50 : rsi < 50,
+      up ? rsi >= 54 : rsi <= 46,
+      (up ? alignedUp : alignedDown) >= 3,
+      validCandle && (up ? candleClose > candleOpen : candleClose < candleOpen)
+    ];
+    return checks.filter(Boolean).length;
+  };
+  const callScore = scoreFor("CALL");
+  const putScore = scoreFor("PUT");
+  const winner = callScore >= 5 && callScore > putScore ? "CALL"
+    : putScore >= 5 && putScore > callScore ? "PUT" : null;
+  const bestScore = Math.max(callScore, putScore);
+  result.tradeScore = winner ? bestScore : bestScore;
+  result.tradeDirection = winner;
+  result.signal = winner;
   result.opportunity = null;
-  result.confirmations = [...(result.confirmations || []), "FILTRO DE ENTRADA: " + score + "/6 condiciones a favor de " + direction + (score >= 5 ? " · ENTRADA HABILITADA" : " · ESPERAR: NO COMPRAR NI VENDER")];
+  result.confirmations = [
+    ...(result.confirmations || []).filter(item => !/FILTRO DE ENTRADA|Confirmación fuerte:|Oportunidad temprana:/i.test(item)),
+    "FILTRO FINAL: ALCISTA " + callScore + "/6 · BAJISTA " + putScore + "/6.",
+    winner
+      ? "DIRECCIÓN ÚNICA CONFIRMADA: " + (winner === "CALL" ? "ALCISTA ↑" : "BAJISTA ↓") + " · " + bestScore + "/6."
+      : "SIN ENTRADA: ninguna dirección alcanzó 5/6. ESPERAR; NO COMPRAR NI VENDER."
+  ];
   return result;
 }
-
 function signalRank(result){
   if(result.signal) return 1000+Number(result.technicalStrength||0);
   if(result.opportunity) return 500+Number(result.technicalStrength||0);
@@ -269,7 +272,7 @@ async function scanMarkets(){
         if(!Number.isFinite(lastAt)||Date.now()-lastAt>90000||lastAt>Date.now())continue;
         const closes=payload.candles.map(c=>Number(c.close));
         if(closes.some(v=>!Number.isFinite(v)||v<=0))continue;
-        const result=evaluateSignal(closes,selectedModes,payload.candles);
+        const result=applyTradeGate(evaluateSignal(closes,selectedModes,payload.candles),closes,payload.candles);
         ranked.push({symbol:payload.symbol||asset.name,result,lastAt});
       }catch{}
     }
@@ -277,13 +280,13 @@ async function scanMarkets(){
     root.innerHTML="";
     if(!ranked.length){root.innerHTML='<p class="history-empty">No encontré cotizaciones recientes suficientes. Probá nuevamente en unos segundos.</p>';}
     ranked.slice(0,5).forEach(item=>{
-      const direction=item.result.signal||item.result.opportunity||"NEUTRAL";
+      const direction=item.result.signal||"NEUTRAL";
       const row=document.createElement("button");row.type="button";row.className="scan-result "+(direction==="CALL"?"scan-call":direction==="PUT"?"scan-put":"scan-neutral");
       const left=document.createElement("span");left.className="scan-result-main";
       const name=document.createElement("b");name.textContent=item.symbol;
-      const desc=document.createElement("small");desc.textContent=item.result.signal?(direction==="CALL"?"ALCISTA ↑ CONFIRMADA":"BAJISTA ↓ CONFIRMADA"):item.result.opportunity?"OPORTUNIDAD TEMPRANA":"SIN DIRECCIÓN CLARA";
+      const desc=document.createElement("small");desc.textContent=item.result.signal?(direction==="CALL"?"ALCISTA ↑ CONFIRMADA":"BAJISTA ↓ CONFIRMADA"):"ESPERAR · NO COMPRAR NI VENDER";
       left.append(name,desc);
-      const right=document.createElement("strong");right.textContent=(direction==="CALL"?"ALCISTA ↑":direction==="PUT"?"BAJISTA ↓":"NEUTRAL")+" · "+item.result.technicalStrength+"/100";
+      const right=document.createElement("strong");right.textContent=(direction==="CALL"?"ALCISTA ↑":direction==="PUT"?"BAJISTA ↓":"ESPERAR")+" · Filtro "+item.result.tradeScore+"/6";
       row.append(left,right);
       row.addEventListener("click",()=>{$("asset").value=item.symbol;root.scrollIntoView({behavior:"smooth",block:"nearest"});analyzeNow();});
       root.append(row);
