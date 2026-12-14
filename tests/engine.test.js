@@ -52,3 +52,17 @@ test("el filtro avanzado evita perseguir un movimiento sobrecomprado", () => {
   assert.equal(result.signal, null);
   assert.ok(result.confirmations.some(reason => reason.includes("sobrecompra")));
 });
+
+
+test("las cuatro modalidades están disponibles y no inventan señales en un mercado lateral", () => {
+  const flat = Array(40).fill(1.08);
+  for (const mode of ["impulso", "reversion", "ruptura", "auto"]) {
+    const result = evaluateSignal(flat, mode, []);
+    assert.equal(result.mode, mode);
+    assert.equal(result.signal, null);
+  }
+});
+
+test("el motor rechaza una modalidad desconocida", () => {
+  assert.throws(() => evaluateSignal(Array.from({ length: 30 }, (_, i) => 1 + i * 0.001), "exclusivo"), /Modalidad/);
+});
