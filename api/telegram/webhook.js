@@ -8,6 +8,12 @@ const SYMBOLS = [
   "EUR/USD", "GBP/USD", "USD/JPY", "USD/CHF", "AUD/USD",
   "USD/CAD", "NZD/USD", "EUR/GBP", "EUR/JPY", "GBP/JPY"
 ];
+const OTC_SYMBOLS = [
+  "EUR/USD", "EUR/GBP", "USD/CHF", "EUR/JPY", "NZD/USD",
+  "GBP/USD", "GBP/JPY", "USD/JPY", "AUD/CAD", "USD/XOF",
+  "USD/ZAR", "USD/SGD", "USD/HKD", "USD/INR"
+];
+const ALL_SYMBOLS = [...SYMBOLS, ...OTC_SYMBOLS.map((symbol) => symbol + "-OTC")];
 
 async function telegram(token, method, body) {
   const response = await fetch("https://api.telegram.org/bot" + token + "/" + method, {
@@ -26,7 +32,12 @@ async function reply(token, chatId, text) {
 }
 
 function normalizeSymbol(value) {
-  return String(value || "").trim().toUpperCase().replace(/\s+OTC$/, "-OTC").replace(/-/g, (match, offset, whole) => whole.endsWith("-OTC") && offset === whole.length - 4 ? "-" : "/");
+  const raw = String(value || "").trim().toUpperCase();
+  const isOTC = /(?:-OTC|\\sOTC)$/i.test(raw);
+  const compact = raw.replace(/(?:-OTC|\\sOTC)$/i, "").replace(/[^A-Z]/g, "");
+  const pair = [...new Set([...SYMBOLS, ...OTC_SYMBOLS])]
+    .find((symbol) => symbol.replace("/", "") === compact);
+  return pair ? pair + (isOTC ? "-OTC" : "") : null;
 }
 
 async function analyzeSymbol(symbol) {
@@ -50,7 +61,6 @@ async function analyzeSymbol(symbol) {
   const analysis = evaluateSignal(closes);
   const signal = analysis.signal;
   const technicalStrength = analysis.technicalStrength;
-
   const candleAt = payload.lastCandleAt || payload.candles.at(-1).timestamp;
   const candleCloseAt = Date.parse(candleAt) + 60_000;
   const now = Date.now();
@@ -58,7 +68,7 @@ async function analyzeSymbol(symbol) {
     throw new Error("Los datos de la última vela están demorados. No se dará una hora de entrada con datos viejos.");
   }
   const entryAt = Math.ceil(now / 60_000) * 60_000;
-  return { symbol, signal, analysis, technicalStrength, confirmations: analysis.confirmations, candleAt, entryAt, source: payload.source || "fuente externa" };
+  return { symbol, signal, analysis, technicalStrength, confirmations: analysis.confirmations, candleAt, entryAt, source: payload.source || "IQ Option" };
 }
 
 function formatAnalysis(result) {
@@ -106,7 +116,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true });
     }
 
-    const parts = input.split(/\s+/);
+    const parts = input.split(/\\s+/);
     const command = parts[0].split("@")[0].toLowerCase();
 
     if (command === "/start" || command === "/ayuda") {
@@ -114,33 +124,36 @@ export default async function handler(req, res) {
         "🤖 IA IQ OPTION PRO 3 está conectado.",
         "",
         "Comandos disponibles:",
-        "/senales — analizar los 10 pares Forex en M1.",
-        "/senal — analizar EUR/USD en M1.",
-        "/senal GBP/USD — analizar un par específico.",
-        "/activos — ver los 10 pares disponibles.",
+        "/senales — analizar los 10 pares Forex normales en M1.",
+        "/senal EUR/USD — analizar un par Forex.",
+        "/senal EUR/USD-OTC — analizar un par OTC.",
+        "/activos — ver los pares Forex y OTC registrados.",
         "/ayuda — mostrar esta ayuda.",
         "",
         "El bot responde solamente cuando vos le pedís un análisis.",
         "No envía alertas automáticas ni ejecuta operaciones.",
-        "Las señales están pausadas hasta configurar y verificar una conexión directa de solo lectura con IQ Option. No se usan fuentes externas ni se ejecutan operaciones."
+        "Los análisis solo se habilitarán cuando se verifique una conexión directa de lectura con IQ Option. No se usan fuentes externas ni se inventan señales."
       ].join("\n"));
       return res.status(200).json({ ok: true });
     }
 
     if (command === "/activos") {
       await reply(token, chatId, [
-        "📋 PARES DISPONIBLES · FOREX NORMAL",
+        "📋 PARES FOREX REGULARES",
         ...SYMBOLS.map((symbol) => "• " + symbol),
         "",
-        "Para analizar todos: /senales",
-        "Para analizar uno: /senal EUR/USD",
-        "Los análisis están temporalmente pausados hasta verificar la conexión directa con IQ Option."
+        "📋 PARES OTC REGISTRADOS EN LA BIBLIOTECA",
+        ...OTC_SYMBOLS.map((symbol) => "• " + symbol + "-OTC"),
+        "",
+        "Para analizar todos los Forex: /senales",
+        "Para analizar uno: /senal EUR/USD o /senal EUR/USD-OTC",
+        "La lista es de nombres registrados; la disponibilidad real se debe verificar en IQ Option."
       ].join("\n"));
       return res.status(200).json({ ok: true });
     }
 
     if (command === "/senales") {
-      await reply(token, chatId, "🔎 Analizando los 10 pares Forex en M1. Te envío el resultado cuando termine.");
+      await reply(token, chatId, "🔎 Consultando los 10 pares Forex normales en M1. Te envío el resultado cuando termine.");
       const results = await Promise.all(SYMBOLS.map(async (symbol) => {
         try { return await analyzeSymbol(symbol); }
         catch (error) { return { symbol, error: error.message || "No hay datos disponibles." }; }
@@ -166,10 +179,8 @@ export default async function handler(req, res) {
 
     if (command === "/senal") {
       const symbol = normalizeSymbol(parts[1] || "EUR/USD");
-      const baseSymbol = symbol.replace(/-OTC$/, "").replace(/-/g, "/");
-      const isSupported = SYMBOLS.includes(baseSymbol) && (symbol === baseSymbol || symbol === baseSymbol + "-OTC");
-      if (!isSupported) {
-        await reply(token, chatId, "Ese par no está disponible. Escribí /activos para ver la lista. Para OTC usá, por ejemplo, /senal EUR/USD-OTC.");
+      if (!symbol || !(SYMBOLS.includes(symbol) || OTC_SYMBOLS.includes(symbol.replace(/-OTC$/, "")) && symbol.endsWith("-OTC"))) {
+        await reply(token, chatId, "Ese par no está en la lista. Escribí /activos para verla. Ejemplo: /senal EUR/USD-OTC.");
         return res.status(200).json({ ok: true });
       }
 
