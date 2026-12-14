@@ -202,6 +202,15 @@ function renderSignal(result, payload){
     const note=document.createElement("small");note.textContent="Los patrones describen el comportamiento observado; no predicen con certeza la próxima vela ni reemplazan el filtro 5/6.";
     patternBox.append(note);
   }
+  const trapBox=$("trap-detector");
+  if(trapBox){
+    trapBox.innerHTML="";
+    const reading=result.trapGuard||{status:"SIN LECTURA",notes:["Ejecutá un análisis para revisar posibles trampas."]};
+    const heading=document.createElement("strong");heading.className="trap-status";heading.textContent=reading.status;
+    trapBox.append(heading);
+    (reading.notes||[]).forEach(line=>{const p=document.createElement("p");p.textContent="• "+line;trapBox.append(p);});
+    if(reading.levels){const small=document.createElement("small");small.textContent="Rango observado · resistencia: "+fmt(reading.levels.resistance)+" · soporte: "+fmt(reading.levels.support);trapBox.append(small);}
+  }
   const speechKey=signal?"CONFIRMADA-"+signal:opportunityOnly?"OPORTUNIDAD-"+direction:"";
   if(speechKey && speechKey !== lastSpokenSignal){
     const phrase = opportunityOnly
@@ -370,6 +379,44 @@ function calculateLocalEMA(values,period){
 }
 function avgFirst(values,period){return values.slice(0,period).reduce((a,b)=>a+b,0)/period;}
 
+function detectTrapRisk(candles, candidate = null) {
+  const valid=(candles||[]).filter(c=>{
+    const o=Number(c.open),cl=Number(c.close),hi=Number(c.high),lo=Number(c.low);
+    return [o,cl,hi,lo].every(Number.isFinite)&&lo>0&&hi>=Math.max(o,cl)&&lo<=Math.min(o,cl);
+  });
+  if(valid.length<15)return {status:"DATOS INSUFICIENTES",blocked:false,blockers:[],notes:["Detector de trampas: se necesitan al menos 15 velas cerradas válidas."]};
+  const last=valid.at(-1),prior=valid.slice(-13,-1);
+  const ranges=prior.map(c=>Number(c.high)-Number(c.low)).filter(n=>Number.isFinite(n)&&n>0).sort((a,b)=>a-b);
+  const medianRange=ranges[Math.floor(ranges.length/2)]||0;
+  const highLevel=Math.max(...prior.map(c=>Number(c.high)));
+  const lowLevel=Math.min(...prior.map(c=>Number(c.low)));
+  const o=Number(last.open),cl=Number(last.close),hi=Number(last.high),lo=Number(last.low);
+  const range=Math.max(hi-lo,Number.EPSILON),body=Math.abs(cl-o);
+  const upper=hi-Math.max(o,cl),lower=Math.min(o,cl)-lo;
+  const bodyRatio=body/range;
+  const buffer=Math.max(medianRange*0.04,Math.abs(cl)*0.000001);
+  const bullTrap=hi>highLevel+buffer&&cl<highLevel&&upper/range>=0.32&&upper>=Math.max(body*1.15,buffer);
+  const bearTrap=lo<lowLevel-buffer&&cl>lowLevel&&lower/range>=0.32&&lower>=Math.max(body*1.15,buffer);
+  const bearishRejection=cl<o&&upper/range>=0.52&&upper>=Math.max(body*1.8,buffer)&&((cl-lo)/range)<=0.38;
+  const bullishRejection=cl>o&&lower/range>=0.52&&lower>=Math.max(body*1.8,buffer)&&((hi-cl)/range)<=0.38;
+  const abnormalOpposite=medianRange>0&&range>=medianRange*1.45&&bodyRatio>=0.68&&
+    ((candidate==="CALL"&&cl<o)||(candidate==="PUT"&&cl>o));
+  const blockers=[],notes=[];
+  if(bullTrap)notes.push("⚠️ Posible trampa alcista: superó la resistencia reciente, pero cerró nuevamente por debajo.");
+  if(bearTrap)notes.push("⚠️ Posible trampa bajista: perforó el soporte reciente, pero cerró nuevamente por encima.");
+  if(bearishRejection)notes.push("Mecha superior dominante: rechazo de precios altos en la última vela.");
+  if(bullishRejection)notes.push("Mecha inferior dominante: rechazo de precios bajos en la última vela.");
+  if(candidate==="CALL"&&(bullTrap||bearishRejection||abnormalOpposite)){
+    blockers.push(bullTrap?"Ruptura alcista falsa: el cierre volvió debajo de la resistencia.":bearishRejection?"Rechazo vendedor fuerte mediante mecha superior.":"Vela bajista amplia contra la dirección candidata.");
+  }
+  if(candidate==="PUT"&&(bearTrap||bullishRejection||abnormalOpposite)){
+    blockers.push(bearTrap?"Ruptura bajista falsa: el cierre volvió encima del soporte.":bullishRejection?"Rechazo comprador fuerte mediante mecha inferior.":"Vela alcista amplia contra la dirección candidata.");
+  }
+  if(!notes.length)notes.push("No se detectó una trampa clara en las últimas velas cerradas; esto no garantiza que no exista.");
+  if(blockers.length)notes.push("CENTINELA: entrada bloqueada. ESPERAR; NO COMPRAR NI VENDER.");
+  return {status:blockers.length?"TRAMPA / RECHAZO DETECTADO":(bullTrap||bearTrap||bearishRejection||bullishRejection)?"ALERTA PARA REVISAR":"SIN TRAMPA CLARA",blocked:blockers.length>0,blockers,notes,levels:{resistance:highLevel,support:lowLevel}};
+}
+
 function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
   const last=Number(closes.at(-1)),ema9=Number(result.ema9),ema21=Number(result.ema21),rsi=Number(result.rsi);
   const moves=closes.slice(-6).slice(1).map((value,index)=>Number(value)-Number(closes.slice(-6)[index]));
@@ -396,6 +443,8 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
   const callScore=scoreFor("CALL"),putScore=scoreFor("PUT");
   const candidate=callScore>=5&&callScore>putScore?"CALL":putScore>=5&&putScore>callScore?"PUT":null;
   const quality=assessMarketQuality(closes,candles);
+  const trapGuard=detectTrapRisk(candles,candidate);
+  if(candidate&&trapGuard.blocked)quality.blockers.push(...trapGuard.blockers.map(message=>"CENTINELA ANTITRAMPAS: "+message));
   if(candidate){
     if(candidate==="CALL"&&!twoBullish)quality.blockers.push("Las últimas dos velas M1 cerradas no confirman continuidad alcista.");
     if(candidate==="PUT"&&!twoBearish)quality.blockers.push("Las últimas dos velas M1 cerradas no confirman continuidad bajista.");
@@ -418,6 +467,7 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
   result.tradeScore=bestScore;
   result.tradeScores={CALL:callScore,PUT:putScore};
   result.qualityGate=quality;
+  result.trapGuard=trapGuard;
   result.candlePatterns=readCandlePatterns(candles);
   result.tradeDirection=winner;
   result.candleAudit=[
@@ -430,6 +480,7 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
     ...(result.confirmations||[]).filter(item=>!/FILTRO DE ENTRADA|Confirmación fuerte:|Oportunidad temprana:/i.test(item)),
     "FILTRO DIRECCIONAL: ALCISTA "+callScore+"/6 · BAJISTA "+putScore+"/6.",
     ...quality.notes,
+    ...trapGuard.notes,
     multiTimeframe?.ready
       ?"CONFLUENCIA MULTITEMPORAL: M1 + M5 + M15 · M5 "+multiTimeframe.M5+" · M15 "+multiTimeframe.M15
       :"CONFIRMACIÓN MULTITEMPORAL: M5 "+(multiTimeframe?.M5||"NO DISPONIBLE")+" · M15 "+(multiTimeframe?.M15||"NO DISPONIBLE")+".",
