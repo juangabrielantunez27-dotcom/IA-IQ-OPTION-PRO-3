@@ -33,8 +33,8 @@ async function reply(token, chatId, text) {
 
 function normalizeSymbol(value) {
   const raw = String(value || "").trim().toUpperCase();
-  const isOTC = /(?:-OTC|\\sOTC)$/i.test(raw);
-  const compact = raw.replace(/(?:-OTC|\\sOTC)$/i, "").replace(/[^A-Z]/g, "");
+  const isOTC = /(?:-OTC|\sOTC)$/i.test(raw);
+  const compact = raw.replace(/(?:-OTC|\sOTC)$/i, "").replace(/[^A-Z]/g, "");
   const pair = [...new Set([...SYMBOLS, ...OTC_SYMBOLS])]
     .find((symbol) => symbol.replace("/", "") === compact);
   return pair ? pair + (isOTC ? "-OTC" : "") : null;
@@ -116,7 +116,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true });
     }
 
-    const parts = input.split(/\\s+/);
+    const parts = input.split(/\s+/);
     const command = parts[0].split("@")[0].toLowerCase();
 
     if (command === "/start" || command === "/ayuda") {
