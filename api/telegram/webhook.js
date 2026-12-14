@@ -239,6 +239,22 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true });
     }
 
+    if (command === "/repararwebhook") {
+      const webhookBody = {
+        url: BASE_URL + "/api/telegram/webhook",
+        allowed_updates: ["message", "callback_query"]
+      };
+      if (process.env.TELEGRAM_WEBHOOK_SECRET) {
+        webhookBody.secret_token = process.env.TELEGRAM_WEBHOOK_SECRET;
+      }
+      await telegram(token, "setWebhook", webhookBody);
+      const info = await telegram(token, "getWebhookInfo", {});
+      const data = info.result || {};
+      const allowed = Array.isArray(data.allowed_updates) ? data.allowed_updates.join(", ") : "";
+      await reply(token, chatId, "✅ Webhook actualizado.\nActualizaciones permitidas: " + (allowed || "valores predeterminados") + "\nAhora probá los botones de /panel.");
+      return res.status(200).json({ ok: true });
+    }
+
     if (command === "/diagnostico") {
       const info = await telegram(token, "getWebhookInfo", {});
       const data = info.result || {};
