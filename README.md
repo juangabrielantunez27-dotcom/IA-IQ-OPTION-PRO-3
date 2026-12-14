@@ -1,27 +1,41 @@
 # IA-IQ-OPTION-PRO-3
 
-Bot de Telegram y panel de análisis técnico en modo informativo. El bot responde únicamente cuando el usuario solicita un análisis; no ejecuta operaciones.
+Bot de Telegram para análisis técnico a pedido con datos directos de IQ Option. No abre, cierra ni modifica operaciones.
 
-## Instrumentos y análisis
-- 10 pares Forex regulares registrados en la configuración.
-- 14 nombres OTC registrados en la biblioteca local de `iqoptionapi`.
-- Comandos Telegram: `/start`, `/ayuda`, `/activos`, `/senales`, `/senal EUR/USD` y `/senal EUR/USD-OTC`.
-- Temporalidad de señales: M1.
+## Conexión IQ Option
+- Usa el token de integración oficial guardado en Vercel como variable de entorno `IQOPTION_MCP_TOKEN`.
+- Se conecta por MCP Streamable HTTP a `binary-options`, `turbo-options` y `blitz-options`.
+- La integración consulta `list_assets` y `get_candles`; la aplicación mantiene una lista permitida de herramientas de solo lectura.
+- No se llaman `place_trade`, `sell_position`, `rollover_position` ni ninguna otra herramienta que opere o modifique posiciones.
+- El token debe mantenerse sin permisos de operación. Nunca incluirlo en GitHub, logs o conversaciones.
+
+## Instrumentos
+- La lista de activos se consulta en tiempo real a IQ Option; no se usan listas fijas para decidir disponibilidad.
+- Incluye los activos que IQ Option devuelva para Forex, OTC, metales, energía, criptomonedas, acciones e índices, según el mercado de opciones seleccionado y la disponibilidad de la cuenta.
+- El análisis por defecto usa Turbo. Si el activo no existe allí, se busca en Binarias y luego en Blitz.
+- El vencimiento se obtiene de los horarios reales que devuelve IQ Option para ese activo. Los mercados no comparten necesariamente la misma duración; no se fuerza un vencimiento de un minuto cuando la plataforma no lo ofrece.
+
+## Comandos Telegram
+- `/start`, `/ayuda`: instrucciones.
+- `/senal EUR/USD`: señal a pedido en Turbo; si el activo no está allí, se busca en Binarias y Blitz.
+- `/senal Gold`, `/senal Bitcoin`, `/senal USD/ZAR-OTC`: ejemplos de activos.
+- `/senal EUR/USD binary`: seleccionar opciones binarias clásicas.
+- `/senal EUR/USD blitz`: seleccionar Blitz.
+- `/activos`: activos habilitados para Turbo.
+- `/activos binary`, `/activos blitz`: activos de esos mercados.
+- `/senales`: revisar una selección de activos en M1.
+
+## Análisis
+- Temporalidad de velas: M1.
 - Indicadores: EMA 9, EMA 21, RSI 14 y momentum reciente.
 - El puntaje técnico 0–100 mide alineación de indicadores; no es una probabilidad de ganar.
+- Solo se analizan velas cerradas y recientes. Si los datos faltan, están demorados o el activo no está habilitado, el bot no inventa una señal.
+- El vencimiento mostrado corresponde al próximo vencimiento real comunicado por IQ Option para el activo.
 
-## Estado de la conexión
-- El endpoint `/api/candles` está cerrado de forma segura y devuelve HTTP 503 hasta que exista una conexión directa, verificada y de solo lectura con IQ Option.
-- No se utilizan Twelve Data, Yahoo Finance ni otros proveedores como sustitutos.
-- Los nombres OTC encontrados en constantes locales no demuestran que un instrumento esté abierto o disponible en tiempo real.
-- La biblioteca `iqoptionapi` examinada es comunitaria y no oficial. Su autenticación y estabilidad no están garantizadas. No introducir credenciales en el repositorio ni en conversaciones.
-- El despliegue serverless de Vercel no mantiene por sí solo una conexión WebSocket Python permanente. La arquitectura de conexión debe resolverse antes de habilitar señales.
-
-## Seguridad
-- No hay métodos de compra, venta, apertura, cierre o cancelación de operaciones en el flujo de señales.
-- No solicitar ni almacenar contraseñas, códigos de verificación, cookies o tokens de sesión de IQ Option.
-- No guardar claves ni tokens en el repositorio.
-- Las señales son informativas, no garantizan resultados ni constituyen asesoramiento financiero.
+## Variables de entorno en Vercel
+- `IQOPTION_MCP_TOKEN`: token oficial de integración de IQ Option.
+- `TELEGRAM_BOT_TOKEN`: token del bot de Telegram.
+- `TELEGRAM_CHAT_ID`: chat autorizado para recibir comandos.
 
 ## Pruebas
 - Ejecutar `npm test` para validar las pruebas disponibles del motor.
