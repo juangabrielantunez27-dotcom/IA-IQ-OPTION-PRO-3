@@ -1,30 +1,22 @@
 {
   "manifest_version": 3,
   "name": "IA IQ OPTION PRO 3 – Panel flotante",
-  "version": "1.0.0",
-  "description": "Abre tu asistente de análisis en una ventana flotante mientras usás IQ Option.",
-  "permissions": [],
+  "version": "1.1.0",
+  "description": "Tu asistente de análisis en una ventana flotante dentro de IQ Option.",
+  "permissions": ["activeTab"],
   "host_permissions": [
     "https://ia-iq-option-pro-3.vercel.app/*",
     "https://*.iqoption.com/*",
     "https://iqoption.com/*"
   ],
-  "content_scripts": [
-    {
-      "matches": [
-        "https://*.iqoption.com/*",
-        "https://iqoption.com/*"
-      ],
-      "js": [
-        "overlay.js"
-      ],
-      "css": [
-        "overlay.css"
-      ],
-      "run_at": "document_idle"
-    }
-  ],
+  "content_scripts": [{
+    "matches": ["https://*.iqoption.com/*", "https://iqoption.com/*"],
+    "js": ["overlay.js"],
+    "css": ["overlay.css"],
+    "run_at": "document_idle"
+  }],
   "action": {
-    "default_title": "Mostrar IA IQ OPTION PRO 3"
+    "default_title": "Controles IA IQ OPTION PRO 3",
+    "default_popup": "popup.html"
   }
 }
