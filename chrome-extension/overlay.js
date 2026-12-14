@@ -3,7 +3,7 @@
   window.__iaIqOptionPanelLoaded = true;
 
   const APP_URL = "https://ia-iq-option-pro-3.vercel.app/";
-  let panel, minimized = false, drag = null;
+  let panel, minimized = false, drag = null, scanner = null, scannerDrag = null;
 
   function createPanel() {
     if (panel?.isConnected) {
@@ -61,6 +61,46 @@
     header.addEventListener("pointercancel", () => { drag = null; });
   }
 
+
+  function startScanner() {
+    if (scanner?.isConnected) { scanner.remove(); scanner = null; return; }
+    scanner = document.createElement("div");
+    scanner.id = "ia-visual-scanner";
+    scanner.innerHTML = '<div class="ia-scan-label">🔍 ZONA DE ESCANEO · moveme y ajustá el tamaño</div><button class="ia-scan-capture" type="button">ESCANEAR ESTA ZONA</button><span class="ia-scan-resize" aria-hidden="true"></span>';
+    document.documentElement.appendChild(scanner);
+    const label = scanner.querySelector(".ia-scan-label");
+    label.addEventListener("pointerdown", event => {
+      scannerDrag = {x:event.clientX,y:event.clientY,left:scanner.offsetLeft,top:scanner.offsetTop};
+      label.setPointerCapture(event.pointerId);
+    });
+    label.addEventListener("pointermove", event => {
+      if (!scannerDrag) return;
+      scanner.style.left = Math.max(0,scannerDrag.left+event.clientX-scannerDrag.x)+"px";
+      scanner.style.top = Math.max(0,scannerDrag.top+event.clientY-scannerDrag.y)+"px";
+    });
+    label.addEventListener("pointerup",()=>scannerDrag=null);
+    const resize = scanner.querySelector(".ia-scan-resize");
+    resize.addEventListener("pointerdown",event=>{event.stopPropagation();resize.setPointerCapture(event.pointerId);scanner.dataset.resize="1";scanner.dataset.startW=scanner.offsetWidth;scanner.dataset.startH=scanner.offsetHeight;scanner.dataset.startX=event.clientX;scanner.dataset.startY=event.clientY;});
+    resize.addEventListener("pointermove",event=>{if(scanner.dataset.resize!=="1")return;scanner.style.width=Math.max(180,Number(scanner.dataset.startW)+event.clientX-Number(scanner.dataset.startX))+"px";scanner.style.height=Math.max(130,Number(scanner.dataset.startH)+event.clientY-Number(scanner.dataset.startY))+"px";});
+    resize.addEventListener("pointerup",()=>scanner.dataset.resize="0");
+    scanner.querySelector(".ia-scan-capture").addEventListener("click", async () => {
+      const button=scanner.querySelector(".ia-scan-capture");button.disabled=true;button.textContent="CAPTURANDO…";
+      try {
+        const captured=await chrome.runtime.sendMessage({type:"IA_CAPTURE_VISIBLE_TAB"});
+        if(!captured?.ok) throw new Error(captured?.error||"No se pudo capturar el gráfico.");
+        const img=new Image();img.src=captured.dataUrl;await img.decode();
+        const rect=scanner.getBoundingClientRect(), sx=img.naturalWidth/window.innerWidth, sy=img.naturalHeight/window.innerHeight;
+        const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(rect.width*sx));canvas.height=Math.max(1,Math.round(rect.height*sy));
+        canvas.getContext("2d").drawImage(img,Math.round(rect.left*sx),Math.round(rect.top*sy),canvas.width,canvas.height,0,0,canvas.width,canvas.height);
+        const frame=panel?.querySelector("iframe");
+        if(!frame?.contentWindow) throw new Error("Abrí primero el panel IA PRO.");
+        frame.contentWindow.postMessage({type:"IA_VISUAL_SCAN_CAPTURE",image:canvas.toDataURL("image/jpeg",0.88)},"https://ia-iq-option-pro-3.vercel.app");
+        button.textContent="CAPTURA ENVIADA ✓";
+        setTimeout(()=>{if(button.isConnected){button.textContent="ESCANEAR ESTA ZONA";button.disabled=false;}},1800);
+      } catch(error) { button.textContent="ERROR · REINTENTAR";button.disabled=false;console.warn("IA visual scanner:",error); }
+    });
+  }
+
   function addLauncher() {
     if (document.getElementById("ia-iq-option-launcher")) return;
     const button = document.createElement("button");
@@ -76,7 +116,7 @@
     if (message?.type === "IA_PANEL_SHOW") {
       createPanel();
       sendResponse({ ok: true });
-    } else if (message?.type === "IA_PANEL_HIDE") {
+    } else if (message?.type === "IA_SCANNER_START") {\n      createPanel(); startScanner(); sendResponse({ok:true});\n    } else if (message?.type === "IA_PANEL_HIDE") {
       panel?.classList.add("ia-hidden");
       sendResponse({ ok: true });
     }
