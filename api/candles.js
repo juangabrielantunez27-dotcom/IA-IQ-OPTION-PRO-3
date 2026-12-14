@@ -24,8 +24,8 @@ export default async function handler(req, res) {
   }
 
   const requested = String(req.query.symbol || "EUR/USD").trim().toUpperCase();
-  const isOTC = /(?:-OTC|\\sOTC)$/i.test(requested);
-  const rawPair = requested.replace(/(?:-OTC|\\sOTC)$/i, "");
+  const isOTC = /(?:-OTC|\sOTC)$/i.test(requested);
+  const rawPair = requested.replace(/(?:-OTC|\sOTC)$/i, "");
   const baseSymbol = canonicalPair(rawPair);
   const timeframe = String(req.query.timeframe || "M1").trim().toUpperCase();
 
