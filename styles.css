@@ -121,3 +121,9 @@
 .candle-patterns p{margin:7px 0;color:#b7c8de;font-size:10px;line-height:1.55}
 .candle-patterns .candle-bias{display:block;margin-bottom:8px;color:#71f2c0;font-size:13px;letter-spacing:.04em}
 .candle-patterns small{display:block;margin-top:10px;color:#8297b6;font-size:9px;line-height:1.5}
+
+
+/* Hora de entrada y cuenta regresiva sincronizadas con la próxima vela M1 */
+#entry-countdown{display:block;margin-top:5px;color:#8bffca;font-size:18px;font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:.06em}
+#entry-status{display:block;margin-top:3px;color:#9db1cb;font-size:8px;line-height:1.4}
+.signal-card.put #entry-countdown{color:#ff9aaa}

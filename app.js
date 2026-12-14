@@ -8,6 +8,8 @@ try { if (tg?.setHeaderColor) tg.setHeaderColor("#080d19"); if (tg?.setBackgroun
 
 const marketLabels = {"binary-options":"BINARIAS","turbo-options":"TURBO","blitz-options":"BLITZ"};
 let latest = null;
+let entryTargetAt = null;
+let entryClockInterval = null;
 let allAssets = [];
 let voiceEnabled = false;
 let lastSpokenSignal = "";
@@ -82,6 +84,30 @@ function setRobotMood(mood,label){
   $("android-state").textContent=label||({call:"SEÑAL ALCISTA ↑ DETECTADA",put:"SEÑAL BAJISTA ↓ DETECTADA",analyzing:"ANALIZANDO MERCADO"}[mood]||"LISTO PARA ANALIZAR");
 }
 function fmt(value){ return Number(value).toFixed(5); }
+function updateEntryCountdown(entryAt){
+  if(entryClockInterval){clearInterval(entryClockInterval);entryClockInterval=null;}
+  entryTargetAt=Number.isFinite(entryAt)?entryAt:null;
+  const tick=()=>{
+    const countdown=$("entry-countdown"),status=$("entry-status");
+    if(!countdown||!status)return;
+    if(!entryTargetAt){countdown.textContent="—";status.textContent="Sin señal habilitada";return;}
+    const remaining=entryTargetAt-Date.now();
+    if(remaining>0){
+      const total=Math.ceil(remaining/1000),minutes=Math.floor(total/60),seconds=total%60;
+      countdown.textContent=String(minutes).padStart(2,"0")+":"+String(seconds).padStart(2,"0");
+      status.textContent="Prepará la operación · apertura de la próxima vela M1";
+    }else if(remaining>=-10000){
+      countdown.textContent="00:00";
+      status.textContent="Momento previsto · verificá que la señal siga vigente";
+    }else{
+      countdown.textContent="VENCIDA";
+      status.textContent="Ventana cerrada · analizá nuevamente antes de otra entrada";
+      clearInterval(entryClockInterval);entryClockInterval=null;
+    }
+  };
+  tick();
+  if(entryTargetAt)entryClockInterval=setInterval(tick,250);
+}
 async function speakRobot(message){
   if(!voiceEnabled) return;
   try {
@@ -154,12 +180,13 @@ function renderSignal(result, payload){
   $("result-asset").textContent=payload.symbol||$("asset").value;
   const requested=Math.min(180,Math.max(1,Number($("minutes").value)||1));
   const now=Date.now();
-  const entryAt=Math.ceil(now/60000)*60000;
-  const candidates=[...(payload.expirations||[]).map(x=>Number(x)*1000).filter(x=>Number.isFinite(x)&&x>entryAt),...(payload.expirationSizesSeconds||[]).map(Number).filter(x=>Number.isInteger(x)&&x>0).map(x=>entryAt+x*1000)];
+  const entryAt=signal?Math.ceil(now/60000)*60000:null;
+  const candidates=entryAt?[...(payload.expirations||[]).map(x=>Number(x)*1000).filter(x=>Number.isFinite(x)&&x>entryAt),...(payload.expirationSizesSeconds||[]).map(Number).filter(x=>Number.isInteger(x)&&x>0).map(x=>entryAt+x*1000)]:[];
   const unique=[...new Set(candidates)];
   const expiry=unique.sort((a,b)=>Math.abs(a-entryAt-requested*60000)-Math.abs(b-entryAt-requested*60000))[0];
-  if(expiry){const secs=Math.round((expiry-entryAt)/1000);$("expiry-result").textContent=secs%60===0?(secs/60)+" min":secs+" seg";}else{$("expiry-result").textContent="No informado";}
-  $("entry-result").textContent=new Date(entryAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"});
+  if(expiry){const secs=Math.round((expiry-entryAt)/1000);$("expiry-result").textContent=secs%60===0?(secs/60)+" min":secs+" seg";}else{$("expiry-result").textContent=signal?"No informado":"—";}
+  $("entry-result").textContent=entryAt?new Date(entryAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"America/Argentina/Buenos_Aires"}):"SIN ENTRADA";
+  updateEntryCountdown(entryAt);
   $("ema9").textContent=fmt(result.ema9); $("ema21").textContent=fmt(result.ema21); $("rsi").textContent=result.rsi.toFixed(2);
   $("ema9-note").textContent=result.ema9>result.ema21?"Por encima de EMA 21":result.ema9<result.ema21?"Por debajo de EMA 21":"Sin diferencia";
   $("ema21-note").textContent=result.ema9>result.ema21?"Sesgo alcista":result.ema9<result.ema21?"Sesgo bajista":"Neutral";
@@ -180,8 +207,8 @@ function renderSignal(result, payload){
     const phrase = opportunityOnly
       ? "¡Atención, guerrero! Hay una oportunidad " + direction + " en " + (payload.symbol || $("asset").value) + ". Una estrategia la detecta, pero todavía falta consenso. Fuerza técnica: " + result.technicalStrength + " de 100. ¡Cuidado y concentración!"
       : direction === "CALL"
-        ? "¡Poder al máximo! ¡ALCISTA hacia arriba confirmada en " + (payload.symbol || $("asset").value) + "! Fuerza técnica: " + result.technicalStrength + " de 100. Revisá el vencimiento y el riesgo. ¡Vamos con todo!"
-        : "¡Atención, guerrero! ¡BAJISTA hacia abajo confirmada en " + (payload.symbol || $("asset").value) + "! Fuerza técnica: " + result.technicalStrength + " de 100. Revisá el riesgo antes de decidir.";
+        ? "¡Poder al máximo! ¡ALCISTA confirmada en " + (payload.symbol || $("asset").value) + "! Hora prevista de entrada " + new Date(entryAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"America/Argentina/Buenos_Aires"}) + ", hora argentina. Verificá que la señal siga vigente y controlá el riesgo."
+        : "¡Atención, guerrero! ¡BAJISTA confirmada en " + (payload.symbol || $("asset").value) + "! Hora prevista de entrada " + new Date(entryAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"America/Argentina/Buenos_Aires"}) + ", hora argentina. Verificá que la señal siga vigente y controlá el riesgo.";
     speakRobot(phrase); lastSpokenSignal = speechKey;
   } else if(!speechKey){ lastSpokenSignal = ""; speakRobot("¡El mercado todavía no muestra una dirección clara! Seguimos buscando una oportunidad con mejores condiciones."); }
 }
@@ -449,6 +476,7 @@ async function analyzeNow(){
   if(!symbol){setStatus("Primero elegí un activo disponible.");return;}
   if(!Number.isInteger(minutes)||minutes<1||minutes>180){setStatus("La duración debe ser un número entero entre 1 y 180 minutos.");$("minutes").focus();return;}
   setRobotMood("analyzing");
+  latest=null;updateEntryCountdown(null);
   const button=$("analyze");button.classList.remove("call","put");button.classList.add("neutral");button.disabled=true;button.innerHTML='<span class="analyze-symbol">✦</span><strong>ANALIZANDO</strong><small>IQ OPTION...</small>';
   setStatus("Consultando velas cerradas de "+symbol+" en "+marketLabels[market]+"...");
   try{
@@ -461,7 +489,7 @@ async function analyzeNow(){
     const result=applyTradeGate(evaluateSignal(closes,selectedModes,payload.candles),closes,payload.candles);latest=result;renderSignal(result,payload);drawChart(payload.candles);
     setStatus("✓ Análisis actualizado · "+payload.source+" · última vela cerrada "+new Date(lastAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"}));
     $("win-btn").disabled=!result.signal;$("loss-btn").disabled=!result.signal;
-  }catch(error){setRobotMood("neutral","ANÁLISIS INTERRUMPIDO");latest=null;$("signal-card").classList.remove("call","put");$("signal-card").classList.add("neutral");$("analyze").classList.remove("call","put");$("analyze").classList.add("neutral");$("signal-title").textContent="ESPERAR";$("signal-message").textContent="No se generó señal: "+error.message;$("score").innerHTML="—<small>/100</small>";$("score-bar").style.width="0";$("confirmations").textContent="No se inventan datos ni señales.";setStatus("⚠ "+error.message);$("win-btn").disabled=true;$("loss-btn").disabled=true;}
+  }catch(error){setRobotMood("neutral","ANÁLISIS INTERRUMPIDO");latest=null;updateEntryCountdown(null);$("signal-card").classList.remove("call","put");$("signal-card").classList.add("neutral");$("analyze").classList.remove("call","put");$("analyze").classList.add("neutral");$("signal-title").textContent="ESPERAR";$("signal-message").textContent="No se generó señal: "+error.message;$("score").innerHTML="—<small>/100</small>";$("score-bar").style.width="0";$("confirmations").textContent="No se inventan datos ni señales.";setStatus("⚠ "+error.message);$("win-btn").disabled=true;$("loss-btn").disabled=true;}
   finally{button.disabled=false;button.innerHTML='<span class="analyze-symbol">✦</span><strong>ANALIZAR</strong><small>AHORA</small><b>➜</b>';}
 }
 document.querySelectorAll("[data-analysis-mode]").forEach(button => {
