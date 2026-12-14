@@ -147,7 +147,7 @@ function renderSignal(result, payload){
   $("signal-message").textContent=signal
     ? (signal==="CALL"?"🟢 ALCISTA ↑ habilitada: ":"🔴 BAJISTA ↓ habilitada: ")+"la dirección final confirmó "+result.tradeScore+"/6 condiciones sobre velas cerradas. Revisá el vencimiento y el riesgo."
     : Number.isInteger(result.tradeScore)
-      ? "🟠 Sin dirección confirmada. ALCISTA "+(result.tradeScores?.CALL??0)+"/6 · BAJISTA "+(result.tradeScores?.PUT??0)+"/6. Se necesita una sola dirección con al menos 5/6. NO COMPRAR NI VENDER."
+      ? "🟠 ALCISTA "+(result.tradeScores?.CALL??0)+"/6 · BAJISTA "+(result.tradeScores?.PUT??0)+"/6. "+(result.qualityGate?.blockers?.length ? "Control de calidad: "+result.qualityGate.blockers[0]+" " : "Se necesita una sola dirección con al menos 5/6. ")+"ESPERAR; NO COMPRAR NI VENDER."
       : "🟠 El mercado está mezclado o sin una dirección clara. No se fuerza una señal.";
   $("score").innerHTML=result.technicalStrength+'<small>/100</small>';
   $("score-bar").style.width=result.technicalStrength+"%";
