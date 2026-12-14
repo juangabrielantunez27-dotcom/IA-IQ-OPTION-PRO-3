@@ -51,7 +51,8 @@ function speakRobot(message){
 }
 function renderSignal(result, payload){
   const card=$("signal-card"); card.classList.remove("call","put","neutral");
-  const signal=result.signal;\n  setRobotMood(signal==="CALL"?"call":signal==="PUT"?"put":"neutral");
+  const signal=result.signal;
+  setRobotMood(signal==="CALL"?"call":signal==="PUT"?"put":"neutral");
   card.classList.add(signal==="CALL"?"call":signal==="PUT"?"put":"neutral");
   $("signal-title").textContent=signal||"ESPERAR";
   $("signal-message").textContent=signal==="CALL"?"🟢 Señal alcista confirmada por los filtros técnicos. Revisá el vencimiento antes de decidir.":signal==="PUT"?"🔴 Señal bajista confirmada por los filtros técnicos. Revisá el vencimiento antes de decidir.":"⚪ No hay una señal suficientemente confirmada. El robot recomienda esperar.";
@@ -117,7 +118,8 @@ async function analyzeNow(){
   const market=$("market").value, symbol=$("asset").value, minutes=Number($("minutes").value);
   if(!symbol){setStatus("Primero elegí un activo disponible.");return;}
   if(!Number.isInteger(minutes)||minutes<1||minutes>180){setStatus("La duración debe ser un número entero entre 1 y 180 minutos.");$("minutes").focus();return;}
-  setRobotMood("analyzing");\n  const button=$("analyze");button.disabled=true;button.textContent="ANALIZANDO IQ OPTION...";
+  setRobotMood("analyzing");
+  const button=$("analyze");button.disabled=true;button.textContent="ANALIZANDO IQ OPTION...";
   setStatus("Consultando velas cerradas de "+symbol+" en "+marketLabels[market]+"...");
   try{
     const url="/api/candles?"+new URLSearchParams({symbol,timeframe:"M1",market});
