@@ -26,7 +26,7 @@ async function reply(token, chatId, text) {
 }
 
 function normalizeSymbol(value) {
-  return String(value || "").trim().toUpperCase().replace(/-/g, "/");
+  return String(value || "").trim().toUpperCase().replace(/\\s+OTC$/, "-OTC").replace(/-/g, (match, offset, whole) => whole.endsWith("-OTC") && offset === whole.length - 4 ? "-" : "/");
 }
 
 async function analyzeSymbol(symbol) {
@@ -122,7 +122,7 @@ export default async function handler(req, res) {
         "",
         "El bot responde solamente cuando vos le pedís un análisis.",
         "No envía alertas automáticas ni ejecuta operaciones.",
-        "Los precios provienen de Yahoo Finance/Twelve Data y pueden diferir de IQ Option. OTC no está disponible en esta fuente."
+        "Con OTCHARTS_API_KEY configurada se usan velas del feed de IQ Option. Sin esa clave, Forex normal usa fuentes externas y puede diferir. OTC requiere la clave de IQ Option."
       ].join("\n"));
       return res.status(200).json({ ok: true });
     }
@@ -134,7 +134,7 @@ export default async function handler(req, res) {
         "",
         "Para analizar todos: /senales",
         "Para analizar uno: /senal EUR/USD",
-        "OTC no está disponible en esta fuente."
+        "Para OTC probá /senal EUR/USD-OTC (requiere OTCHARTS_API_KEY). Los datos OTC son propios del broker."
       ].join("\n"));
       return res.status(200).json({ ok: true });
     }
@@ -157,7 +157,7 @@ export default async function handler(req, res) {
         report.push("⚠️ Sin datos recientes: " + unavailable.map((item) => item.symbol).join(", "));
       }
       report.push(
-        "Fuente: cotizaciones públicas no oficiales; pueden diferir de IQ Option.",
+        "Fuente: cuando está configurada OTCHARTS_API_KEY, feed de IQ Option de solo lectura; si no, Forex externo claramente identificado.",
         "Señales orientativas: no garantizan aciertos y no ejecutan operaciones."
       );
       await reply(token, chatId, report.join("\n\n"));
@@ -166,8 +166,10 @@ export default async function handler(req, res) {
 
     if (command === "/senal") {
       const symbol = normalizeSymbol(parts[1] || "EUR/USD");
-      if (!SYMBOLS.includes(symbol)) {
-        await reply(token, chatId, "Ese par no está disponible. Escribí /activos para ver la lista.");
+      const baseSymbol = symbol.replace(/-OTC$/, "").replace(/-/g, "/");
+      const isSupported = SYMBOLS.includes(baseSymbol) && (symbol === baseSymbol || symbol === baseSymbol + "-OTC");
+      if (!isSupported) {
+        await reply(token, chatId, "Ese par no está disponible. Escribí /activos para ver la lista. Para OTC usá, por ejemplo, /senal EUR/USD-OTC.");
         return res.status(200).json({ ok: true });
       }
 
