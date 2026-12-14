@@ -239,6 +239,24 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true });
     }
 
+    if (command === "/diagnostico") {
+      const info = await telegram(token, "getWebhookInfo", {});
+      const data = info.result || {};
+      const allowed = Array.isArray(data.allowed_updates) ? data.allowed_updates.join(", ") : "(Telegram usa los valores predeterminados)";
+      const lastError = data.last_error_message ? "\\nÚltimo error: " + String(data.last_error_message).slice(0, 250) : "";
+      await reply(token, chatId, [
+        "🔧 DIAGNÓSTICO DEL BOT",
+        "Webhook configurado: " + (data.url ? "Sí" : "No"),
+        "Actualizaciones permitidas: " + allowed,
+        "Pendientes: " + Number(data.pending_update_count || 0),
+        "Último error: " + (data.last_error_date ? new Date(data.last_error_date * 1000).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" }) : "Ninguno"),
+        lastError,
+        "",
+        "No se muestra ningún token ni dato de acceso."
+      ].filter(Boolean).join("\\n"));
+      return res.status(200).json({ ok: true });
+    }
+
     if (command === "/ayuda") {
       await reply(token, chatId, [
         "🤖 IA IQ OPTION PRO 3",
@@ -332,6 +350,23 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true });
   } catch (error) {
     console.error("Telegram webhook error:", error);
+    try {
+      const update = req.body || {};
+      const callback = update.callback_query;
+      if (callback?.id) {
+        await telegram(token, "answerCallbackQuery", {
+          callback_query_id: callback.id,
+          text: "No se pudo completar. Escribí /diagnostico para revisar el bot.",
+          show_alert: true
+        });
+        const chatId = callback.message?.chat?.id;
+        if (chatId && String(chatId) === String(ALLOWED_CHAT_ID)) {
+          await reply(token, chatId, "⚠️ Falló el botón del panel: " + String(error.message || "error interno").slice(0, 250) + "\\nEscribí /diagnostico para revisar la conexión.");
+        }
+      }
+    } catch (notifyError) {
+      console.error("Telegram callback notification error:", notifyError);
+    }
     return res.status(200).json({ ok: true });
   }
 }
