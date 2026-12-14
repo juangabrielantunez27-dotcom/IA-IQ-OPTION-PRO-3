@@ -57,8 +57,9 @@ async function speakRobot(message){
       } else {
         utterance.lang = "es-AR";
       }
-      utterance.rate = 1.08;
-      utterance.pitch = 0.88;
+      utterance.rate = 1.04;
+      utterance.pitch = 1.08;
+      utterance.volume = 1;
       utterance.onstart = () => setStatus("🔊 Voz gratuita del dispositivo activada.");
       utterance.onend = () => setStatus("✓ Voz del dispositivo lista.");
       utterance.onerror = () => setStatus("⚠️ El dispositivo no pudo reproducir la voz. Probá en Chrome.");
@@ -92,9 +93,9 @@ function renderSignal(result, payload){
   $("rsi-note").textContent=result.rsi>=70?"Zona alta":result.rsi<=30?"Zona baja":result.rsi>50?"Sobre 50":"Bajo 50";
   $("confirmations").textContent=(result.confirmations||[]).map(x=>"• "+x).join("   ");
   if(signal && signal !== lastSpokenSignal){
-    const phrase = signal === "CALL" ? "¡Vamos! Señal CALL detectada en " + (payload.symbol || $("asset").value) + ". Puntaje técnico " + result.technicalStrength + " sobre 100. Revisá las condiciones antes de decidir." : "¡Atención! Señal PUT detectada en " + (payload.symbol || $("asset").value) + ". Puntaje técnico " + result.technicalStrength + " sobre 100. Revisá las condiciones antes de decidir.";
+    const phrase = signal === "CALL" ? "¡Poder al máximo! ¡CALL detectada en " + (payload.symbol || $("asset").value) + "! Puntaje técnico: " + result.technicalStrength + " de 100. Mantené la concentración y revisá el vencimiento. ¡Vamos con todo!" : "¡Atención, guerrero! ¡PUT detectada en " + (payload.symbol || $("asset").value) + "! Puntaje técnico: " + result.technicalStrength + " de 100. Revisá las condiciones con calma antes de decidir. ¡集中 y estrategia!";
     speakRobot(phrase); lastSpokenSignal = signal;
-  } else if(!signal){ lastSpokenSignal = ""; speakRobot("¡Todavía no! No hay una señal suficientemente confirmada. Esperemos una mejor oportunidad."); }
+  } else if(!signal){ lastSpokenSignal = ""; speakRobot("¡Alto ahí! Todavía no hay una señal suficientemente clara. Paciencia, guerrero. Esperemos el momento adecuado."); }
 }
 function drawChart(candles){
   const canvas=$("price-chart"), rect=canvas.getBoundingClientRect(), dpr=window.devicePixelRatio||1;
@@ -155,8 +156,8 @@ async function analyzeNow(){
 }
 $("market").addEventListener("change",()=>{$("asset-search").value="";setRobotMood("analyzing","BUSCANDO MERCADOS");loadAssets();});
 $("asset-search").addEventListener("input",renderAssetOptions);
-$("voice-toggle").addEventListener("click",()=>{voiceEnabled=!voiceEnabled;$("voice-toggle").textContent=voiceEnabled?"🔊 VOZ ACTIVADA":"🔇 ACTIVAR VOZ";$("voice-toggle").classList.toggle("voice-on",voiceEnabled);if(voiceEnabled)speakRobot("¡Hola! Soy tu asistente de análisis. ¡Vamos con todo, pero siempre con cuidado!");else if(currentVoiceAudio){currentVoiceAudio.pause();currentVoiceAudio=null;}});
-$("voice-test").addEventListener("click",()=>{if(!voiceEnabled){voiceEnabled=true;$("voice-toggle").textContent="🔊 VOZ ACTIVADA";$("voice-toggle").classList.add("voice-on");}speakRobot("¡Vamos! Preparado para analizar el mercado. ¡La paciencia también es parte de la estrategia!");});
+$("voice-toggle").addEventListener("click",()=>{voiceEnabled=!voiceEnabled;$("voice-toggle").textContent=voiceEnabled?"🔊 VOZ ACTIVADA":"🔇 ACTIVAR VOZ";$("voice-toggle").classList.toggle("voice-on",voiceEnabled);if(voiceEnabled)speakRobot("¡Hola, guerrero! Soy tu compañero de análisis. ¡Energía, concentración y estrategia! ¡Vamos a por ello!");else if(currentVoiceAudio){currentVoiceAudio.pause();currentVoiceAudio=null;}});
+$("voice-test").addEventListener("click",()=>{if(!voiceEnabled){voiceEnabled=true;$("voice-toggle").textContent="🔊 VOZ ACTIVADA";$("voice-toggle").classList.add("voice-on");}speakRobot("¡Preparado para la batalla del mercado! ¡Concentración total! Recordá: la paciencia y la estrategia van primero. ¡A analizar!");});
 $("analyze").addEventListener("click",analyzeNow);
 $("win-btn").addEventListener("click",()=>{if(!latest?.signal)return;stats.wins++;renderStats();$("win-btn").disabled=true;$("loss-btn").disabled=true;setStatus("WIN registrado manualmente.");});
 $("loss-btn").addEventListener("click",()=>{if(!latest?.signal)return;stats.losses++;renderStats();$("win-btn").disabled=true;$("loss-btn").disabled=true;setStatus("LOSS registrado manualmente.");});
