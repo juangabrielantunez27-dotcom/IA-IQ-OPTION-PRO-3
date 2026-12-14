@@ -122,7 +122,7 @@ export default async function handler(req, res) {
         "",
         "El bot responde solamente cuando vos le pedís un análisis.",
         "No envía alertas automáticas ni ejecuta operaciones.",
-        "Con OTCHARTS_API_KEY configurada se usan velas del feed de IQ Option. Sin esa clave, Forex normal usa fuentes externas y puede diferir. OTC requiere la clave de IQ Option."
+        "Las señales están pausadas hasta configurar y verificar una conexión directa de solo lectura con IQ Option. No se usan fuentes externas ni se ejecutan operaciones."
       ].join("\n"));
       return res.status(200).json({ ok: true });
     }
@@ -134,7 +134,7 @@ export default async function handler(req, res) {
         "",
         "Para analizar todos: /senales",
         "Para analizar uno: /senal EUR/USD",
-        "Para OTC probá /senal EUR/USD-OTC (requiere OTCHARTS_API_KEY). Los datos OTC son propios del broker."
+        "Los análisis están temporalmente pausados hasta verificar la conexión directa con IQ Option."
       ].join("\n"));
       return res.status(200).json({ ok: true });
     }
@@ -157,7 +157,7 @@ export default async function handler(req, res) {
         report.push("⚠️ Sin datos recientes: " + unavailable.map((item) => item.symbol).join(", "));
       }
       report.push(
-        "Fuente: cuando está configurada OTCHARTS_API_KEY, feed de IQ Option de solo lectura; si no, Forex externo claramente identificado.",
+        "Fuente requerida: conexión directa y verificable de IQ Option. Actualmente no está disponible; no se usan fuentes externas.",
         "Señales orientativas: no garantizan aciertos y no ejecutan operaciones."
       );
       await reply(token, chatId, report.join("\n\n"));
