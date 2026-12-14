@@ -169,17 +169,26 @@ function formatAnalysis(result) {
 }
 
 
-function panelMarkup(market = "turbo-options", minutes = 1, asset = "EUR/USD") {
+function panelMarkup(market = "turbo-options", minutes = 1, asset = "EUR/USD", page = 0, assetNames = []) {
   const markets = ["binary-options", "turbo-options", "blitz-options"];
-  const marketButtons = markets.map((value) => ({ text: (value === market ? "✓ " : "") + MARKET_LABELS[value], callback_data: "p|" + value + "|" + minutes + "|" + encodeURIComponent(asset) }));
+  const marketButtons = markets.map((value) => ({ text: (value === market ? "✓ " : "") + MARKET_LABELS[value], callback_data: "p|" + value + "|" + minutes + "|" + encodeURIComponent(asset) + "|0" }));
   const minuteValues = [1, 2, 3, 5, 10, 15, 30, 60];
-  const minuteButtons = minuteValues.map((value) => ({ text: (value === minutes ? "✓ " : "") + value + " min", callback_data: "p|" + market + "|" + value + "|" + encodeURIComponent(asset) }));
-  const assetValues = ["EUR/USD", "GBP/USD", "USD/JPY", "Gold", "Silver", "Bitcoin"];
-  const assetButtons = assetValues.map((value) => ({ text: (value === asset ? "✓ " : "") + value, callback_data: "p|" + market + "|" + minutes + "|" + encodeURIComponent(value) }));
-  return { inline_keyboard: [marketButtons, minuteButtons.slice(0, 4), minuteButtons.slice(4), assetButtons.slice(0, 3), assetButtons.slice(3), [{ text: "📊 GENERAR SEÑAL", callback_data: "g|" + market + "|" + minutes + "|" + encodeURIComponent(asset) }]] };
+  const minuteButtons = minuteValues.map((value) => ({ text: (value === minutes ? "✓ " : "") + value + " min", callback_data: "p|" + market + "|" + value + "|" + encodeURIComponent(asset) + "|" + page }));
+  const pageSize = 8;
+  const totalPages = Math.max(1, Math.ceil(assetNames.length / pageSize));
+  const safePage = Math.min(Math.max(0, page), totalPages - 1);
+  const visibleAssets = assetNames.slice(safePage * pageSize, (safePage + 1) * pageSize);
+  const assetButtons = visibleAssets.map((value) => ({ text: (value === asset ? "✓ " : "") + value, callback_data: "p|" + market + "|" + minutes + "|" + encodeURIComponent(value) + "|" + safePage }));
+  const assetRows = [];
+  for (let i = 0; i < assetButtons.length; i += 2) assetRows.push(assetButtons.slice(i, i + 2));
+  const navigation = [];
+  if (safePage > 0) navigation.push({ text: "⬅️ Anteriores", callback_data: "v|" + market + "|" + minutes + "|" + encodeURIComponent(asset) + "|" + (safePage - 1) });
+  navigation.push({ text: "Activos " + (safePage + 1) + "/" + totalPages, callback_data: "v|" + market + "|" + minutes + "|" + encodeURIComponent(asset) + "|" + safePage });
+  if (safePage < totalPages - 1) navigation.push({ text: "Siguientes ➡️", callback_data: "v|" + market + "|" + minutes + "|" + encodeURIComponent(asset) + "|" + (safePage + 1) });
+  return { inline_keyboard: [marketButtons, minuteButtons.slice(0, 4), minuteButtons.slice(4), ...assetRows, navigation, [{ text: "⏱ MINUTOS PERSONALIZADOS", callback_data: "c|" + market + "|" + minutes + "|" + encodeURIComponent(asset) + "|" + safePage }], [{ text: "📊 GENERAR SEÑAL", callback_data: "g|" + market + "|" + minutes + "|" + encodeURIComponent(asset) }]] };
 }
-function panelText(market = "turbo-options", minutes = 1, asset = "EUR/USD") {
-  return ["🤖 IA IQ OPTION PRO 3", "", "⚙️ PANEL DE CONTROL", "Mercado: " + MARKET_LABELS[market], "Activo: " + asset, "Duración solicitada: " + minutes + " minuto(s)", "", "Elegí tus opciones y tocá GENERAR SEÑAL.", "El análisis usa velas M1 y comunica el vencimiento real disponible en IQ Option.", "", "🔒 Solo señales: no abre operaciones."].join("\n");
+function panelText(market = "turbo-options", minutes = 1, asset = "EUR/USD", page = 0, totalAssets = 0) {
+  return ["🤖 IA IQ OPTION PRO 3", "", "⚙️ PANEL DE CONTROL", "Mercado: " + MARKET_LABELS[market], "Activo: " + asset, "Duración solicitada: " + minutes + " minuto(s)", "Activos disponibles consultados: " + totalAssets, "", "Elegí el mercado y el activo de la lista de IQ Option.", "Para usar otra duración, tocá MINUTOS PERSONALIZADOS y enviá /senal ACTIVO MINUTOS (por ejemplo: /senal EUR/USD 7).", "El análisis usa velas M1 y comunica el vencimiento real disponible en IQ Option.", "", "🔒 Solo señales: no abre operaciones."].join("\n");
 }
 
 export default async function handler(req, res) {
@@ -201,17 +210,23 @@ export default async function handler(req, res) {
         await telegram(token, "answerCallbackQuery", { callback_query_id: callback.id });
         return res.status(200).json({ ok: true });
       }
-      const [action, marketRaw, minutesRaw, assetRaw] = String(callback.data || "").split("|");
+      const [action, marketRaw, minutesRaw, assetRaw, pageRaw] = String(callback.data || "").split("|");
       const market = MARKET_ALIASES[String(marketRaw || "").toLowerCase()];
       const minutes = Math.min(180, Math.max(1, Number(minutesRaw) || 1));
       const asset = normalizeAssetName(decodeURIComponent(assetRaw || "EUR%2FUSD"));
-      if (!market || !["p", "g"].includes(action)) {
+      const page = Math.max(0, Number(pageRaw) || 0);
+      if (!market || !["p", "g", "v", "c"].includes(action)) {
         await telegram(token, "answerCallbackQuery", { callback_query_id: callback.id, text: "Opción no válida." });
         return res.status(200).json({ ok: true });
       }
       await telegram(token, "answerCallbackQuery", { callback_query_id: callback.id });
-      if (action === "p") {
-        await telegram(token, "editMessageText", { chat_id: callbackChatId, message_id: callback.message.message_id, text: panelText(market, minutes, asset), reply_markup: panelMarkup(market, minutes, asset) });
+      if (action === "c") {
+        await reply(token, callbackChatId, "✍️ Para elegir cualquier duración entre 1 y 180 minutos, escribí el comando así:\n/senal " + asset + " 7\nCambiá el 7 por los minutos que quieras. La duración real disponible la confirma IQ Option.");
+      } else if (action === "p" || action === "v") {
+        const assets = await getAssets(market);
+        const assetNames = assets.filter((item) => item.is_open !== false).map((item) => item.name);
+        const safePage = action === "p" && pageRaw == null ? 0 : page;
+        await telegram(token, "editMessageText", { chat_id: callbackChatId, message_id: callback.message.message_id, text: panelText(market, minutes, asset, safePage, assetNames.length), reply_markup: panelMarkup(market, minutes, asset, safePage, assetNames) });
       } else {
         await telegram(token, "sendMessage", { chat_id: callbackChatId, text: "🔎 Analizando " + asset + " en " + MARKET_LABELS[market] + "…" });
         try {
@@ -235,7 +250,14 @@ export default async function handler(req, res) {
     const command = parts[0].split("@")[0].toLowerCase();
 
     if (command === "/start" || command === "/panel") {
-      await telegram(token, "sendMessage", { chat_id: chatId, text: panelText(), reply_markup: panelMarkup() });
+      try {
+        const assets = await getAssets("turbo-options");
+        const assetNames = assets.filter((item) => item.is_open !== false).map((item) => item.name);
+        const selected = assetNames.includes("EUR/USD") ? "EUR/USD" : (assetNames[0] || "EUR/USD");
+        await telegram(token, "sendMessage", { chat_id: chatId, text: panelText("turbo-options", 1, selected, 0, assetNames.length), reply_markup: panelMarkup("turbo-options", 1, selected, 0, assetNames) });
+      } catch (error) {
+        await reply(token, chatId, "⚠️ No pude cargar los activos desde IQ Option. " + (error.message || "Probá nuevamente."));
+      }
       return res.status(200).json({ ok: true });
     }
 
