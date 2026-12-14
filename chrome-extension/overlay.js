@@ -3,10 +3,10 @@
   window.__iaIqOptionPanelLoaded = true;
 
   const APP_URL = "https://ia-iq-option-pro-3.vercel.app/";
-  let panel, frame, minimized = false, drag = null;
+  let panel, minimized = false, drag = null;
 
   function createPanel() {
-    if (panel) {
+    if (panel?.isConnected) {
       panel.classList.remove("ia-hidden");
       return;
     }
@@ -19,6 +19,7 @@
         <span class="ia-panel-brand">🤖 IA IQ OPTION PRO 3</span>
         <nav class="ia-panel-actions">
           <button type="button" class="ia-min" aria-label="Minimizar">−</button>
+          <button type="button" class="ia-new-tab" aria-label="Abrir en pestaña" title="Abrir en pestaña">↗</button>
           <button type="button" class="ia-close" aria-label="Cerrar">×</button>
         </nav>
       </header>
@@ -26,13 +27,15 @@
         <iframe title="IA IQ OPTION PRO 3" allow="autoplay; clipboard-read; clipboard-write" loading="eager"></iframe>
       </div>`;
     document.documentElement.appendChild(panel);
-    frame = panel.querySelector("iframe");
-    frame.src = APP_URL;
+    panel.querySelector("iframe").src = APP_URL;
 
     panel.querySelector(".ia-min").addEventListener("click", () => {
       minimized = !minimized;
       panel.classList.toggle("ia-minimized", minimized);
       panel.querySelector(".ia-min").textContent = minimized ? "□" : "−";
+    });
+    panel.querySelector(".ia-new-tab").addEventListener("click", () => {
+      window.open(APP_URL, "_blank", "noopener,noreferrer");
     });
     panel.querySelector(".ia-close").addEventListener("click", () => {
       panel.classList.add("ia-hidden");
@@ -47,7 +50,7 @@
     });
     header.addEventListener("pointermove", event => {
       if (!drag) return;
-      const left = Math.max(0, Math.min(window.innerWidth - 80, drag.left + event.clientX - drag.x));
+      const left = Math.max(0, Math.min(window.innerWidth - 100, drag.left + event.clientX - drag.x));
       const top = Math.max(0, Math.min(window.innerHeight - 48, drag.top + event.clientY - drag.y));
       panel.style.left = left + "px";
       panel.style.top = top + "px";
@@ -68,6 +71,17 @@
     button.addEventListener("click", createPanel);
     document.documentElement.appendChild(button);
   }
+
+  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    if (message?.type === "IA_PANEL_SHOW") {
+      createPanel();
+      sendResponse({ ok: true });
+    } else if (message?.type === "IA_PANEL_HIDE") {
+      panel?.classList.add("ia-hidden");
+      sendResponse({ ok: true });
+    }
+    return true;
+  });
 
   addLauncher();
   const observer = new MutationObserver(() => {
