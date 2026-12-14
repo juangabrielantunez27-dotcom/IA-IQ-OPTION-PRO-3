@@ -149,11 +149,12 @@ function formatAnalysis(result) {
   const durationLabel = durationSeconds % 60 === 0
     ? (durationSeconds / 60) + " min"
     : durationSeconds + " seg";
+  const signalLight = signal === "CALL" ? "🟢" : signal === "PUT" ? "🔴" : "⚪";
   return [
-    "📊 " + symbol + " · " + (signal || "SIN SEÑAL"),
+    signalLight + " 📊 " + symbol + " · " + (signal || "SIN SEÑAL"),
     "Mercado: " + (MARKET_LABELS[market] || market.toUpperCase()),
     "Temporalidad del análisis: M1",
-    signal ? "Dirección: " + signal + (signal === "CALL" ? " · COMPRA" : " · VENTA") : "No hay una señal suficientemente confirmada.",
+    signal ? signalLight + " DIRECCIÓN: " + signal + (signal === "CALL" ? " · COMPRA" : " · VENTA") : "No hay una señal suficientemente confirmada.",
     "📈 Puntaje técnico: " + technicalStrength + "/100",
     signal ? "ℹ️ Es una puntuación de indicadores, no una probabilidad de ganar." : "🔎 Filtros: " + confirmations.join("; "),
     signal ? "✅ Confirmaciones: " + confirmations.join("; ") : null,
