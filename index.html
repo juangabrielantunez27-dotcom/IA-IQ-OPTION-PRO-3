@@ -54,6 +54,9 @@
       </div>
       <button id="analyze" class="analyze-button"><span class="analyze-symbol">✦</span><strong>ANALIZAR</strong><small>AHORA</small><b>➜</b></button>
       <p id="status" class="status">Conectando con los instrumentos disponibles de IQ Option...</p>
+      <button id="scan-markets" class="scan-button" type="button">🔎 ESCANEAR OPORTUNIDADES <small>REVISAR ACTIVOS ABIERTOS</small></button>
+      <p id="scan-status" class="scan-status">El escáner revisa los activos disponibles sin ejecutar operaciones.</p>
+      <div id="scan-results" class="scan-results" aria-live="polite"></div>
     </section>
 
     <section class="mode-card" aria-labelledby="mode-heading">
@@ -100,6 +103,12 @@
       <div class="stats-grid"><div><strong id="wins">0</strong><span>WIN</span></div><div><strong id="losses">0</strong><span>LOSS</span></div><div><strong id="winrate">—</strong><span>PORCENTAJE</span></div></div>
       <div class="stats-actions"><button id="win-btn" disabled>＋ Registrar WIN</button><button id="loss-btn" disabled>＋ Registrar LOSS</button></div>
       <p class="disclaimer">El registro es manual y no verifica operaciones en tu cuenta.</p>
+    </section>
+
+    <section class="history-card">
+      <div class="section-heading"><div><span class="eyebrow">MEMORIA DEL ROBOT</span><h3>Historial de señales</h3></div><span class="chart-tag">ÚLTIMAS 20</span></div>
+      <div id="signal-history" class="signal-history"><p class="history-empty">Todavía no hay operaciones registradas.</p></div>
+      <button id="clear-history" class="clear-history" type="button">BORRAR HISTORIAL LOCAL</button>
     </section>
 
     <footer><span>✦ IA IQ OPTION PRO 3</span><span>Solo análisis · No ejecuta operaciones · Sin garantías de resultados</span></footer>
