@@ -114,3 +114,10 @@
 .history-main b{font-size:11px;color:#e6f2ff}.history-main small{font-size:8px;color:#8da4c3}
 .history-row>strong{font-size:10px}.history-win{color:#8bffca}.history-loss{color:#ff9aaa}
 .clear-history{margin-top:12px;width:100%;padding:10px;border:1px solid #754052;border-radius:9px;background:#301b2a;color:#ffb1c0;font:800 9px Inter;cursor:pointer}
+
+/* Lector de patrones de velas japonesas */
+.candle-reading-card{background:linear-gradient(145deg,#182a43,#101a2b);border:1px solid #36506d;border-radius:20px;padding:19px;margin-bottom:14px;box-shadow:0 12px 34px #0003}
+.candle-patterns{padding:12px;border-radius:12px;background:#0a1626;border:1px solid #293e59}
+.candle-patterns p{margin:7px 0;color:#b7c8de;font-size:10px;line-height:1.55}
+.candle-patterns .candle-bias{display:block;margin-bottom:8px;color:#71f2c0;font-size:13px;letter-spacing:.04em}
+.candle-patterns small{display:block;margin-top:10px;color:#8297b6;font-size:9px;line-height:1.5}
