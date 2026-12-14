@@ -108,10 +108,17 @@ function evaluateImpulse(closes, analysis) {
   if (direction && emaGapRatio < 0.08) reasons.push("EMA 9 y EMA 21 demasiado juntas");
   if (direction && technicalStrength < 65) reasons.push("Puntaje técnico inferior al mínimo de 65/100");
   const signal = candidate && reasons.length === 0 ? candidate : null;
+  // Oportunidad temprana: permite avisar antes del consenso completo,
+  // pero exige dirección EMA/RSI, fuerza técnica mínima y algo de momentum.
+  const opportunity = !signal && candidate && technicalStrength >= 50 &&
+    alignedMoves >= 2 && (candidate === "CALL" ? analysis.rsi < 70 : analysis.rsi > 30)
+      ? candidate : null;
   const confirmations = signal
     ? ["EMA 9/21 alineadas", "RSI " + analysis.rsi.toFixed(1), alignedMoves + " de " + moves.length + " movimientos a favor", "Precio del lado correcto de EMA 9"]
-    : reasons;
-  return { ...analysis, signal, technicalStrength, confirmations, alignedMoves, totalMoves: moves.length, mode: "impulso" };
+    : opportunity
+      ? ["Preparación temprana: EMA 9/21 y RSI apuntan a " + opportunity, alignedMoves + " de " + moves.length + " movimientos recientes acompañan", "Fuerza técnica " + technicalStrength + "/100; falta completar confirmaciones"]
+      : reasons;
+  return { ...analysis, signal, opportunity, technicalStrength, confirmations, alignedMoves, totalMoves: moves.length, mode: "impulso" };
 }
 
 function evaluateReversal(closes, analysis) {
@@ -129,10 +136,13 @@ function evaluateReversal(closes, analysis) {
   const rsiEdge = candidate === "CALL" ? 45 - analysis.rsi : candidate === "PUT" ? analysis.rsi - 55 : 0;
   const technicalStrength = candidate ? Math.min(100, Math.round(45 + rsiEdge * 1.1 + proximity * 20)) : 0;
   const signal = candidate && technicalStrength >= 65 ? candidate : null;
+  const opportunity = !signal && candidate && technicalStrength >= 55 ? candidate : null;
   const confirmations = signal
     ? [candidate === "CALL" ? "Rebote desde la zona baja del rango" : "Rechazo desde la zona alta del rango", "Dos cierres consecutivos giran la dirección", "RSI " + analysis.rsi.toFixed(1) + " acompaña la posible reversión"]
-    : ["No se confirmó un giro desde un extremo del rango", "Se necesitan cierres consecutivos en la nueva dirección", "RSI actual: " + analysis.rsi.toFixed(1)];
-  return { ...analysis, signal, technicalStrength, confirmations, mode: "reversion" };
+    : opportunity
+      ? ["Posible giro temprano desde un extremo del rango", "Dos cierres consecutivos muestran cambio de dirección", "RSI " + analysis.rsi.toFixed(1) + "; falta fuerza para confirmación completa"]
+      : ["No se confirmó un giro desde un extremo del rango", "Se necesitan cierres consecutivos en la nueva dirección", "RSI actual: " + analysis.rsi.toFixed(1)];
+  return { ...analysis, signal, opportunity, technicalStrength, confirmations, mode: "reversion" };
 }
 
 function evaluateBreakout(closes, analysis, candles = []) {
@@ -175,10 +185,16 @@ export function evaluateSignal(closes, mode = "impulso", candles = []) {
         : evaluateBreakout(closes, analysis, candles));
     const calls = results.filter(result => result.signal === "CALL");
     const puts = results.filter(result => result.signal === "PUT");
+    const earlyCalls = results.filter(result => result.opportunity === "CALL");
+    const earlyPuts = results.filter(result => result.opportunity === "PUT");
     const consensus = calls.length >= 2 ? calls : puts.length >= 2 ? puts : [];
     const signal = consensus.length >= 2 ? consensus[0].signal : null;
-    const opportunity = !signal && calls.length === 1 ? "CALL" : !signal && puts.length === 1 ? "PUT" : null;
-    const strengthGroup = consensus.length ? consensus : opportunity ? (calls.length ? calls : puts) : [];
+    const callSupport = calls.length + earlyCalls.length;
+    const putSupport = puts.length + earlyPuts.length;
+    const opportunity = !signal && callSupport > putSupport && callSupport >= 1 ? "CALL"
+      : !signal && putSupport > callSupport && putSupport >= 1 ? "PUT" : null;
+    const strengthGroup = consensus.length ? consensus : opportunity
+      ? results.filter(result => result.signal === opportunity || result.opportunity === opportunity) : [];
     const technicalStrength = strengthGroup.length
       ? Math.round(strengthGroup.reduce((sum, result) => sum + result.technicalStrength, 0) / strengthGroup.length)
       : 0;
@@ -186,7 +202,7 @@ export function evaluateSignal(closes, mode = "impulso", candles = []) {
     confirmations.push(signal
       ? "Confirmación fuerte: coinciden " + consensus.length + " estrategias a favor de " + signal
       : opportunity
-        ? "Oportunidad detectada: " + opportunity + " tiene el apoyo de una estrategia; falta una segunda confirmación."
+        ? "Oportunidad temprana: " + opportunity + " detectada por " + strengthGroup.length + " estrategia(s); todavía falta consenso completo."
         : "Sin dirección clara: las estrategias no coinciden.");
     if (selected.includes("auto")) confirmations.push("AUTO acompaña el análisis combinado sin duplicar el voto de las estrategias.");
     return { ...analysis, signal, opportunity, technicalStrength, confirmations, strategies: results, mode: "combinado" };
@@ -203,10 +219,16 @@ export function evaluateSignal(closes, mode = "impulso", candles = []) {
     ];
     const calls = results.filter(result => result.signal === "CALL");
     const puts = results.filter(result => result.signal === "PUT");
+    const earlyCalls = results.filter(result => result.opportunity === "CALL");
+    const earlyPuts = results.filter(result => result.opportunity === "PUT");
     const consensus = calls.length >= 2 ? calls : puts.length >= 2 ? puts : [];
     const signal = consensus.length >= 2 ? consensus[0].signal : null;
-    const opportunity = !signal && calls.length === 1 ? "CALL" : !signal && puts.length === 1 ? "PUT" : null;
-    const strengthGroup = consensus.length ? consensus : opportunity ? (calls.length ? calls : puts) : [];
+    const callSupport = calls.length + earlyCalls.length;
+    const putSupport = puts.length + earlyPuts.length;
+    const opportunity = !signal && callSupport > putSupport && callSupport >= 1 ? "CALL"
+      : !signal && putSupport > callSupport && putSupport >= 1 ? "PUT" : null;
+    const strengthGroup = consensus.length ? consensus : opportunity
+      ? results.filter(result => result.signal === opportunity || result.opportunity === opportunity) : [];
     const technicalStrength = strengthGroup.length
       ? Math.round(strengthGroup.reduce((sum, result) => sum + result.technicalStrength, 0) / strengthGroup.length)
       : 0;
@@ -217,7 +239,7 @@ export function evaluateSignal(closes, mode = "impulso", candles = []) {
     confirmations.push(signal
       ? "Confirmación fuerte: coinciden " + consensus.length + " estrategias a favor de " + signal
       : opportunity
-        ? "Oportunidad detectada: " + opportunity + " tiene el apoyo de una estrategia; falta una segunda confirmación."
+        ? "Oportunidad temprana: " + opportunity + " detectada por " + strengthGroup.length + " estrategia(s); todavía falta consenso completo."
         : "AUTO no encuentra todavía una dirección clara.");
     return { ...analysis, signal, opportunity, technicalStrength, confirmations, strategies: results, mode: "auto" };
   }
