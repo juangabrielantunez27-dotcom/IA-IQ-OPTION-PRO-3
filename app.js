@@ -13,6 +13,13 @@ let voiceEnabled = false;
 let lastSpokenSignal = "";
 let currentVoiceAudio = null;
 let stats = {wins:0,losses:0};
+let signalHistory = [];
+try {
+  const savedStats = JSON.parse(localStorage.getItem("iqpro3-mini-stats"));
+  if (savedStats && Number.isFinite(savedStats.wins) && Number.isFinite(savedStats.losses)) stats = {wins:Math.max(0,savedStats.wins),losses:Math.max(0,savedStats.losses)};
+  const savedHistory = JSON.parse(localStorage.getItem("iqpro3-signal-history"));
+  if (Array.isArray(savedHistory)) signalHistory = savedHistory.slice(0,20);
+} catch {}
 const analysisModes = {
   impulso: {label:"📈 IMPULSO", name:"IMPULSO"},
   reversion: {label:"🔄 REVERSIÓN", name:"REVERSIÓN"},
@@ -42,7 +49,31 @@ function setSelectedModes(modes, announce = true){
   if(resultMode) resultMode.textContent = label;
   if(announce) setStatus("Estrategias activas: " + label + ". Tocá Analizar ahora cuando quieras.");
 }
-function renderStats(){ $("wins").textContent=stats.wins; $("losses").textContent=stats.losses; const total=stats.wins+stats.losses; $("winrate").textContent=total?Math.round(stats.wins/total*100)+"%":"—"; localStorage.setItem("iqpro3-mini-stats",JSON.stringify(stats)); }
+function renderStats(){ $("wins").textContent=stats.wins; $("losses").textContent=stats.losses; const total=stats.wins+stats.losses; $("winrate").textContent=total?Math.round(stats.wins/total*100)+"%":"—"; try{localStorage.setItem("iqpro3-mini-stats",JSON.stringify(stats));}catch{} }
+function renderHistory(){
+  const root=$("signal-history"); if(!root)return;
+  root.innerHTML="";
+  if(!signalHistory.length){root.innerHTML='<p class="history-empty">Todavía no hay resultados registrados. Analizá un activo y marcá WIN o LOSS al finalizar.</p>';return;}
+  signalHistory.forEach(item=>{
+    const row=document.createElement("div");row.className="history-row";
+    const main=document.createElement("div");main.className="history-main";
+    const symbol=document.createElement("b");symbol.textContent=item.symbol||"Activo";
+    const detail=document.createElement("small");detail.textContent=new Date(item.at).toLocaleString("es-AR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})+" · "+item.direction+" · Fuerza "+item.strength+"/100";
+    main.append(symbol,detail);
+    const outcome=document.createElement("strong");outcome.className=item.outcome==="WIN"?"history-win":"history-loss";outcome.textContent=item.outcome;
+    row.append(main,outcome);root.append(row);
+  });
+}
+function saveHistory(){try{localStorage.setItem("iqpro3-signal-history",JSON.stringify(signalHistory.slice(0,20)));}catch{}renderHistory();}
+function recordOutcome(outcome){
+  if(!latest?.signal)return;
+  const symbol=$("asset").value;
+  signalHistory.unshift({symbol,direction:latest.signal,strength:latest.technicalStrength,outcome,at:Date.now(),market:$("market").value});
+  signalHistory=signalHistory.slice(0,20);
+  stats[outcome==="WIN"?"wins":"losses"]++;
+  saveHistory();renderStats();$("win-btn").disabled=true;$("loss-btn").disabled=true;
+  setStatus(outcome+" registrado. El historial quedó guardado en este dispositivo.");
+}
 function setStatus(text){ $("status").textContent=text; }
 function setRobotMood(mood,label){
   const stage=$("android-stage");if(!stage)return;
@@ -173,6 +204,53 @@ async function loadAssets(){
     if(!allAssets.length)throw new Error("IQ Option no informó activos habilitados para este mercado.");
   } catch(error){allAssets=[];select.innerHTML='<option value="">Activos no disponibles</option>';setStatus(error.message);}
 }
+function signalRank(result){
+  if(result.signal) return 1000+Number(result.technicalStrength||0);
+  if(result.opportunity) return 500+Number(result.technicalStrength||0);
+  return Number(result.technicalStrength||0);
+}
+async function scanMarkets(){
+  const button=$("scan-markets"), root=$("scan-results");
+  if(!allAssets.length){setStatus("No hay activos cargados para escanear.");return;}
+  button.disabled=true;root.innerHTML="";
+  const candidates=allAssets.slice(0,Math.min(10,allAssets.length));
+  const ranked=[];let checked=0;
+  $("scan-status").textContent="Escaneando "+candidates.length+" activos de forma gradual…";
+  try{
+    for(const asset of candidates){
+      $("scan-status").textContent="Revisando "+(++checked)+" de "+candidates.length+": "+asset.name;
+      try{
+        const url="/api/candles?"+new URLSearchParams({symbol:asset.name,timeframe:"M1",market:$("market").value});
+        const response=await fetch(url,{cache:"no-store"});
+        if(!response.ok)continue;
+        const payload=await response.json();
+        if(!Array.isArray(payload.candles)||payload.candles.length<22)continue;
+        const lastAt=Date.parse(payload.lastCandleAt||payload.candles.at(-1).to);
+        if(!Number.isFinite(lastAt)||Date.now()-lastAt>90000||lastAt>Date.now())continue;
+        const closes=payload.candles.map(c=>Number(c.close));
+        if(closes.some(v=>!Number.isFinite(v)||v<=0))continue;
+        const result=evaluateSignal(closes,selectedModes,payload.candles);
+        ranked.push({symbol:payload.symbol||asset.name,result,lastAt});
+      }catch{}
+    }
+    ranked.sort((a,b)=>signalRank(b.result)-signalRank(a.result));
+    root.innerHTML="";
+    if(!ranked.length){root.innerHTML='<p class="history-empty">No encontré cotizaciones recientes suficientes. Probá nuevamente en unos segundos.</p>';}
+    ranked.slice(0,5).forEach(item=>{
+      const direction=item.result.signal||item.result.opportunity||"NEUTRAL";
+      const row=document.createElement("button");row.type="button";row.className="scan-result "+(direction==="CALL"?"scan-call":direction==="PUT"?"scan-put":"scan-neutral");
+      const left=document.createElement("span");left.className="scan-result-main";
+      const name=document.createElement("b");name.textContent=item.symbol;
+      const desc=document.createElement("small");desc.textContent=item.result.signal?"CONFIRMACIÓN":item.result.opportunity?"OPORTUNIDAD TEMPRANA":"SIN DIRECCIÓN CLARA";
+      left.append(name,desc);
+      const right=document.createElement("strong");right.textContent=direction+" · "+item.result.technicalStrength+"/100";
+      row.append(left,right);
+      row.addEventListener("click",()=>{$("asset").value=item.symbol;root.scrollIntoView({behavior:"smooth",block:"nearest"});analyzeNow();});
+      root.append(row);
+    });
+    $("scan-status").textContent="Escaneo terminado · "+checked+" activos revisados · "+ranked.length+" con datos recientes. Ordenados por fuerza técnica, no por probabilidad de ganar.";
+  }finally{button.disabled=false;}
+}
 async function analyzeNow(){
   const market=$("market").value, symbol=$("asset").value, minutes=Number($("minutes").value);
   if(!symbol){setStatus("Primero elegí un activo disponible.");return;}
@@ -205,9 +283,12 @@ $("asset-search").addEventListener("input",renderAssetOptions);
 $("voice-toggle").addEventListener("click",()=>{voiceEnabled=!voiceEnabled;$("voice-toggle").textContent=voiceEnabled?"🔊 VOZ ACTIVADA":"🔇 ACTIVAR VOZ";$("voice-toggle").classList.toggle("voice-on",voiceEnabled);if(voiceEnabled)speakRobot("¡Hola, guerrero! Soy tu compañero de análisis. ¡Energía, concentración y estrategia! ¡Vamos a por ello!");else if(currentVoiceAudio){currentVoiceAudio.pause();currentVoiceAudio=null;}});
 $("voice-test").addEventListener("click",()=>{if(!voiceEnabled){voiceEnabled=true;$("voice-toggle").textContent="🔊 VOZ ACTIVADA";$("voice-toggle").classList.add("voice-on");}speakRobot("¡Preparado para la batalla del mercado! ¡Concentración total! Recordá: la paciencia y la estrategia van primero. ¡A analizar!");});
 $("analyze").addEventListener("click",analyzeNow);
-$("win-btn").addEventListener("click",()=>{if(!latest?.signal)return;stats.wins++;renderStats();$("win-btn").disabled=true;$("loss-btn").disabled=true;setStatus("WIN registrado manualmente.");});
-$("loss-btn").addEventListener("click",()=>{if(!latest?.signal)return;stats.losses++;renderStats();$("win-btn").disabled=true;$("loss-btn").disabled=true;setStatus("LOSS registrado manualmente.");});
+$("win-btn").addEventListener("click",()=>recordOutcome("WIN"));
+$("loss-btn").addEventListener("click",()=>recordOutcome("LOSS"));
+$("scan-markets").addEventListener("click",scanMarkets);
+$("clear-history").addEventListener("click",()=>{if(!confirm("¿Borrar el historial y las estadísticas guardadas en este dispositivo?"))return;signalHistory=[];stats={wins:0,losses:0};saveHistory();renderStats();setStatus("Historial local borrado.");});
 window.addEventListener("resize",()=>{if(latest){}});
 renderStats();
+renderHistory();
 setSelectedModes(selectedModes, false);
 loadAssets();
