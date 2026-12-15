@@ -39,3 +39,14 @@ Bot de Telegram para análisis técnico a pedido con datos directos de IQ Option
 
 ## Pruebas
 - Ejecutar `npm test` para validar las pruebas disponibles del motor.
+
+
+## Robot web y extensión Chrome
+- La extensión Chrome 1.2.6 muestra únicamente el robot flotante dentro de IQ Option o permite abrirlo en una pestaña.
+- Se retiraron el marco de captura visual, el proceso de captura y el endpoint de análisis por imagen.
+- El robot consulta velas cerradas de M1 y confirma el contexto con M5/M15 antes de habilitar señales.
+- Los filtros de calidad usan EMA 20/50, +DI/-DI, ADX y ATR con suavizado de Wilder (14), además del control antifalsas rupturas.
+- La puntuación técnica no es una probabilidad de ganar. Las señales son informativas y nunca ejecutan operaciones.
+
+## Validación automática
+- GitHub Actions ejecuta `npm test` y comprobaciones de sintaxis JavaScript al actualizar la rama principal o una solicitud de cambios.
