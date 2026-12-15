@@ -51,7 +51,7 @@ async function withMcp(market, action) {
     sessionId = response.headers.get("mcp-session-id") || sessionId;
     const body = await response.text();
     if (!response.ok) {
-      throw new Error("IQ Option respondió HTTP " + response.status + (body ? ": " + body.slice(0, 220) : ""));
+      throw new Error("IQ Option respondió HTTP " + response.status + ". Revisá la conexión y el acceso de solo lectura.");
     }
     return body.trim()
       ? parseMcpResponse(body, response.headers.get("content-type") || "")
@@ -93,12 +93,19 @@ async function withMcp(market, action) {
   return action(callReadTool);
 }
 
+const ASSET_CACHE_TTL_MS = 15000;
+const assetCache = new Map();
+
 export async function getIqAssets(market = "turbo-options") {
-  return withMcp(market, async (callReadTool) => {
+  const cached = assetCache.get(market);
+  if (cached && Date.now() - cached.at < ASSET_CACHE_TTL_MS) return cached.assets.map(asset => ({...asset}));
+  const assets = await withMcp(market, async (callReadTool) => {
     const data = await callReadTool("list_assets", { only_enabled: true });
     if (!Array.isArray(data.assets)) throw new Error("IQ Option no devolvió la lista de activos.");
     return data.assets.filter((asset) => asset && Number.isInteger(asset.asset_id) && typeof asset.name === "string");
   });
+  assetCache.set(market, {at:Date.now(),assets});
+  return assets.map(asset => ({...asset}));
 }
 
 export async function getIqCandles(market, assetId, timeframe = "M1") {
