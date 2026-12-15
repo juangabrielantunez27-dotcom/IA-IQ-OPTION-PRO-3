@@ -37,6 +37,11 @@ const analysisModes = {
 };
 const allModeKeys = Object.keys(analysisModes);
 let selectedModes = [...allModeKeys];
+let selectedChartMode = "candles";
+try {
+  const savedChartMode = localStorage.getItem("iqpro3-chart-mode");
+  if (savedChartMode === "line" || savedChartMode === "candles") selectedChartMode = savedChartMode;
+} catch {}
 try {
   const savedModes = JSON.parse(localStorage.getItem("iqpro3-analysis-modes"));
   if (Array.isArray(savedModes)) {
@@ -48,7 +53,13 @@ function setSelectedModes(modes, announce = true){
   selectedModes = allModeKeys.filter(mode => modes.includes(mode));
   if (!selectedModes.length) selectedModes = [...allModeKeys];
   try { localStorage.setItem("iqpro3-analysis-modes", JSON.stringify(selectedModes)); } catch {}
-  document.querySelectorAll("[data-analysis-mode]").forEach(button => {
+  document.querySelectorAll("[data-chart-mode]").forEach(button => {
+  button.addEventListener("click", () => {
+    setChartMode(button.dataset.chartMode);
+    if (latest) setStatus("Método cambiado a " + (selectedChartMode === "line" ? "LÍNEAS" : "VELAS JAPONESAS") + ". Tocá ANALIZAR para generar una lectura nueva.");
+  });
+});
+document.querySelectorAll("[data-analysis-mode]").forEach(button => {
     const active = selectedModes.includes(button.dataset.analysisMode);
     button.classList.toggle("active", active);
     button.setAttribute("aria-pressed", String(active));
@@ -57,6 +68,30 @@ function setSelectedModes(modes, announce = true){
   const resultMode = $("result-mode");
   if(resultMode) resultMode.textContent = label;
   if(announce) setStatus("Estrategias activas: " + label + ". Tocá Analizar ahora cuando quieras.");
+}
+function setChartMode(mode, announce = true){
+  if (!["line", "candles"].includes(mode)) return;
+  selectedChartMode = mode;
+  try { localStorage.setItem("iqpro3-chart-mode", mode); } catch {}
+  document.querySelectorAll("[data-chart-mode]").forEach(button => {
+    const active = button.dataset.chartMode === mode;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  const label = mode === "line" ? "LÍNEAS" : "VELAS JAPONESAS";
+  const title = $("chart-title");
+  if (title) title.textContent = mode === "line" ? "Gráfico de líneas" : "Gráfico de velas";
+  const tag = $("chart-mode-tag");
+  if (tag) tag.textContent = mode === "line" ? "LÍNEAS · M1" : "VELAS · M1";
+  if (announce) setStatus("Método elegido: " + label + ". El robot analizará usando ese formato.");
+}
+function candlesForSelectedChart(candles){
+  if (selectedChartMode === "candles") return candles;
+  return candles.map((c, i) => {
+    const close = Number(c.close);
+    const open = i > 0 ? Number(candles[i - 1].close) : Number(c.open ?? close);
+    return { open, high: Math.max(open, close), low: Math.min(open, close), close, to: c.to };
+  });
 }
 function renderStats(){ $("wins").textContent=stats.wins; $("losses").textContent=stats.losses; const total=stats.wins+stats.losses; $("winrate").textContent=total?Math.round(stats.wins/total*100)+"%":"—"; try{localStorage.setItem("iqpro3-mini-stats",JSON.stringify(stats));}catch{} }
 function renderHistory(){
@@ -313,7 +348,7 @@ function toggleAutoRadar(){
   autoRadarInterval=setInterval(()=>{if(document.visibilityState!=="hidden"&&!$("scan-markets").disabled)scanMarkets();},180000);
 }
 
-function drawChart(candles){
+function drawChart(candles, chartMode = selectedChartMode){
   const canvas=$("price-chart"), rect=canvas.getBoundingClientRect(), dpr=window.devicePixelRatio||1;
   canvas.width=Math.max(1,Math.floor(rect.width*dpr)); canvas.height=Math.floor(180*dpr);
   const ctx=canvas.getContext("2d"); ctx.scale(dpr,dpr); ctx.clearRect(0,0,rect.width,180);
@@ -724,7 +759,7 @@ async function scanMarkets(){
         if(!Number.isFinite(lastAt)||Date.now()-lastAt>90000||lastAt>Date.now())continue;
         const closes=payload.candles.map(c=>Number(c.close));
         if(closes.some(v=>!Number.isFinite(v)||v<=0))continue;
-        const baseResult=applyTradeGate(evaluateSignal(closes,selectedModes,payload.candles),closes,payload.candles);
+        const baseResult=applyTradeGate(evaluateSignal(closes,selectedModes,candlesForSelectedChart(payload.candles)),closes,candlesForSelectedChart(payload.candles));
         const multiTimeframe=(baseResult.preAlert||baseResult.tradeScore>=3)
           ? await getMultiTimeframeConfirmation(asset.name,$("market").value)
           : null;
@@ -798,7 +833,7 @@ async function analyzeNow(){
     const closes=payload.candles.map(c=>Number(c.close));if(closes.some(x=>!Number.isFinite(x)||x<=0))throw new Error("Los datos recibidos no son válidos.");
     const lastAt=Date.parse(payload.lastCandleAt||payload.candles.at(-1).to);if(!Number.isFinite(lastAt)||Date.now()-lastAt>90000||lastAt>Date.now())throw new Error("Las velas de IQ Option están demoradas o no cerraron.");
     const multiTimeframe=await getMultiTimeframeConfirmation(symbol,market);
-    const result=applyTradeGate(evaluateSignal(closes,selectedModes,payload.candles),closes,payload.candles,multiTimeframe);latest=result;renderSignal(result,payload);drawChart(payload.candles);
+    const result=applyTradeGate(evaluateSignal(closes,selectedModes,payload.candles),closes,payload.candles,multiTimeframe);latest=result;renderSignal(result,payload);drawChart(payload.candles,selectedChartMode);
     setStatus("✓ Análisis actualizado · "+payload.source+" · última vela cerrada "+new Date(lastAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"}));
     $("win-btn").disabled=!result.signal;$("loss-btn").disabled=!result.signal;
   }catch(error){setRobotMood("neutral","ANÁLISIS INTERRUMPIDO");latest=null;updateEntryCountdown(null);$("signal-card").classList.remove("call","put");$("signal-card").classList.add("neutral");$("analyze").classList.remove("call","put");$("analyze").classList.add("neutral");$("signal-title").textContent="ESPERAR";$("signal-message").textContent="No se generó señal: "+error.message;$("score").innerHTML="—<small>/100</small>";$("score-bar").style.width="0";$("confirmations").textContent="No se inventan datos ni señales.";setStatus("⚠ "+error.message);$("win-btn").disabled=true;$("loss-btn").disabled=true;}
