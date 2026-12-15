@@ -1,4 +1,11 @@
 function finite(value) { return Number.isFinite(Number(value)); }
+function calculateEma(values, period) {
+  if (values.length < period) return null;
+  const alpha = 2 / (period + 1);
+  let value = values.slice(0, period).reduce((sum, item) => sum + item, 0) / period;
+  for (const item of values.slice(period)) value += (item - value) * alpha;
+  return value;
+}
 function clamp(value, min = 0, max = 100) { return Math.max(min, Math.min(max, value)); }
 
 function summarizeLocalSample(history, symbol, direction) {
@@ -61,8 +68,8 @@ export function buildUltraIntelligenceReport({
   const closePosition = (Number(last.close) - Number(last.low)) / candleRange;
   const candleAligned = sign ? (sign > 0 ? closePosition >= 0.65 : closePosition <= 0.35) : false;
 
-  const emaFast = prices.length >= 21 ? prices.slice(-9).reduce((a,b)=>a+b,0)/9 : null;
-  const emaSlow = prices.slice(-21).reduce((a,b)=>a+b,0)/21;
+  const emaFast = calculateEma(prices, 9);
+  const emaSlow = calculateEma(prices, 21);
   const emaDirection = emaFast === null ? 0 : Math.sign(emaFast - emaSlow);
   const emaAligned = sign !== 0 && emaDirection === sign;
   const rsiValue = Number(rsi);
