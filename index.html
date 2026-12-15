@@ -33,6 +33,18 @@
     <section class="stats-card ultra-intelligence-card"><div class="section-heading"><div><span class="eyebrow">CEREBRO CENTRAL INTEGRADO</span><h3>Inteligencia ULTRA</h3></div><span class="chart-tag">CONFLUENCIA</span></div><p id="ultra-summary" class="confirmations">Esperando velas válidas para evaluar la confluencia técnica.</p><p class="disclaimer">El índice ULTRA resume impulso, estructura, vela, volatilidad y marcos temporales. No es una probabilidad de acierto, no crea señales por sí solo y no reemplaza los controles de riesgo.</p></section>
     <section class="stats-card"><div class="section-heading"><div><span class="eyebrow">SEGUIMIENTO PERSONAL</span><h3>Mis resultados</h3></div><span class="chart-tag">REGISTRO MANUAL</span></div><div class="stats-grid"><div><strong id="wins">0</strong><span>WIN</span></div><div><strong id="losses">0</strong><span>LOSS</span></div><div><strong id="winrate">—</strong><span>PORCENTAJE</span></div></div><div class="stats-actions"><button id="win-btn" disabled>＋ Registrar WIN</button><button id="loss-btn" disabled>＋ Registrar LOSS</button></div><p class="disclaimer">El registro es manual y no verifica operaciones en tu cuenta.</p></section>
     <section class="history-card"><div class="section-heading"><div><span class="eyebrow">MEMORIA DEL ROBOT</span><h3>Historial de señales</h3></div><span class="chart-tag">ÚLTIMAS 20</span></div><div id="signal-history" class="signal-history"><p class="history-empty">Todavía no hay operaciones registradas.</p></div><button id="clear-history" class="clear-history" type="button">BORRAR HISTORIAL LOCAL</button></section>
+    <section class="stats-card dual-engine-card" aria-labelledby="dual-engine-heading">
+      <div class="section-heading"><div><span class="eyebrow">DOBLE MOTOR IA</span><h3 id="dual-engine-heading">Velocidad + precisión + protección</h3></div><span class="chart-tag">RADAR PRO</span></div>
+      <div class="engine-grid">
+        <div class="engine-tile"><span>MOTOR VELOCIDAD</span><strong id="engine-speed-state">EN ESPERA</strong><small id="engine-speed-note">Busca una posible oportunidad.</small></div>
+        <div class="engine-tile"><span>MOTOR PRECISIÓN</span><strong id="engine-precision-state">SIN DATOS</strong><small id="engine-precision-note">Verifica cierres e indicadores.</small></div>
+        <div class="engine-tile"><span>MOTOR PROTECCIÓN</span><strong id="engine-protection-state">ACTIVO</strong><small id="engine-protection-note">Revisa riesgos antes de habilitar.</small></div>
+      </div>
+      <div class="volatility-box"><div><span>RÉGIMEN DEL MERCADO</span><strong id="volatility-regime">ESPERANDO DATOS</strong></div><div><span>FUERZA ADX</span><strong id="volatility-adx">—</strong></div><div><span>RANGO ATR</span><strong id="volatility-atr">—</strong></div></div>
+      <p id="signal-explanation" class="confirmations">El androide explicará cada lectura después del análisis.</p>
+      <button id="auto-radar-toggle" class="scan-button" type="button" aria-pressed="false">▶ ACTIVAR RADAR AUTOMÁTICO <small>ESCANEO GRADUAL CADA 3 MINUTOS</small></button>
+      <p id="auto-radar-status" class="scan-status">Desactivado · no ejecuta operaciones; solo busca y avisa.</p>
+    </section>
     <footer><span>✦ IA IQ OPTION PRO 3</span><span>Solo análisis · No ejecuta operaciones · Sin garantías de resultados</span></footer>
   </div>
   <script>
