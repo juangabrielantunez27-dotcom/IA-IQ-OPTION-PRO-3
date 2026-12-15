@@ -1,6 +1,7 @@
 import { evaluateSignal } from "./engine.js";
 import { analyzeAdditionalIntelligence } from "./intelligence.js";
 import { summarizePerformance, assessLossStreak, backtestEmaCross, getSignalExpiry } from "./intelligence-lab.js";
+import { buildUltraIntelligenceReport } from "./ultra-intelligence.js";
 
 const $ = (id) => document.getElementById(id);
 const tg = window.Telegram?.WebApp;
@@ -229,6 +230,8 @@ function renderSignal(result, payload){
   $("ema21-note").textContent=result.ema9>result.ema21?"Sesgo alcista":result.ema9<result.ema21?"Sesgo bajista":"Neutral";
   $("rsi-note").textContent=result.rsi>=70?"Zona alta":result.rsi<=30?"Zona baja":result.rsi>50?"Sobre 50":"Bajo 50";
   $("confirmations").textContent=(result.candleAudit||[]).concat(result.confirmations||[]).map(x=>"• "+x).join("   ");
+  const ultraNode=$("ultra-summary");
+  if(ultraNode){const ultra=result.ultraIntelligence;ultraNode.textContent=ultra?.ready?ultra.label+" · "+ultra.score+"/100 · "+(ultra.direction==="CALL"?"sesgo COMPRA":ultra.direction==="PUT"?"sesgo VENTA":"sin dirección candidata")+". Este índice mide confluencia técnica, no probabilidad de ganar.":"Esperando al menos 20 velas válidas.";}
   const patternBox=$("candle-patterns");
   if(patternBox){
     const reading=result.candlePatterns||{bias:"MIXTA / NEUTRAL",items:[],last:""};
@@ -574,6 +577,7 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
   const quality=assessMarketQuality(closes,candles);
   const trapGuard=detectTrapRisk(candles,candidate);
   const advanced=analyzeAdvancedContext(candles,closes,rsi);
+  const ultraIntelligence=buildUltraIntelligenceReport({candles,closes,rsi,direction:candidate,multiTimeframe,quality,trapGuard,history:signalHistory,symbol});
   if(candidate&&intelligence.ready)quality.blockers.push(...intelligence.blockers);
   if(candidate&&advanced.ready){
     if(candidate==="CALL"&&advanced.liquidity==="BARRIDA DE MÁXIMOS")quality.blockers.push("Barrida de máximos y cierre debajo: evitar compra tardía.");
@@ -605,6 +609,7 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
   result.tradeScores={CALL:callScore,PUT:putScore};
   result.scoreThresholds={CALL:callThreshold,PUT:putThreshold};
   result.extraIntelligence=intelligence;
+  result.ultraIntelligence=ultraIntelligence;
   result.qualityGate=quality;
   result.trapGuard=trapGuard;
   result.advancedContext=advanced;
@@ -629,6 +634,7 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
     ...(advanced.notes||[]),
     ...(advanced.alerts||[]),
     ...(intelligence.notes||[]),
+    ...(ultraIntelligence.notes||[]),
     "PREALERTA: "+(candidate?(quality.blockers.length?"candidata "+candidate+" bloqueada por controles":"candidata "+candidate+"; verificar vigencia antes de cualquier decisión"):"sin candidata temprana."),
     multiTimeframe?.ready
       ?"CONFIRMACIÓN MULTITEMPORAL: M5 "+multiTimeframe.M5+" · M15 "+multiTimeframe.M15+" · M30 "+(multiTimeframe.M30||"NO DISPONIBLE")+" (M5 confirma; M15/M30 aportan contexto)."
