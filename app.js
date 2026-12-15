@@ -1,4 +1,5 @@
 import { evaluateSignal } from "./engine.js";
+import { analyzeAdditionalIntelligence } from "./intelligence.js";
 
 const $ = (id) => document.getElementById(id);
 const tg = window.Telegram?.WebApp;
@@ -20,7 +21,7 @@ try {
   const savedStats = JSON.parse(localStorage.getItem("iqpro3-mini-stats"));
   if (savedStats && Number.isFinite(savedStats.wins) && Number.isFinite(savedStats.losses)) stats = {wins:Math.max(0,savedStats.wins),losses:Math.max(0,savedStats.losses)};
   const savedHistory = JSON.parse(localStorage.getItem("iqpro3-signal-history"));
-  if (Array.isArray(savedHistory)) signalHistory = savedHistory.slice(0,20);
+  if (Array.isArray(savedHistory)) signalHistory = savedHistory.slice(0,200);
 } catch {}
 const analysisModes = {
   impulso: {label:"📈 IMPULSO", name:"IMPULSO"},
@@ -66,12 +67,12 @@ function renderHistory(){
     row.append(main,outcome);root.append(row);
   });
 }
-function saveHistory(){try{localStorage.setItem("iqpro3-signal-history",JSON.stringify(signalHistory.slice(0,20)));}catch{}renderHistory();}
+function saveHistory(){try{localStorage.setItem("iqpro3-signal-history",JSON.stringify(signalHistory.slice(0,200)));}catch{}renderHistory();}
 function recordOutcome(outcome){
   if(!latest?.signal)return;
   const symbol=$("asset").value;
   signalHistory.unshift({symbol,direction:latest.signal,strength:latest.technicalStrength,outcome,at:Date.now(),market:$("market").value});
-  signalHistory=signalHistory.slice(0,20);
+  signalHistory=signalHistory.slice(0,200);
   stats[outcome==="WIN"?"wins":"losses"]++;
   saveHistory();renderStats();$("win-btn").disabled=true;$("loss-btn").disabled=true;
   setStatus(outcome+" registrado. El historial quedó guardado en este dispositivo.");
@@ -200,8 +201,9 @@ function renderSignal(result, payload){
   }
   const contextBox=$("confirmations");
   if(contextBox&&result.advancedContext){
-    const ctx=result.advancedContext;
+    const ctx=result.advancedContext, extra=result.extraIntelligence||{};
     contextBox.textContent += "\\n• ESTRUCTURA: "+ctx.structure+" · LIQUIDEZ: "+ctx.liquidity+" · FVG: "+ctx.fvg+" · ZONA: "+ctx.orderBlock+" · AGOTAMIENTO: "+ctx.exhaustion+" · VOLATILIDAD: "+ctx.expansion;
+    contextBox.textContent += "\\n• NUEVOS CONTROLES: "+(extra.zones||"—")+" · "+(extra.retest||"—")+" · "+(extra.trendShift||"—")+" · "+(extra.regime||"—");
     if(result.learning)contextBox.textContent += "\\n• HISTORIAL DEL ACTIVO: "+result.learning.samples+" muestras · "+(result.learning.rate===null?"sin tasa suficiente":result.learning.rate+"% WIN")+" · "+result.learning.note;
   }
   const trapBox=$("trap-detector");
@@ -522,12 +524,17 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
     return checks.filter(Boolean).length;
   };
   const callScore=scoreFor("CALL"),putScore=scoreFor("PUT");
-  // Modo más ágil: 4/6 con ventaja mínima de un punto, sin exigir dos velas consecutivas.
-  const candidate=callScore>=4&&callScore>=putScore+1?"CALL"
-    :putScore>=4&&putScore>=callScore+1?"PUT":null;
+  const symbol=$("asset")?.value||"";
+  const extra=analyzeAdditionalIntelligence(candles,closes,rsi,signalHistory,symbol,null);
+  const callThreshold=extra.calibration.CALL.threshold,putThreshold=extra.calibration.PUT.threshold;
+  // Base 4/6; solo se eleva a 5/6 tras 30 resultados locales y rendimiento débil.
+  const candidate=callScore>=callThreshold&&callScore>=putScore+1?"CALL"
+    :putScore>=putThreshold&&putScore>=callScore+1?"PUT":null;
+  const intelligence=analyzeAdditionalIntelligence(candles,closes,rsi,signalHistory,symbol,candidate);
   const quality=assessMarketQuality(closes,candles);
   const trapGuard=detectTrapRisk(candles,candidate);
   const advanced=analyzeAdvancedContext(candles,closes,rsi);
+  if(candidate&&intelligence.ready)quality.blockers.push(...intelligence.blockers);
   if(candidate&&advanced.ready){
     if(candidate==="CALL"&&advanced.liquidity==="BARRIDA DE MÁXIMOS")quality.blockers.push("Barrida de máximos y cierre debajo: evitar compra tardía.");
     if(candidate==="PUT"&&advanced.liquidity==="BARRIDA DE MÍNIMOS")quality.blockers.push("Barrida de mínimos y cierre encima: evitar venta tardía.");
@@ -556,6 +563,8 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
   const bestScore=Math.max(callScore,putScore);
   result.tradeScore=bestScore;
   result.tradeScores={CALL:callScore,PUT:putScore};
+  result.scoreThresholds={CALL:callThreshold,PUT:putThreshold};
+  result.extraIntelligence=intelligence;
   result.qualityGate=quality;
   result.trapGuard=trapGuard;
   result.advancedContext=advanced;
@@ -572,13 +581,14 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
   result.opportunity=null;
   result.confirmations=[
     ...(result.confirmations||[]).filter(item=>!/FILTRO DIRECCIONAL:|DIRECCIÓN TEMPRANA:|DIRECCIÓN ÚNICA + CALIDAD/i.test(item)),
-    "FILTRO DIRECCIONAL: COMPRA "+callScore+"/6 · VENTA "+putScore+"/6 · umbral 4/6 con ventaja mínima de 1 punto.",
+    "FILTRO DIRECCIONAL: COMPRA "+callScore+"/6 (mínimo "+callThreshold+"/6) · VENTA "+putScore+"/6 (mínimo "+putThreshold+"/6) · ventaja mínima de 1 punto.",
     "DESGLOSE COMPRA: "+(ema9>ema21?"✓":"✗")+" EMA9/21 · "+(last>ema9?"✓":"✗")+" precio/EMA9 · "+(rsi>50?"✓":"✗")+" RSI>50 · "+(rsi>=52?"✓":"✗")+" RSI>=52 · "+(alignedUp>=2?"✓":"✗")+" impulso · "+(candleUp?"✓":"✗")+" vela cerrada.",
     "DESGLOSE VENTA: "+(ema9<ema21?"✓":"✗")+" EMA9/21 · "+(last<ema9?"✓":"✗")+" precio/EMA9 · "+(rsi<50?"✓":"✗")+" RSI<50 · "+(rsi<=48?"✓":"✗")+" RSI<=48 · "+(alignedDown>=2?"✓":"✗")+" impulso · "+(candleDown?"✓":"✗")+" vela cerrada.",
     ...quality.notes,
     ...trapGuard.notes,
     ...(advanced.notes||[]),
     ...(advanced.alerts||[]),
+    ...(intelligence.notes||[]),
     "PREALERTA: "+(candidate?(quality.blockers.length?"candidata "+candidate+" bloqueada por controles":"candidata "+candidate+"; verificar vigencia antes de cualquier decisión"):"sin candidata temprana."),
     multiTimeframe?.ready
       ?"CONFIRMACIÓN MULTITEMPORAL: M5 "+multiTimeframe.M5+" · M15 "+multiTimeframe.M15+" · M30 "+(multiTimeframe.M30||"NO DISPONIBLE")+" (M5 confirma; M15/M30 aportan contexto)."
