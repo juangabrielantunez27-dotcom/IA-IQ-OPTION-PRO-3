@@ -138,3 +138,13 @@
 .trap-detector:has(.trap-status){min-height:48px}
 
 .signal-level.light-green{border-color:#23895e;background:#10372c;color:#8bffca}.signal-level.light-yellow{border-color:#8a642b;background:#3a2a13;color:#ffd27a}.signal-level.light-red{border-color:#a43b52;background:#3a1828;color:#ff9aaa}
+
+
+/* Segunda tanda: panel de disciplina y simulación */
+.discipline-alert{margin:10px 0;padding:11px;border:1px solid #285d4a;border-radius:10px;background:#0d2b25;color:#8bffca;font-size:10px;font-weight:800}
+.discipline-alert.risk-warning{border-color:#8a5a2b;background:#302318;color:#ffd08a}
+.intelligence-lab-card .section-heading{margin-top:16px}
+.intelligence-lab-card .section-heading:first-child{margin-top:0}
+#backtest-run{margin-top:8px}
+#backtest-results{line-height:1.6;overflow-wrap:anywhere}
+#signal-validity{display:block;color:#ffd08a;font-size:8px;margin-top:5px}
