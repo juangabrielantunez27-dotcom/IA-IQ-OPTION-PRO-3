@@ -276,3 +276,18 @@ body{background:radial-gradient(ellipse at 78% 4%,#174c60 0,transparent 32%),rad
  .android-stage-full{height:clamp(455px,132vw,540px)}
  .android-actions .analyze-button{width:116px;height:116px}
 }
+
+/* Doble motor IA y radar automático */
+.dual-engine-card{border-color:#315477;background:linear-gradient(145deg,#142b43f5,#10192af5)}
+.engine-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.engine-tile{min-width:0;padding:11px 9px;border:1px solid #2a405e;border-radius:13px;background:#091626}
+.engine-tile span,.volatility-box span{display:block;color:#91a6c4;font-size:8px;font-weight:900;letter-spacing:.08em}
+.engine-tile strong{display:block;margin:7px 0 4px;color:#b9d7ff;font-size:11px;line-height:1.25}
+.engine-tile small{display:block;color:#91a6c4;font-size:9px;line-height:1.4}
+#engine-speed-state.ready{color:#48f0d0}#engine-precision-state.ready{color:#29f39a}#engine-protection-state.blocked{color:#ff8294}
+.volatility-box{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:12px;border:1px solid #293e59;border-radius:12px;background:#0a1525;margin:12px 0}
+.volatility-box strong{display:block;margin-top:5px;font-size:11px;color:#e5efff}
+#signal-explanation{white-space:pre-line;line-height:1.6}
+#auto-radar-toggle{width:100%;margin-top:8px}
+#auto-radar-toggle.radar-on{border-color:#2c9b78;background:linear-gradient(120deg,#123d36,#15334a);color:#9affdb}
+@media(max-width:390px){.engine-grid{grid-template-columns:1fr}.engine-tile{display:grid;grid-template-columns:1fr auto;gap:3px 8px}.engine-tile span{grid-column:1/-1}.engine-tile small{text-align:right}}
