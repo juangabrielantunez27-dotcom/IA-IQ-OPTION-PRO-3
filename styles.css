@@ -254,3 +254,25 @@ body{background:radial-gradient(ellipse at 78% 4%,#174c60 0,transparent 32%),rad
 .android-hero{touch-action:none;user-select:none;-webkit-user-drag:none;cursor:grab;position:relative;z-index:2}
 .android-hero.is-dragging{animation-play-state:paused;filter:drop-shadow(0 18px 24px #000c) drop-shadow(0 0 18px #55eaff88);cursor:grabbing}
 .android-stage .android-actions{position:relative;z-index:5}
+
+
+/* Ajuste de protagonismo del androide en pantallas móviles y escritorio */
+.hero-immersive{isolation:isolate}
+.android-stage-full{height:clamp(470px,125vw,650px);max-height:650px}
+.android-stage-full .android-hero{width:min(100%,500px);max-height:620px;object-position:center center;filter:drop-shadow(0 20px 32px #000d) drop-shadow(0 0 30px #238dff66)}
+.android-stage-full .android-backdrop{inset:2% -8% 0;background:radial-gradient(ellipse at 50% 44%,#248ed477 0%,#0b3157b8 38%,transparent 74%)}
+.android-stage-full .android-orbit{top:46%;width:min(92vw,440px);height:min(92vw,440px)}
+.android-stage-full .orbit-two{width:min(78vw,370px);height:min(78vw,370px)}
+.android-stage-full .android-hero.is-dragging{animation-play-state:paused;filter:drop-shadow(0 22px 34px #000e) drop-shadow(0 0 38px #54dfff99);cursor:grabbing}
+.android-stage-full .android-caption{bottom:88px}
+.android-actions{padding-top:18px}
+@media(min-width:650px){
+ .hero-immersive{padding:28px 28px 20px}
+ .android-stage-full{height:650px;max-height:650px}
+ .android-stage-full .android-hero{max-height:620px;width:min(100%,520px)}
+ .android-stage-full .android-caption{bottom:92px}
+}
+@media(max-width:390px){
+ .android-stage-full{height:clamp(455px,132vw,540px)}
+ .android-actions .analyze-button{width:116px;height:116px}
+}
