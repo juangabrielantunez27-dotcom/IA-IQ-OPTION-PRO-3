@@ -226,6 +226,9 @@ function renderSignal(result, payload){
   const expiry=unique.sort((a,b)=>Math.abs(a-entryAt-requested*60000)-Math.abs(b-entryAt-requested*60000))[0];
   if(expiry){const secs=Math.round((expiry-entryAt)/1000);$("expiry-result").textContent=secs%60===0?(secs/60)+" min":secs+" seg";}else{$("expiry-result").textContent=signal?"No informado":"—";}
   $("entry-result").textContent=entryAt?new Date(entryAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"America/Argentina/Buenos_Aires"}):"SIN ENTRADA";
+  const liveEntry=$("live-entry-time"),liveStrength=$("live-strength");
+  if(liveEntry)liveEntry.textContent=entryAt?new Date(entryAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",timeZone:"America/Argentina/Buenos_Aires"}):"ESPERANDO SEÑAL";
+  if(liveStrength)liveStrength.textContent=Number.isFinite(Number(result.technicalStrength))?Math.round(result.technicalStrength)+"%":"—%";
   updateEntryCountdown(entryAt);
   const validity=getSignalExpiry(payload.lastCandleAt||payload.candles?.at(-1)?.to);
   const validityNode=$("signal-validity");
