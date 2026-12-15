@@ -37,7 +37,7 @@ test("CSV rechaza cierres no positivos", () => {
 test("análisis nunca llama señal completa si no se cumplen todos los filtros", () => {
   const data = analyze(Array.from({ length: 30 }, (_, i) => 100 + Math.sin(i) * 0.1));
   assert.ok([0, 80, 100].includes(data.alignment));
-  if (data.alignment === 100) assert.ok((data.bullish && data.last > data.ema9) || (data.bearish && data.last < data.ema9));
+  if (data.alignment === 100) assert.ok((data.bullish && data.last > data.ema10) || (data.bearish && data.last < data.ema10));
 });
 
 
@@ -80,7 +80,7 @@ test("EMA y RSI no propagan valores no finitos", () => {
 });
 
 test("el motor exige suficientes cierres para un análisis completo", () => {
-  assert.throws(() => evaluateSignal([1, 2, 3]), /al menos 21 cierres/);
+  assert.throws(() => evaluateSignal([1, 2, 3]), /al menos 20 cierres/);
 });
 
 test("la ruptura ignora rangos OHLC malformados y usa cierres válidos", () => {
