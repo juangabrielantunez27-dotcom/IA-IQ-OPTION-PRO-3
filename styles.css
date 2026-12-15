@@ -335,3 +335,12 @@ footer span:first-child{color:#e8c16f}
 .analyze-button.put .signal-arrow{color:#fff0f2}
 .analyze-button strong{max-width:100%;font-size:12px;text-align:center}
 .analyze-button small{font-size:8px;text-align:center}
+
+
+/* Selector persistente del tipo de lectura: línea o velas japonesas. */
+.chart-mode-card { margin-top: 14px; }
+.chart-mode-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.chart-mode-grid .mode-option { min-height: 76px; }
+@media (max-width: 420px) {
+  .chart-mode-grid { grid-template-columns: 1fr; }
+}
