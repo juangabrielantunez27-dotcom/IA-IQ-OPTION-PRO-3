@@ -1,6 +1,6 @@
 import { evaluateSignal } from "./engine.js";
 import { analyzeAdditionalIntelligence } from "./intelligence.js";
-import { summarizePerformance, assessLossStreak, backtestEmaCross } from "./intelligence-lab.js";
+import { summarizePerformance, assessLossStreak, backtestEmaCross, getSignalExpiry } from "./intelligence-lab.js";
 
 const $ = (id) => document.getElementById(id);
 const tg = window.Telegram?.WebApp;
@@ -14,6 +14,7 @@ let entryTargetAt = null;
 let entryClockInterval = null;
 let allAssets = [];
 let voiceEnabled = false;
+let browserAlertsEnabled = false;
 let lastSpokenSignal = "";
 let currentVoiceAudio = null;
 let stats = {wins:0,losses:0};
@@ -219,6 +220,10 @@ function renderSignal(result, payload){
   if(expiry){const secs=Math.round((expiry-entryAt)/1000);$("expiry-result").textContent=secs%60===0?(secs/60)+" min":secs+" seg";}else{$("expiry-result").textContent=signal?"No informado":"—";}
   $("entry-result").textContent=entryAt?new Date(entryAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"America/Argentina/Buenos_Aires"}):"SIN ENTRADA";
   updateEntryCountdown(entryAt);
+  const validity=getSignalExpiry(payload.lastCandleAt||payload.candles?.at(-1)?.to);
+  const validityNode=$("signal-validity");
+  if(validityNode)validityNode.textContent=signal?(validity?"VÁLIDA HASTA "+new Date(validity).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"America/Argentina/Buenos_Aires")+" · REANALIZAR DESPUÉS":"LECTURA VENCIDA · REANALIZAR"):"SIN SEÑAL";
+  if(signal&&browserAlertsEnabled&&"Notification" in window&&Notification.permission==="granted")new Notification("IA IQ OPTION PRO 3 · "+(signal==="CALL"?"COMPRA ↑":"VENTA ↓"),{body:(payload.symbol||$("asset").value)+" · Revisá la señal y su vigencia."});
   $("ema9").textContent=fmt(result.ema9); $("ema21").textContent=fmt(result.ema21); $("rsi").textContent=result.rsi.toFixed(2);
   $("ema9-note").textContent=result.ema9>result.ema21?"Por encima de EMA 21":result.ema9<result.ema21?"Por debajo de EMA 21":"Sin diferencia";
   $("ema21-note").textContent=result.ema9>result.ema21?"Sesgo alcista":result.ema9<result.ema21?"Sesgo bajista":"Neutral";
@@ -748,6 +753,7 @@ document.querySelectorAll("[data-analysis-mode]").forEach(button => {
 $("market").addEventListener("change",()=>{$("asset-search").value="";setRobotMood("analyzing","BUSCANDO MERCADOS");loadAssets();});
 $("asset-search").addEventListener("input",renderAssetOptions);
 $("voice-toggle").addEventListener("click",()=>{voiceEnabled=!voiceEnabled;$("voice-toggle").textContent=voiceEnabled?"🔊 VOZ ACTIVADA":"🔇 ACTIVAR VOZ";$("voice-toggle").classList.toggle("voice-on",voiceEnabled);if(voiceEnabled)speakRobot("¡Hola, guerrero! Soy tu compañero de análisis. ¡Energía, concentración y estrategia! ¡Vamos a por ello!");else if(currentVoiceAudio){currentVoiceAudio.pause();currentVoiceAudio=null;}});
+$("alerts-toggle")?.addEventListener("click",async()=>{if(!("Notification" in window)){setStatus("Este navegador no admite notificaciones.");return;}if(Notification.permission==="denied"){setStatus("Las notificaciones están bloqueadas en los permisos del navegador.");return;}const permission=Notification.permission==="granted"?"granted":await Notification.requestPermission();browserAlertsEnabled=permission==="granted";$("alerts-toggle").textContent=browserAlertsEnabled?"🔔 ALERTAS ACTIVADAS":"🔕 ACTIVAR ALERTAS";setStatus(browserAlertsEnabled?"Alertas del navegador activadas.":"No se concedió permiso para las alertas.");});
 $("voice-test").addEventListener("click",()=>{if(!voiceEnabled){voiceEnabled=true;$("voice-toggle").textContent="🔊 VOZ ACTIVADA";$("voice-toggle").classList.add("voice-on");}speakRobot("¡Preparado para la batalla del mercado! ¡Concentración total! Recordá: la paciencia y la estrategia van primero. ¡A analizar!");});
 $("analyze").addEventListener("click",analyzeNow);
 $("win-btn").addEventListener("click",()=>recordOutcome("WIN"));
