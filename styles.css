@@ -148,3 +148,47 @@
 #backtest-run{margin-top:8px}
 #backtest-results{line-height:1.6;overflow-wrap:anywhere}
 #signal-validity{display:block;color:#ffd08a;font-size:8px;margin-top:5px}
+
+
+/* PREMIUM CONTROL ROOM · Android assistant refresh */
+:root{--panel:#101d31;--panel2:#172a43;--line:#294562;--cyan:#5effe4}
+body{background:radial-gradient(ellipse at 78% 4%,#174c60 0,transparent 32%),radial-gradient(ellipse at 4% 35%,#172c58 0,transparent 34%),linear-gradient(160deg,#060b16,#0a1424 48%,#080e1b)}
+.app-shell{max-width:820px}
+.topbar{padding:9px 11px;border:1px solid #294a62;border-radius:18px;background:linear-gradient(115deg,#12263bdf,#0d192be8);box-shadow:0 12px 35px #0005,inset 0 1px #ffffff0b;backdrop-filter:blur(14px)}
+.brand-logo{border-radius:16px;background:linear-gradient(145deg,#bafff4 0%,#42d9d2 38%,#3477ff 100%);box-shadow:0 0 0 4px #42e9d51a,0 0 32px #36d9d677}
+.hero{position:relative;min-height:226px;margin:15px 0 14px;padding:24px 19px;border:1px solid #2c526a;border-radius:25px;overflow:hidden;background:linear-gradient(112deg,#10263beF 0%,#10253cdd 48%,#0b1728f2 100%);box-shadow:0 18px 45px #0005,inset 0 1px #ffffff12}
+.hero:before{content:"";position:absolute;inset:-60% -20% auto 28%;height:230px;background:radial-gradient(ellipse,#2edcc52a,transparent 68%);pointer-events:none}
+.hero-copy{position:relative;z-index:2}.hero h2{font-size:clamp(30px,7vw,46px);text-shadow:0 8px 30px #0008}.hero h2 em{background:linear-gradient(90deg,#a7fff2,#48f0d0 45%,#8fbaff);background-clip:text;-webkit-background-clip:text;color:transparent;text-shadow:none}.hero p{max-width:250px;line-height:1.7}
+.android-stage{position:relative;width:190px;height:205px;flex:none;display:flex;align-items:center;justify-content:flex-end;flex-direction:column;isolation:isolate;margin-right:0}
+.android-hero{position:relative;z-index:2;width:166px;height:180px;overflow:visible;filter:drop-shadow(0 14px 20px #0009);animation:premium-android-float 4s ease-in-out infinite}
+.android-orbit{position:absolute;z-index:0;left:50%;top:43%;width:158px;height:158px;border:1px solid #62f9e344;border-radius:50%;transform:translate(-50%,-50%) rotateX(68deg);box-shadow:0 0 24px #48f0d022,inset 0 0 24px #48f0d018}
+.orbit-two{width:135px;height:135px;transform:translate(-50%,-50%) rotateX(68deg) rotate(55deg);border-color:#6daaff66}
+.android-orbit:after{content:"";position:absolute;top:12%;left:14%;width:6px;height:6px;border-radius:50%;background:#aafff4;box-shadow:0 0 12px #5effe4}
+.android-particles i{position:absolute;z-index:1;width:4px;height:4px;border-radius:50%;background:#8affef;box-shadow:0 0 12px #5effe4;animation:particle-rise 3.5s ease-in-out infinite}
+.android-particles i:nth-child(1){top:24%;left:14%}.android-particles i:nth-child(2){top:38%;right:7%;animation-delay:.8s}.android-particles i:nth-child(3){top:70%;left:8%;animation-delay:1.5s}.android-particles i:nth-child(4){top:13%;right:23%;animation-delay:2.1s}
+.android-caption{position:relative;z-index:3;margin-top:-1px;padding:6px 10px;border-color:#3b8790;background:#071725eF;box-shadow:0 0 20px #34e5d52b;font-size:7px;letter-spacing:.12em}
+.android-caption i{flex:none}
+.android-model{position:absolute;right:0;bottom:0;z-index:3;color:#7c9cb7;font-size:7px;letter-spacing:.2em;font-weight:900}
+.android-model b{color:#65f5e2}
+#android-stage.call .android-hero{filter:drop-shadow(0 0 18px #29f39a99)}
+#android-stage.put .android-hero{filter:drop-shadow(0 0 18px #ff526d99)}
+#android-stage.analyzing .android-hero{filter:drop-shadow(0 0 18px #69a7ffbb);animation:premium-android-scan 1.2s ease-in-out infinite alternate}
+#android-stage.call .android-orbit{border-color:#29f39a88}
+#android-stage.put .android-orbit{border-color:#ff526d88}
+#android-stage.call .android-caption{border-color:#29f39a;color:#9dffd0}
+#android-stage.put .android-caption{border-color:#ff526d;color:#ffb0bd}
+.control-card,.signal-card,.chart-card,.indicators-card,.stats-card,.mode-card,.history-card,.trap-card,.candle-reading-card{position:relative;border:1px solid #29435e;border-radius:21px;background:linear-gradient(145deg,#14243af2,#0c1728f5);box-shadow:0 15px 38px #0004,inset 0 1px #ffffff0a}
+.control-card:after,.signal-card:after,.chart-card:after,.indicators-card:after,.stats-card:after,.mode-card:after,.history-card:after,.trap-card:after,.candle-reading-card:after{content:"";position:absolute;left:20px;right:20px;top:0;height:1px;background:linear-gradient(90deg,transparent,#75f5e655,transparent);pointer-events:none}
+.section-heading h3{letter-spacing:-.045em}.eyebrow{color:#91abc9}
+.analyze-button{width:160px;height:160px;box-shadow:0 0 0 7px #39d9d322,0 0 35px #31d9cb88,0 0 70px #4b91ff55,inset 0 3px 12px #ffffff66}
+.signal-card{overflow:hidden}.signal-card.call{box-shadow:0 14px 40px #0b8f5b26,inset 0 1px #ffffff0a}.signal-card.put{box-shadow:0 14px 40px #c12f5526,inset 0 1px #ffffff0a}
+.chart-tag,.live-chip{backdrop-filter:blur(8px)}
+.indicator-row,.signal-details{border-color:#ffffff12}
+.confirmations{border:1px solid #263d57;background:linear-gradient(120deg,#0a1929,#102138);line-height:1.7}
+.stats-grid div{background:linear-gradient(145deg,#132943,#0b1728);border-color:#2a4561}
+@keyframes premium-android-float{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-8px) rotate(1deg)}}
+@keyframes premium-android-scan{from{transform:translateY(-2px) scale(1)}to{transform:translateY(-5px) scale(1.025)}}
+@keyframes particle-rise{0%,100%{opacity:.25;transform:translateY(5px) scale(.7)}50%{opacity:1;transform:translateY(-7px) scale(1.3)}}
+@media(max-width:430px){.hero{padding:19px 12px;min-height:206px;gap:0}.android-stage{width:153px;height:190px;margin-right:-4px}.android-hero{width:145px;height:165px}.android-orbit{width:137px;height:137px}.orbit-two{width:116px;height:116px}.hero h2{font-size:29px}.hero p{font-size:10px;max-width:170px}}
+@media(max-width:350px){.android-stage{width:130px;transform:scale(.9);transform-origin:right center;margin-left:-13px}.hero h2{font-size:26px}}
+@media(prefers-reduced-motion:reduce){.android-hero,.android-orbit,.android-particles i,.analyze-button,.analyze-button:before{animation:none!important}}
