@@ -14,5 +14,6 @@ async function sendToActiveTab(type) {
   }
 }
 document.getElementById("show").addEventListener("click", () => sendToActiveTab("IA_PANEL_SHOW"));
-document.getElementById("hide").addEventListener("click", () => sendToActiveTab("IA_PANEL_HIDE"));\ndocument.getElementById("scanner").addEventListener("click", () => sendToActiveTab("IA_SCANNER_START"));
+document.getElementById("hide").addEventListener("click", () => sendToActiveTab("IA_PANEL_HIDE"));
+document.getElementById("scanner").addEventListener("click", () => sendToActiveTab("IA_SCANNER_START"));
 document.getElementById("open").addEventListener("click", () => chrome.tabs.create({ url: APP_URL }));
