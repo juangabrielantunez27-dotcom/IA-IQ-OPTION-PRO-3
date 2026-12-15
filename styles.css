@@ -327,3 +327,11 @@ select,input,.fixed-field,.stats-grid div,.confirmations,.engine-tile,.volatilit
 .signal-card.call{background:linear-gradient(130deg,#102c25,#090c11 78%)}.signal-card.put{background:linear-gradient(130deg,#30151e,#090c11 78%)}
 footer span:first-child{color:#e8c16f}
 @media(prefers-reduced-motion:no-preference){.control-card,.signal-card,.chart-card,.indicators-card,.stats-card{transition:border-color .2s ease,box-shadow .2s ease}.control-card:focus-within,.signal-card:focus-within,.chart-card:focus-within,.indicators-card:focus-within,.stats-card:focus-within{border-color:#58657a;box-shadow:0 20px 46px rgba(0,0,0,.68),inset 0 1px 0 rgba(255,255,255,.13)}}
+
+
+/* Flecha direccional grande en el botón al terminar el análisis */
+.analyze-button .signal-arrow{font-size:54px;line-height:.9;font-weight:900;text-shadow:0 3px 0 rgba(0,0,0,.12),0 0 18px currentColor}
+.analyze-button.call .signal-arrow{color:#eafff3}
+.analyze-button.put .signal-arrow{color:#fff0f2}
+.analyze-button strong{max-width:100%;font-size:12px;text-align:center}
+.analyze-button small{font-size:8px;text-align:center}
