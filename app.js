@@ -196,22 +196,25 @@ function renderSignal(result, payload){
   const analyzeButton=$("analyze");
   analyzeButton.classList.remove("call","put","neutral");
   const signal=result.signal;
-  const direction=signal||null;
-  const opportunityOnly=false;
+  const candidate=result.preAlert?.direction||null;
+  const direction=signal||candidate;
+  const opportunityOnly=!signal&&!!candidate;
   analyzeButton.classList.add(direction==="CALL"?"call":direction==="PUT"?"put":"neutral");
   $("result-mode").textContent = selectedModes.length === 4 ? "LAS 4 ESTRATEGIAS" : selectedModes.map(mode => analysisModes[mode].name).join(" + ");
-  setRobotMood(direction==="CALL"?"call":direction==="PUT"?"put":"neutral", opportunityOnly ? "OPORTUNIDAD DETECTADA" : undefined);
+  setRobotMood(direction==="CALL"?"call":direction==="PUT"?"put":"neutral", opportunityOnly ? (result.preAlert?.status||"POSIBLE ENTRADA") : undefined);
   card.classList.add(direction==="CALL"?"call":direction==="PUT"?"put":"neutral");
   const signalLevel=$("signal-level");
   signalLevel.classList.remove("light-green","light-yellow","light-red");
   signalLevel.classList.add((result.marketLight||"").startsWith("VERDE")?"light-green":(result.marketLight||"").startsWith("ROJO")?"light-red":"light-yellow");
-  signalLevel.textContent=(result.marketLight||"AMARILLO · ESPERAR CONFIRMACIÓN")+" · "+(signal?"PUNTAJE "+result.tradeScore+"/6":Number.isInteger(result.tradeScore)?"COMPRA "+(result.tradeScores?.CALL??0)+"/6 · VENTA "+(result.tradeScores?.PUT??0)+"/6":"SIN DIRECCIÓN CLARA");
-  $("signal-title").textContent=signal?(signal==="CALL"?"COMPRA ↑ CONFIRMADA":"VENTA ↓ CONFIRMADA"):opportunityOnly?("OPORTUNIDAD "+(direction==="CALL"?"COMPRA ↑":"VENTA ↓")):"SIN ENTRADA";
+  signalLevel.textContent=(result.marketLight||"AMARILLO · ESPERAR CONFIRMACIÓN")+" · "+(signal?"PUNTAJE "+result.tradeScore+"/6":opportunityOnly?"PREALERTA "+(direction==="CALL"?"COMPRA":"VENTA")+" · "+result.tradeScore+"/6":Number.isInteger(result.tradeScore)?"COMPRA "+(result.tradeScores?.CALL??0)+"/6 · VENTA "+(result.tradeScores?.PUT??0)+"/6":"SIN DIRECCIÓN CLARA");
+  $("signal-title").textContent=signal?(signal==="CALL"?"COMPRA ↑ CONFIRMADA":"VENTA ↓ CONFIRMADA"):opportunityOnly?("POSIBLE "+(direction==="CALL"?"COMPRA ↑":"VENTA ↓")):"ESPERAR · SIN ENTRADA";
   $("signal-message").textContent=signal
     ? (signal==="CALL"?"🟢 COMPRA ↑ habilitada: ":"🔴 VENTA ↓ habilitada: ")+"la dirección final confirmó "+result.tradeScore+"/6 condiciones sobre velas cerradas. Revisá el vencimiento y el riesgo."
-    : Number.isInteger(result.tradeScore)
-      ?  "🟠 COMPRA "+(result.tradeScores?.CALL??0)+"/6 · VENTA "+(result.tradeScores?.PUT??0)+"/6. "+(result.qualityGate?.blockers?.length ? "Control de calidad: "+result.qualityGate.blockers[0]+" " : "Se necesita dirección clara, al menos 3/6 y ventaja mínima de un punto. ")+"Sin entrada por ahora."
-      : "🟠 El mercado está mezclado o sin una dirección clara. No se fuerza una señal.";
+    : opportunityOnly
+      ? (result.preAlert?.status||"Candidata detectada; todavía no está confirmada.")+". "+(result.qualityGate?.blockers?.length?"Protección: "+result.qualityGate.blockers[0]:"La dirección coincide con los filtros iniciales, pero falta validación final.")+" No es una orden de entrada."
+      : Number.isInteger(result.tradeScore)
+        ? "🟠 COMPRA "+(result.tradeScores?.CALL??0)+"/6 · VENTA "+(result.tradeScores?.PUT??0)+"/6. "+(result.qualityGate?.blockers?.length ? "Control de calidad: "+result.qualityGate.blockers[0]+" " : "Se necesita dirección clara, al menos 3/6 y ventaja mínima de un punto. ")+"Sin entrada por ahora."
+        : "🟠 El mercado está mezclado o sin una dirección clara. No se fuerza una señal.";
   $("score").innerHTML=result.technicalStrength+'<small>/100</small>';
   $("score-bar").style.width=result.technicalStrength+"%";
   $("result-asset").textContent=getAssetLabel(payload.symbol||$("asset").value);
