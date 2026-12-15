@@ -47,9 +47,6 @@
     </section>
     <footer><span>✦ IA IQ OPTION PRO 3</span><span>Solo análisis · No ejecuta operaciones · Sin garantías de resultados</span></footer>
   </div>
-  <script>
-    (() => { const robot=document.querySelector('.android-hero'),stage=document.getElementById('android-stage'); if(!robot||!stage)return; let dragging=false,startX=0,startY=0,offsetX=0,offsetY=0; robot.style.touchAction='none';robot.style.cursor='grab';robot.style.userSelect='none';robot.draggable=false; robot.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;dragging=true;startX=e.clientX-offsetX;startY=e.clientY-offsetY;robot.classList.add('is-dragging');robot.style.cursor='grabbing';robot.setPointerCapture(e.pointerId);e.preventDefault()});robot.addEventListener('pointermove',e=>{if(!dragging)return;offsetX=Math.max(-58,Math.min(58,e.clientX-startX));offsetY=Math.max(-42,Math.min(42,e.clientY-startY));robot.style.translate=offsetX+'px '+offsetY+'px'});const stop=()=>{dragging=false;robot.classList.remove('is-dragging');robot.style.cursor='grab'};robot.addEventListener('pointerup',stop);robot.addEventListener('pointercancel',stop);robot.addEventListener('lostpointercapture',stop);robot.setAttribute('aria-label','Androide interactivo: arrastrá para moverlo dentro de la pantalla');robot.title='Arrastrá para mover el androide' })();
-  </script>
   <script>if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}));</script>
   <script type="module" src="./app.js"></script><script type="module" src="./live-monitor.js"></script>
 </body>
