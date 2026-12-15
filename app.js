@@ -1,5 +1,6 @@
 import { evaluateSignal } from "./engine.js";
 import { analyzeAdditionalIntelligence } from "./intelligence.js";
+import { summarizePerformance, assessLossStreak, backtestEmaCross } from "./intelligence-lab.js";
 
 const $ = (id) => document.getElementById(id);
 const tg = window.Telegram?.WebApp;
@@ -75,7 +76,38 @@ function recordOutcome(outcome){
   signalHistory=signalHistory.slice(0,200);
   stats[outcome==="WIN"?"wins":"losses"]++;
   saveHistory();renderStats();$("win-btn").disabled=true;$("loss-btn").disabled=true;
+  renderDiscipline();
   setStatus(outcome+" registrado. El historial quedó guardado en este dispositivo.");
+}
+
+function renderDiscipline(){
+  const summary=$("performance-summary"), alert=$("discipline-alert");
+  if(!summary||!alert)return;
+  const report=summarizePerformance(signalHistory), streak=assessLossStreak(signalHistory);
+  const rows=Object.entries(report.byAsset).sort((a,b)=>b[1].samples-a[1].samples).slice(0,5);
+  summary.textContent="GENERAL: "+report.overall.samples+" resultados · "+(report.overall.winRate===null?"sin tasa":report.overall.winRate+"% WIN")+
+    " · COMPRA "+(report.byDirection.CALL.winRate===null?"—":report.byDirection.CALL.winRate+"%")+
+    " · VENTA "+(report.byDirection.PUT.winRate===null?"—":report.byDirection.PUT.winRate+"%");
+  if(rows.length)summary.textContent+=" · ACTIVOS: "+rows.map(([name,data])=>name+" "+data.samples+" ("+(data.winRate===null?"—":data.winRate+"%")+")").join(" | ");
+  alert.textContent=streak.level+" · "+streak.message;
+  alert.classList.toggle("risk-warning",streak.consecutiveLosses>=2);
+}
+async function runHistoricalTest(){
+  const button=$("backtest-run"),output=$("backtest-results");
+  if(!button||!output)return;
+  const symbol=$("asset").value,market=$("market").value;
+  if(!symbol){output.textContent="Elegí primero un activo disponible.";return;}
+  button.disabled=true;output.textContent="Descargando velas históricas para simular…";
+  try{
+    const url="/api/candles?"+new URLSearchParams({symbol,timeframe:"M1",market});
+    const response=await fetch(url,{cache:"no-store"}),payload=await response.json();
+    if(!response.ok)throw new Error(payload.error||"No se pudieron obtener velas históricas.");
+    const result=backtestEmaCross(payload.candles||[],1);
+    output.textContent=result.ready
+      ? "SIMULACIÓN EMA 9/21 · "+result.samples+" señales · "+result.wins+" WIN · "+result.losses+" LOSS · "+result.draws+" empate(s) · "+(result.winRate===null?"sin tasa":result.winRate+"% WIN")+". "+result.message
+      : result.message;
+  }catch(error){output.textContent="No se pudo completar la simulación: "+error.message;}
+  finally{button.disabled=false;}
 }
 function setStatus(text){ $("status").textContent=text; }
 function setRobotMood(mood,label){
@@ -721,9 +753,11 @@ $("analyze").addEventListener("click",analyzeNow);
 $("win-btn").addEventListener("click",()=>recordOutcome("WIN"));
 $("loss-btn").addEventListener("click",()=>recordOutcome("LOSS"));
 $("scan-markets").addEventListener("click",scanMarkets);
-$("clear-history").addEventListener("click",()=>{if(!confirm("¿Borrar el historial y las estadísticas guardadas en este dispositivo?"))return;signalHistory=[];stats={wins:0,losses:0};saveHistory();renderStats();setStatus("Historial local borrado.");});
+$("clear-history").addEventListener("click",()=>{if(!confirm("¿Borrar el historial y las estadísticas guardadas en este dispositivo?"))return;signalHistory=[];stats={wins:0,losses:0};saveHistory();renderStats();renderDiscipline();setStatus("Historial local borrado.");});
+$("backtest-run")?.addEventListener("click",runHistoricalTest);
 window.addEventListener("resize",()=>{if(latest){}});
 renderStats();
 renderHistory();
+renderDiscipline();
 setSelectedModes(selectedModes, false);
 loadAssets();
