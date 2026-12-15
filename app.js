@@ -210,7 +210,7 @@ function renderSignal(result, payload){
   $("signal-message").textContent=signal
     ? (signal==="CALL"?"🟢 COMPRA ↑ habilitada: ":"🔴 VENTA ↓ habilitada: ")+"la dirección final confirmó "+result.tradeScore+"/6 condiciones sobre velas cerradas. Revisá el vencimiento y el riesgo."
     : Number.isInteger(result.tradeScore)
-      ?  "🟠 COMPRA "+(result.tradeScores?.CALL??0)+"/6 · VENTA "+(result.tradeScores?.PUT??0)+"/6. "+(result.qualityGate?.blockers?.length ? "Control de calidad: "+result.qualityGate.blockers[0]+" " : "Se necesita una sola dirección con al menos 4/6 y ventaja mínima de un punto. ")+"Sin entrada por ahora."
+      ?  "🟠 COMPRA "+(result.tradeScores?.CALL??0)+"/6 · VENTA "+(result.tradeScores?.PUT??0)+"/6. "+(result.qualityGate?.blockers?.length ? "Control de calidad: "+result.qualityGate.blockers[0]+" " : "Se necesita dirección clara, al menos 3/6 y ventaja mínima de un punto. ")+"Sin entrada por ahora."
       : "🟠 El mercado está mezclado o sin una dirección clara. No se fuerza una señal.";
   $("score").innerHTML=result.technicalStrength+'<small>/100</small>';
   $("score-bar").style.width=result.technicalStrength+"%";
@@ -608,10 +608,14 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
   const callScore=scoreFor("CALL"),putScore=scoreFor("PUT");
   const symbol=$("asset")?.value||"";
   const extra=analyzeAdditionalIntelligence(candles,closes,rsi,signalHistory,symbol,null);
-  const callThreshold=extra.calibration.CALL.threshold,putThreshold=extra.calibration.PUT.threshold;
-  // Base 4/6; solo se eleva a 5/6 tras 30 resultados locales y rendimiento débil.
-  const candidate=callScore>=callThreshold&&callScore>=putScore+1?"CALL"
-    :putScore>=putThreshold&&putScore>=callScore+1?"PUT":null;
+  // Perfil M1 ágil: baja un punto el umbral base (4/6 -> 3/6),
+  // pero conserva los filtros direccionales esenciales y el ajuste por historial.
+  const callThreshold=Math.max(3,extra.calibration.CALL.threshold-1);
+  const putThreshold=Math.max(3,extra.calibration.PUT.threshold-1);
+  const callCore=ema10>ema20&&last>ema10&&rsi>50;
+  const putCore=ema10<ema20&&last<ema10&&rsi<50;
+  const candidate=callCore&&callScore>=callThreshold&&callScore>=putScore+1?"CALL"
+    :putCore&&putScore>=putThreshold&&putScore>=callScore+1?"PUT":null;
   const intelligence=analyzeAdditionalIntelligence(candles,closes,rsi,signalHistory,symbol,candidate);
   const quality=assessMarketQuality(closes,candles);
   const trapGuard=detectTrapRisk(candles,candidate);
@@ -626,15 +630,14 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
   }
   if(candidate&&trapGuard.blocked)quality.blockers.push(...trapGuard.blockers.map(message=>"CENTINELA ANTITRAMPAS: "+message));
   if(candidate){
-    if(!multiTimeframe?.ready){
-      quality.blockers.push("No hay confirmación M5 disponible o los datos están desactualizados.");
-    } else {
-      const expected=candidate==="CALL"?"ALCISTA":"BAJISTA";
-      const opposite=candidate==="CALL"?"BAJISTA":"ALCISTA";
-      if(multiTimeframe.M5!==expected)quality.blockers.push("M5 no acompaña la dirección "+expected+".");
-      if(multiTimeframe.M15===opposite)quality.blockers.push("M15 muestra una tendencia contraria fuerte; evitar perseguir la señal.");
-      if(multiTimeframe.M30===opposite)quality.notes.push("M30 aporta contexto contrario: extremar cautela y esperar nueva confirmación.");
-    }
+    const expected=candidate==="CALL"?"ALCISTA":"BAJISTA";
+    const opposite=candidate==="CALL"?"BAJISTA":"ALCISTA";
+    // M1 es el marco de ejecución: M5/M15/M30 orientan, pero no bloquean
+    // automáticamente una entrada corta cuando falta contexto superior.
+    if(!multiTimeframe?.ready)quality.notes.push("M5 no disponible: análisis M1 activo; contexto superior incompleto.");
+    else if(multiTimeframe.M5===opposite)quality.blockers.push("M5 contradice con fuerza la dirección M1; evitar entrar contra la tendencia superior.");
+    if(multiTimeframe?.M15===opposite)quality.notes.push("M15 contradice la dirección M1: señal más arriesgada; reducir exposición.");
+    if(multiTimeframe?.M30===opposite)quality.notes.push("M30 aporta contexto contrario: extremar cautela.");
   }
   if(candidate&&quality.ready){
     if(candidate==="CALL"&&quality.trend==="BAJISTA")quality.blockers.push("La tendencia EMA 20/50 está claramente bajista.");
@@ -665,7 +668,7 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
   result.opportunity=null;
   result.confirmations=[
     ...(result.confirmations||[]).filter(item=>!/FILTRO DIRECCIONAL:|DIRECCIÓN TEMPRANA:|DIRECCIÓN ÚNICA + CALIDAD/i.test(item)),
-    "FILTRO DIRECCIONAL: COMPRA "+callScore+"/6 (mínimo "+callThreshold+"/6) · VENTA "+putScore+"/6 (mínimo "+putThreshold+"/6) · ventaja mínima de 1 punto.",
+    "FILTRO M1 ÁGIL: COMPRA "+callScore+"/6 (mínimo "+callThreshold+"/6) · VENTA "+putScore+"/6 (mínimo "+putThreshold+"/6) · EMA10/20, precio y RSI deben coincidir; ventaja mínima de 1 punto.",
     "DESGLOSE COMPRA: "+(ema10>ema20?"✓":"✗")+" EMA10/20 · "+(last>ema10?"✓":"✗")+" precio/EMA10 · "+(rsi>50?"✓":"✗")+" RSI>50 · "+(rsi>=52?"✓":"✗")+" RSI>=52 · "+(alignedUp>=2?"✓":"✗")+" impulso · "+(candleUp?"✓":"✗")+" vela cerrada.",
     "DESGLOSE VENTA: "+(ema10<ema20?"✓":"✗")+" EMA10/20 · "+(last<ema10?"✓":"✗")+" precio/EMA10 · "+(rsi<50?"✓":"✗")+" RSI<50 · "+(rsi<=48?"✓":"✗")+" RSI<=48 · "+(alignedDown>=2?"✓":"✗")+" impulso · "+(candleDown?"✓":"✗")+" vela cerrada.",
     ...quality.notes,
