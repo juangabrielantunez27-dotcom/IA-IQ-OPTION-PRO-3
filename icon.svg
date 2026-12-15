@@ -1,1 +1,37 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Robot coronado IA IQ Option PRO 3"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#020713"/><stop offset=".55" stop-color="#10294b"/><stop offset="1" stop-color="#020713"/></linearGradient><linearGradient id="m" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".25" stop-color="#ccecf5"/><stop offset=".55" stop-color="#547c9c"/><stop offset=".8" stop-color="#263d5d"/><stop offset="1" stop-color="#efffff"/></linearGradient><linearGradient id="d" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#173b5b"/><stop offset=".55" stop-color="#030d20"/><stop offset="1" stop-color="#153b5b"/></linearGradient><linearGradient id="c"><stop stop-color="#e2ffff"/><stop offset=".45" stop-color="#51fff0"/><stop offset="1" stop-color="#008cff"/></linearGradient><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff7b0"/><stop offset=".4" stop-color="#f6c64b"/><stop offset="1" stop-color="#9a5a08"/></linearGradient><filter id="glow"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><rect width="512" height="512" rx="105" fill="url(#bg)"/><rect x="12" y="12" width="488" height="488" rx="96" fill="none" stroke="url(#c)" stroke-width="8"/><circle cx="256" cy="250" r="220" fill="none" stroke="#26dfff" stroke-width="3" stroke-dasharray="5 15" opacity=".3"/><path d="M256 42l-38 40 15-54 23 23 23-23 15 54z" fill="url(#g)" stroke="#fff0a0" stroke-width="5"/><path d="M207 88q49-25 98 0l-8 22h-82z" fill="url(#g)" stroke="#fff0a0" stroke-width="5"/><path d="M256 33l-12 23 12 14 12-14z" fill="#fff8bd" filter="url(#glow)"/><path d="M256 115v-18" stroke="url(#c)" stroke-width="9"/><circle cx="256" cy="92" r="11" fill="#7bfff2" filter="url(#glow)"/><path d="M116 194q-50-27-50 34v78q0 42 55 41M396 194q50-27 50 34v78q0 42-55 41" fill="url(#m)" stroke="#6dfff2" stroke-width="9"/><circle cx="112" cy="280" r="25" fill="#09203a" stroke="url(#c)" stroke-width="9"/><circle cx="400" cy="280" r="25" fill="#09203a" stroke="url(#c)" stroke-width="9"/><path d="M126 170q11-72 83-80h94q72 8 83 80l15 118q6 74-56 108H167q-62-34-56-108z" fill="url(#m)" stroke="#efffff" stroke-width="9"/><path d="M150 185q8-49 56-55h100q48 6 56 55l10 86q5 56-41 79H181q-46-23-41-79z" fill="url(#d)" stroke="#42eaff" stroke-width="6"/><path d="M165 220l36-22 39 13-10 35h-54zM272 211l39-13 36 22-11 35h-54z" fill="#06152b" stroke="#5cf7ed" stroke-width="4"/><g filter="url(#glow)"><path d="M178 224l24-13 24 9-8 20h-32zM286 220l24-9 24 13-8 16h-32z" fill="#d9ffff"/></g><path d="M225 286q31 20 62 0l-12 25h-38z" fill="#0b1d32" stroke="#6affef" stroke-width="4"/><path d="M158 168l30-43 25 16-22 48M354 168l-30-43-25 16 22 48" fill="url(#m)" stroke="#72fff0" stroke-width="5"/><path d="M174 360h164l37 65q-119 54-238 0z" fill="url(#m)" stroke="#eaffff" stroke-width="8"/><circle cx="256" cy="410" r="35" fill="#071d36" stroke="url(#c)" stroke-width="9"/><circle cx="256" cy="410" r="19" fill="#23e9ef" filter="url(#glow)"/><path d="M84 465h344" stroke="url(#g)" stroke-width="5" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Rey androide IA IQ Option PRO 3">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#030816"/><stop offset=".52" stop-color="#102d50"/><stop offset="1" stop-color="#020713"/></linearGradient>
+ <linearGradient id="silver" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".22" stop-color="#b8d5e4"/><stop offset=".48" stop-color="#45647e"/><stop offset=".72" stop-color="#e8faff"/><stop offset="1" stop-color="#28415e"/></linearGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff4ad"/><stop offset=".38" stop-color="#f8c94d"/><stop offset="1" stop-color="#9d5c12"/></linearGradient>
+ <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e4ffff"/><stop offset=".4" stop-color="#43edff"/><stop offset="1" stop-color="#0878ff"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <filter id="shadow"><feGaussianBlur stdDeviation="13"/></filter>
+</defs>
+<rect width="512" height="512" rx="108" fill="url(#bg)"/>
+<rect x="12" y="12" width="488" height="488" rx="98" fill="none" stroke="url(#blue)" stroke-width="7" opacity=".85"/>
+<circle cx="256" cy="246" r="218" fill="none" stroke="#53dfff" stroke-width="2" stroke-dasharray="3 13" opacity=".32"/>
+<ellipse cx="256" cy="430" rx="145" ry="24" fill="#1dbfff" opacity=".22" filter="url(#shadow)"/>
+<!-- capa -->
+<path d="M143 335 Q87 367 82 462 Q255 505 430 462 Q421 365 369 335 L329 310H183Z" fill="#092c66" stroke="#3cafff" stroke-width="7"/>
+<path d="M177 348 Q133 394 133 465 M335 348 Q379 394 379 465" fill="none" stroke="#55c9ff" stroke-width="8" opacity=".65"/>
+<!-- cuello y armadura -->
+<path d="M216 302h80v47h-80z" fill="url(#silver)" stroke="#e9fbff" stroke-width="5"/>
+<path d="M151 356 Q166 324 211 318h90q45 6 60 38l39 92q-144 50-288 0z" fill="url(#silver)" stroke="#e8fbff" stroke-width="7"/>
+<path d="M183 359l-26 84 48 13 26-87zM329 359l26 84-48 13-26-87z" fill="#294b68" stroke="#8deaff" stroke-width="4"/>
+<circle cx="256" cy="397" r="39" fill="#071d38" stroke="url(#blue)" stroke-width="8"/>
+<circle cx="256" cy="397" r="20" fill="#32eaff" filter="url(#glow)"/>
+<!-- cabeza -->
+<path d="M130 177 Q139 103 211 91h90q72 12 81 86l13 112q6 57-48 83H165q-54-26-48-83z" fill="url(#silver)" stroke="#efffff" stroke-width="8"/>
+<path d="M151 190q10-53 57-59h96q47 6 57 59l9 82q5 49-39 73H181q-44-24-39-73z" fill="#071b32" stroke="#43dfff" stroke-width="7"/>
+<path d="M166 218l37-19 38 11-10 34h-55zM271 210l38-11 37 19-10 26h-55z" fill="#031125" stroke="#54dfff" stroke-width="4"/>
+<g filter="url(#glow)"><path d="M177 222l26-13 25 8-8 20h-35zM284 217l25-8 26 13-8 20h-35z" fill="#dfffff"/></g>
+<path d="M224 285q32 18 64 0l-12 24h-40z" fill="#07162a" stroke="#6beeff" stroke-width="4"/>
+<!-- orejeras -->
+<path d="M119 203q-42-24-42 28v57q0 32 40 32M393 203q42-24 42 28v57q0 32-40 32" fill="url(#silver)" stroke="#66eaff" stroke-width="9"/>
+<circle cx="113" cy="277" r="17" fill="#08284a" stroke="url(#blue)" stroke-width="7"/><circle cx="399" cy="277" r="17" fill="#08284a" stroke="url(#blue)" stroke-width="7"/>
+<!-- corona -->
+<path d="M174 107l-15-64 55 37 42-61 42 61 55-37-15 64z" fill="url(#gold)" stroke="#fff0a5" stroke-width="7" stroke-linejoin="round"/>
+<path d="M169 104h174l-9 27H178z" fill="url(#gold)" stroke="#fff0a5" stroke-width="6"/>
+<circle cx="256" cy="64" r="10" fill="#dfffff" filter="url(#glow)"/>
+<path d="M211 131l45 24 45-24" fill="none" stroke="#ffd96a" stroke-width="5" opacity=".8"/>
+</svg>
