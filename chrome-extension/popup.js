@@ -8,12 +8,11 @@ async function sendToActiveTab(type) {
   }
   try {
     await chrome.tabs.sendMessage(tab.id, { type });
-    statusEl.textContent = type === "IA_PANEL_SHOW" ? "Panel abierto en IQ Option." : "Panel ocultado.";
+    statusEl.textContent = type === "IA_PANEL_SHOW" ? "Robot abierto en IQ Option." : "Robot ocultado.";
   } catch {
     statusEl.textContent = "Actualizá la pestaña de IQ Option y probá de nuevo.";
   }
 }
 document.getElementById("show").addEventListener("click", () => sendToActiveTab("IA_PANEL_SHOW"));
 document.getElementById("hide").addEventListener("click", () => sendToActiveTab("IA_PANEL_HIDE"));
-document.getElementById("scanner").addEventListener("click", () => sendToActiveTab("IA_SCANNER_START"));
 document.getElementById("open").addEventListener("click", () => chrome.tabs.create({ url: APP_URL }));
