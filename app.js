@@ -347,13 +347,23 @@ function drawChart(candles, chartMode = selectedChartMode){
   canvas.width=Math.max(1,Math.floor(rect.width*dpr)); canvas.height=Math.floor(180*dpr);
   const ctx=canvas.getContext("2d"); ctx.scale(dpr,dpr); ctx.clearRect(0,0,rect.width,180);
   const values=candles.slice(-42); if(!values.length)return;
-  const highs=values.map(c=>Number(c.high??c.close)), lows=values.map(c=>Number(c.low??c.close));
+  const highs=values.map(c=>chartMode==="line"?Number(c.close):Number(c.high??c.close));
+  const lows=values.map(c=>chartMode==="line"?Number(c.close):Number(c.low??c.close));
   const max=Math.max(...highs), min=Math.min(...lows), range=max-min||1;
   const pad=12, usable=rect.width-pad*2, step=usable/values.length, body=Math.max(3,step*.52);
+  const y=v=>165-(v-min)/range*145;
   ctx.strokeStyle="#263650";ctx.lineWidth=1;
-  for(let i=0;i<4;i++){const y=15+i*48;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(rect.width,y);ctx.stroke();}
-  values.forEach((c,i)=>{const open=Number(c.open??c.close),close=Number(c.close),high=Number(c.high??Math.max(open,close)),low=Number(c.low??Math.min(open,close));const x=pad+i*step+step/2;const y=v=>165-(v-min)/range*145;const up=close>=open;ctx.strokeStyle=up?"#29f39a":"#ff526d";ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(x,y(high));ctx.lineTo(x,y(low));ctx.stroke();const top=Math.min(y(open),y(close));const h=Math.max(2,Math.abs(y(open)-y(close)));ctx.fillRect(x-body/2,top,body,h);});
-  $("candle-count").textContent=values.length+" velas";
+  for(let i=0;i<4;i++){const gy=15+i*48;ctx.beginPath();ctx.moveTo(0,gy);ctx.lineTo(rect.width,gy);ctx.stroke();}
+  if(chartMode==="line"){
+    ctx.strokeStyle="#39d7ff";ctx.lineWidth=2.4;ctx.beginPath();
+    values.forEach((c,i)=>{const x=pad+i*step+step/2;const close=Number(c.close);if(i===0)ctx.moveTo(x,y(close));else ctx.lineTo(x,y(close));});
+    ctx.stroke();
+    const last=values.at(-1);ctx.fillStyle="#39d7ff";ctx.beginPath();ctx.arc(pad+(values.length-1)*step+step/2,y(Number(last.close)),3.5,0,Math.PI*2);ctx.fill();
+    $("candle-count").textContent=values.length+" puntos";
+  }else{
+    values.forEach((c,i)=>{const open=Number(c.open??c.close),close=Number(c.close),high=Number(c.high??Math.max(open,close)),low=Number(c.low??Math.min(open,close));const x=pad+i*step+step/2;const up=close>=open;ctx.strokeStyle=up?"#29f39a":"#ff526d";ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(x,y(high));ctx.lineTo(x,y(low));ctx.stroke();const top=Math.min(y(open),y(close));const h=Math.max(2,Math.abs(y(open)-y(close)));ctx.fillRect(x-body/2,top,body,h);});
+    $("candle-count").textContent=values.length+" velas";
+  }
 }
 function renderAssetOptions(){
   const select=$("asset"), query=($("asset-search").value||"").trim().toLowerCase();
@@ -876,4 +886,5 @@ renderHistory();
 renderDiscipline();
 if(latest)updateDualEngine(latest);
 setSelectedModes(selectedModes, false);
+setChartMode(selectedChartMode, false);
 loadAssets();
