@@ -222,7 +222,7 @@ function renderSignal(result, payload){
   updateEntryCountdown(entryAt);
   const validity=getSignalExpiry(payload.lastCandleAt||payload.candles?.at(-1)?.to);
   const validityNode=$("signal-validity");
-  if(validityNode)validityNode.textContent=signal?(validity?"VÁLIDA HASTA "+new Date(validity).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"America/Argentina/Buenos_Aires")+" · REANALIZAR DESPUÉS":"LECTURA VENCIDA · REANALIZAR"):"SIN SEÑAL";
+  if(validityNode)validityNode.textContent=signal?(validity?"VÁLIDA HASTA "+new Date(validity).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"America/Argentina/Buenos_Aires"})+" · REANALIZAR DESPUÉS":"LECTURA VENCIDA · REANALIZAR"):"SIN SEÑAL";
   if(signal&&browserAlertsEnabled&&"Notification" in window&&Notification.permission==="granted")new Notification("IA IQ OPTION PRO 3 · "+(signal==="CALL"?"COMPRA ↑":"VENTA ↓"),{body:(payload.symbol||$("asset").value)+" · Revisá la señal y su vigencia."});
   $("ema9").textContent=fmt(result.ema9); $("ema21").textContent=fmt(result.ema21); $("rsi").textContent=result.rsi.toFixed(2);
   $("ema9-note").textContent=result.ema9>result.ema21?"Por encima de EMA 21":result.ema9<result.ema21?"Por debajo de EMA 21":"Sin diferencia";
