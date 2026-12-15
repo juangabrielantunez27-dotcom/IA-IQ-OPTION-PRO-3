@@ -2,6 +2,7 @@ import { evaluateSignal } from "./engine.js";
 import { analyzeAdditionalIntelligence } from "./intelligence.js";
 import { summarizePerformance, assessLossStreak, backtestEmaCross, getSignalExpiry } from "./intelligence-lab.js";
 import { buildUltraIntelligenceReport } from "./ultra-intelligence.js";
+import { getAssetLabel, assetMatchesSearch } from "./asset-names.js";
 
 const $ = (id) => document.getElementById(id);
 const tg = window.Telegram?.WebApp;
@@ -63,7 +64,7 @@ function renderHistory(){
   signalHistory.slice(0,20).forEach(item=>{
     const row=document.createElement("div");row.className="history-row";
     const main=document.createElement("div");main.className="history-main";
-    const symbol=document.createElement("b");symbol.textContent=item.symbol||"Activo";
+    const symbol=document.createElement("b");symbol.textContent=getAssetLabel(item.symbol||"Activo");
     const detail=document.createElement("small");detail.textContent=new Date(item.at).toLocaleString("es-AR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})+" · "+(item.direction==="CALL"?"COMPRA ↑":"VENTA ↓")+" · Fuerza "+item.strength+"/100";
     main.append(symbol,detail);
     const outcome=document.createElement("strong");outcome.className=item.outcome==="WIN"?"history-win":"history-loss";outcome.textContent=item.outcome;
@@ -211,7 +212,7 @@ function renderSignal(result, payload){
       : "🟠 El mercado está mezclado o sin una dirección clara. No se fuerza una señal.";
   $("score").innerHTML=result.technicalStrength+'<small>/100</small>';
   $("score-bar").style.width=result.technicalStrength+"%";
-  $("result-asset").textContent=payload.symbol||$("asset").value;
+  $("result-asset").textContent=getAssetLabel(payload.symbol||$("asset").value);
   const requested=Math.min(180,Math.max(1,Number($("minutes").value)||1));
   const now=Date.now();
   const entryAt=signal?Math.ceil(now/60000)*60000:null;
@@ -224,7 +225,7 @@ function renderSignal(result, payload){
   const validity=getSignalExpiry(payload.lastCandleAt||payload.candles?.at(-1)?.to);
   const validityNode=$("signal-validity");
   if(validityNode)validityNode.textContent=signal?(validity?"VÁLIDA HASTA "+new Date(validity).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"America/Argentina/Buenos_Aires"})+" · REANALIZAR DESPUÉS":"LECTURA VENCIDA · REANALIZAR"):"SIN SEÑAL";
-  if(signal&&browserAlertsEnabled&&"Notification" in window&&Notification.permission==="granted")new Notification("IA IQ OPTION PRO 3 · "+(signal==="CALL"?"COMPRA ↑":"VENTA ↓"),{body:(payload.symbol||$("asset").value)+" · Revisá la señal y su vigencia."});
+  if(signal&&browserAlertsEnabled&&"Notification" in window&&Notification.permission==="granted")new Notification("IA IQ OPTION PRO 3 · "+(signal==="CALL"?"COMPRA ↑":"VENTA ↓"),{body:getAssetLabel(payload.symbol||$("asset").value)+" · Revisá la señal y su vigencia."});
   $("ema9").textContent=fmt(result.ema9); $("ema21").textContent=fmt(result.ema21); $("rsi").textContent=result.rsi.toFixed(2);
   $("ema9-note").textContent=result.ema9>result.ema21?"Por encima de EMA 21":result.ema9<result.ema21?"Por debajo de EMA 21":"Sin diferencia";
   $("ema21-note").textContent=result.ema9>result.ema21?"Sesgo alcista":result.ema9<result.ema21?"Sesgo bajista":"Neutral";
@@ -261,7 +262,7 @@ function renderSignal(result, payload){
   const speechKey=signal?"CONFIRMADA-"+signal:opportunityOnly?"OPORTUNIDAD-"+direction:"";
   if(speechKey && speechKey !== lastSpokenSignal){
     const phrase = opportunityOnly
-      ? "¡Atención, guerrero! Hay una oportunidad " + direction + " en " + (payload.symbol || $("asset").value) + ". Una estrategia la detecta, pero todavía falta consenso. Fuerza técnica: " + result.technicalStrength + " de 100. ¡Cuidado y concentración!"
+      ? "¡Atención, guerrero! Hay una oportunidad " + direction + " en " + getAssetLabel(payload.symbol || $("asset").value) + ". Una estrategia la detecta, pero todavía falta consenso. Fuerza técnica: " + result.technicalStrength + " de 100. ¡Cuidado y concentración!"
       : direction === "CALL"
         ? "¡Poder al máximo! ¡COMPRA confirmada en " + (payload.symbol || $("asset").value) + "! Hora prevista de entrada " + new Date(entryAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"America/Argentina/Buenos_Aires"}) + ", hora argentina. Verificá que la señal siga vigente y controlá el riesgo."
         : "¡Atención, guerrero! ¡VENTA confirmada en " + (payload.symbol || $("asset").value) + "! Hora prevista de entrada " + new Date(entryAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"America/Argentina/Buenos_Aires"}) + ", hora argentina. Verificá que la señal siga vigente y controlá el riesgo.";
@@ -284,12 +285,12 @@ function drawChart(candles){
 function renderAssetOptions(){
   const select=$("asset"), query=($("asset-search").value||"").trim().toLowerCase();
   const current=select.value;
-  const matches=allAssets.filter(a=>a.name.toLowerCase().includes(query));
+  const matches=allAssets.filter(a=>assetMatchesSearch(a.name,query));
   select.innerHTML="";
   if(!matches.length){
     const option=document.createElement("option");option.value="";option.textContent=query?"No hay coincidencias":"No hay activos disponibles";select.append(option);return;
   }
-  matches.forEach(a=>{const option=document.createElement("option");option.value=a.name;option.textContent=a.name;select.append(option);});
+  matches.forEach(a=>{const option=document.createElement("option");option.value=a.name;option.textContent=getAssetLabel(a.name);select.append(option);});
   select.value=matches.some(a=>a.name===current)?current:matches[0].name;
 }
 async function loadAssets(){
@@ -663,7 +664,7 @@ async function scanMarkets(){
   $("scan-status").textContent="Escaneando "+candidates.length+" activos de forma gradual…";
   try{
     for(const asset of candidates){
-      $("scan-status").textContent="Revisando "+(++checked)+" de "+candidates.length+": "+asset.name;
+      $("scan-status").textContent="Revisando "+(++checked)+" de "+candidates.length+": "+getAssetLabel(asset.name);
       try{
         const url="/api/candles?"+new URLSearchParams({symbol:asset.name,timeframe:"M1",market:$("market").value});
         const response=await fetch(url,{cache:"no-store"});
@@ -691,7 +692,7 @@ async function scanMarkets(){
       const direction=item.result.signal||"NEUTRAL";
       const row=document.createElement("button");row.type="button";row.className="scan-result "+(direction==="CALL"?"scan-call":direction==="PUT"?"scan-put":"scan-neutral");
       const left=document.createElement("span");left.className="scan-result-main";
-      const name=document.createElement("b");name.textContent=item.symbol;
+      const name=document.createElement("b");name.textContent=getAssetLabel(item.symbol);
       const desc=document.createElement("small");desc.textContent=item.result.signal?(direction==="CALL"?"COMPRA ↑ CONFIRMADA":"VENTA ↓ CONFIRMADA"):"SIN ENTRADA · FILTROS NO CONFIRMADOS";
       left.append(name,desc);
       const right=document.createElement("strong");right.textContent=(direction==="CALL"?"COMPRA ↑":direction==="PUT"?"VENTA ↓":"SIN ENTRADA")+" · Filtro "+item.result.tradeScore+"/6";
