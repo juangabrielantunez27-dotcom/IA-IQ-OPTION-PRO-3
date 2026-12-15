@@ -799,7 +799,19 @@ async function analyzeNow(){
     setStatus("✓ Análisis actualizado · "+payload.source+" · última vela cerrada "+new Date(lastAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"}));
     $("win-btn").disabled=!result.signal;$("loss-btn").disabled=!result.signal;
   }catch(error){setRobotMood("neutral","ANÁLISIS INTERRUMPIDO");latest=null;updateEntryCountdown(null);$("signal-card").classList.remove("call","put");$("signal-card").classList.add("neutral");$("analyze").classList.remove("call","put");$("analyze").classList.add("neutral");$("signal-title").textContent="ESPERAR";$("signal-message").textContent="No se generó señal: "+error.message;$("score").innerHTML="—<small>/100</small>";$("score-bar").style.width="0";$("confirmations").textContent="No se inventan datos ni señales.";setStatus("⚠ "+error.message);$("win-btn").disabled=true;$("loss-btn").disabled=true;}
-  finally{button.disabled=false;button.innerHTML='<span class="analyze-symbol">✦</span><strong>ANALIZAR</strong><small>AHORA</small><b>➜</b>';}
+  finally{
+    button.disabled=false;
+    const direction=latest?.signal||latest?.preAlert?.direction||null;
+    const confirmed=!!latest?.signal;
+    if(direction==="CALL"||direction==="PUT"){
+      const buy=direction==="CALL";
+      button.innerHTML='<span class="analyze-symbol signal-arrow">'+(buy?'↑':'↓')+'</span><strong>'+(confirmed?(buy?'COMPRA':'VENTA'):(buy?'POSIBLE COMPRA':'POSIBLE VENTA'))+'</strong><small>'+(confirmed?'SEÑAL CONFIRMADA':'FALTA CONFIRMAR')+'</small>';
+      button.setAttribute("aria-label",confirmed?(buy?'Señal confirmada de compra':'Señal confirmada de venta'):(buy?'Posible compra, falta confirmar':'Posible venta, falta confirmar'));
+    }else{
+      button.innerHTML='<span class="analyze-symbol">'+(latest?'Ⅱ':'✦')+'</span><strong>'+(latest?'ESPERAR':'ANALIZAR')+'</strong><small>'+(latest?'SIN ENTRADA':'AHORA')+'</small><b>'+(latest?'':'➜')+'</b>';
+      button.setAttribute("aria-label",latest?'Análisis sin entrada, esperar':'Analizar mercado');
+    }
+  }
 }
 document.querySelectorAll("[data-analysis-mode]").forEach(button => {
   button.addEventListener("click", () => {
