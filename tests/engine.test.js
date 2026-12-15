@@ -181,3 +181,35 @@ test("la vigencia de señal vence al cierre de la siguiente vela M1", () => {
 test("backtest requiere suficientes velas OHLC válidas", () => {
   assert.equal(backtestEmaCross(Array(30).fill({open:1,high:1,low:1,close:1})).ready, false);
 });
+
+
+import { buildUltraIntelligenceReport } from "../ultra-intelligence.js";
+
+test("cerebro ULTRA calcula confluencia técnica sin llamarla probabilidad", () => {
+  const candles = Array.from({ length: 30 }, (_, i) => {
+    const close = 100 + i * 0.12 + Math.sin(i) * 0.025;
+    const open = close - 0.035;
+    return { open, high: close + 0.04, low: open - 0.025, close };
+  });
+  const history = Array.from({ length: 12 }, (_, i) => ({
+    symbol: "EUR/USD", direction: "CALL", outcome: i < 8 ? "WIN" : "LOSS"
+  }));
+  const report = buildUltraIntelligenceReport({
+    candles, closes: candles.map(c => c.close), rsi: 58, direction: "CALL",
+    multiTimeframe: { M5: "ALCISTA", M15: "ALCISTA", M30: "LATERAL" },
+    history, symbol: "EUR/USD"
+  });
+  assert.equal(report.ready, true);
+  assert.ok(report.score >= 0 && report.score <= 100);
+  assert.equal(report.local.samples, 12);
+  assert.equal(report.local.usable, true);
+  assert.equal(report.mtf.aligned, 2);
+  assert.ok(report.notes.some(note => note.includes("NO es probabilidad")));
+});
+
+test("cerebro ULTRA no inventa puntuaciones con datos insuficientes", () => {
+  const report = buildUltraIntelligenceReport({ candles: [], closes: [] });
+  assert.equal(report.ready, false);
+  assert.equal(report.score, null);
+  assert.equal(report.label, "DATOS INSUFICIENTES");
+});
