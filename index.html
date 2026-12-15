@@ -28,15 +28,19 @@
       <div class="online"><i></i><span>ROBOT ACTIVO</span></div>
     </header>
 
-    <section class="hero">
-      <div class="hero-copy"><span class="eyebrow">CENTRO DE TRADING</span><h2>Tu próximo análisis<br><em>empieza acá.</em></h2><p>Datos de IQ Option · Análisis técnico M1 · Señales a pedido</p></div>
-      <div class="android-stage" id="android-stage" aria-label="Androide asistente de análisis">
-        <img class="hero-trading-visual" src="./hero-trading-visual.svg" alt="Centro de trading futurista con gráficos de velas y energía azul" width="320" height="240" />
+    <section class="hero hero-immersive">
+      <div class="hero-copy"><span class="eyebrow">CENTRO DE TRADING · IA CORE 3.0</span><h2>Tu androide<br><em>de trading.</em></h2><p>Análisis inteligente · Señales de COMPRA y VENTA · Vos mantenés el control</p></div>
+      <div class="android-stage android-stage-full" id="android-stage" aria-label="Androide rey de cuerpo completo con corona dorada, armadura plateada y ojos azules">
+        <div class="android-backdrop"></div>
         <div class="android-orbit orbit-one"></div><div class="android-orbit orbit-two"></div>
         <div class="android-particles"><i></i><i></i><i></i><i></i></div>
-        <img class="android-hero" src="./android.svg?v=3" alt="Androide coronado de cuerpo completo con armadura plateada y ojos azules luminosos" width="240" height="390" />
+        <img class="android-hero" src="./android.svg?v=4" alt="Androide coronado de cuerpo completo con armadura plateada, detalles dorados, capa azul y ojos azules luminosos" width="360" height="520" />
         <div class="android-caption"><i></i><span id="android-state">LISTO PARA ANALIZAR</span></div>
         <div class="android-model">IA CORE <b>3.0</b></div>
+        <div class="android-actions">
+          <button id="analyze" class="analyze-button"><span class="analyze-symbol">✦</span><strong>ANALIZAR</strong><small>AHORA</small><b>➜</b></button>
+          <button id="live-toggle" class="live-toggle" type="button" aria-pressed="false">▶ ACTIVAR LECTURA EN VIVO</button>
+        </div>
       </div>
     </section>
 
@@ -54,8 +58,7 @@
         <div><label for="minutes">Duración deseada</label><div class="minute-input"><input id="minutes" type="number" min="1" max="180" value="1"><span>MIN</span></div></div>
         <div><label>Temporalidad</label><div class="fixed-field">M1 <small>ANÁLISIS</small></div></div>
       </div>
-      <button id="analyze" class="analyze-button"><span class="analyze-symbol">✦</span><strong>ANALIZAR</strong><small>AHORA</small><b>➜</b></button>
-      <button id="live-toggle" class="live-toggle" type="button" aria-pressed="false">▶ ACTIVAR LECTURA EN VIVO</button>
+      
       <p id="live-status" class="live-status" aria-live="polite">Lectura automática desactivada · usa velas M1 cerradas.</p>
       <p id="status" class="status">Conectando con los instrumentos disponibles de IQ Option...</p>
       <button id="scan-markets" class="scan-button" type="button">🔎 ESCANEAR OPORTUNIDADES <small>REVISAR ACTIVOS ABIERTOS</small></button>
