@@ -361,6 +361,9 @@ function assessMarketQuality(closes, candles) {
   const closes20=bars.slice(-20).map(c=>c.close), mean=avg(closes20);
   const variance=avg(closes20.map(v=>(v-mean)**2));
   const bbWidthPct=mean>0?(4*Math.sqrt(variance)/mean)*100:0;
+  // Eficiencia de Kaufman: separa desplazamientos direccionales de ruido/chop.
+  const path=closes20.slice(1).reduce((sum,value,index)=>sum+Math.abs(value-closes20[index]),0);
+  const efficiencyRatio=path>0?Math.abs(closes20.at(-1)-closes20[0])/path:0;
   const ema20=calculateLocalEMA(closes.map(Number),20),ema50=calculateLocalEMA(closes.map(Number),50);
   const trend=ema20>ema50?"ALCISTA":ema20<ema50?"BAJISTA":"LATERAL";
   const prior=bars.slice(-21,-1);
@@ -373,6 +376,9 @@ function assessMarketQuality(closes, candles) {
   } else {
     if(adx<12) blockers.push("ADX "+adx.toFixed(1)+": mercado muy lateral; señal poco confiable.");
     else notes.push("ADX "+adx.toFixed(1)+" (Wilder 14): fuerza de tendencia calculada.");
+    if(adx<16&&efficiencyRatio<0.18) blockers.push("Mercado entrecortado: el precio avanza poco en relación con el ruido de las últimas 20 velas.");
+    const regime=adx>=20&&efficiencyRatio>=0.25?"TENDENCIA":adx<16||efficiencyRatio<0.18?"LATERAL / RUIDOSO":"TRANSICIÓN";
+    notes.push("RÉGIMEN: "+regime+" · eficiencia direccional "+(efficiencyRatio*100).toFixed(0)+"% (20 velas).");
     if(priorAtr>0&&trueRanges.at(-1)>priorAtr*3.2) blockers.push("Volatilidad anormal: la última vela supera 2,5 veces el ATR previo.");
     else notes.push("ATR "+atr.toPrecision(5)+" ("+atrPct.toFixed(3)+"%): rango medio suavizado.");
     if(extension>atr*2.3) blockers.push("Precio demasiado extendido respecto de EMA 20; riesgo de entrar tarde.");
@@ -382,7 +388,8 @@ function assessMarketQuality(closes, candles) {
     notes.push("Bandas de Bollinger: amplitud "+bbWidthPct.toFixed(3)+"%.");
     notes.push("Dirección +DI/-DI: "+directionDI+" · EMA 20/50: "+trend+".");
   }
-  return {ready:true,adx,atr,atrPct,bbWidthPct,trend,ema20,ema50,plusDI:plus,minusDI:minus,blockers,notes};
+  const regime=adx>=20&&efficiencyRatio>=0.25?"TENDENCIA":adx<16||efficiencyRatio<0.18?"LATERAL / RUIDOSO":"TRANSICIÓN";
+  return {ready:true,adx,atr,atrPct,bbWidthPct,efficiencyRatio,regime,trend,ema20,ema50,plusDI:plus,minusDI:minus,blockers,notes};
 }
 function calculateLocalEMA(values,period){
   if(values.length<period)return null;
@@ -489,7 +496,9 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
   result.opportunity=null;
   result.confirmations=[
     ...(result.confirmations||[]).filter(item=>!/FILTRO DIRECCIONAL:|DIRECCIÓN TEMPRANA:|DIRECCIÓN ÚNICA + CALIDAD/i.test(item)),
-    "FILTRO ÁGIL: COMPRA "+callScore+"/6 · VENTA "+putScore+"/6 · umbral 4/6 con ventaja mínima de 1 punto.",
+    "FILTRO DIRECCIONAL: COMPRA "+callScore+"/6 · VENTA "+putScore+"/6 · umbral 4/6 con ventaja mínima de 1 punto.",
+    "DESGLOSE COMPRA: "+(ema9>ema21?"✓":"✗")+" EMA9/21 · "+(last>ema9?"✓":"✗")+" precio/EMA9 · "+(rsi>50?"✓":"✗")+" RSI>50 · "+(rsi>=52?"✓":"✗")+" RSI>=52 · "+(alignedUp>=2?"✓":"✗")+" impulso · "+(candleUp?"✓":"✗")+" vela cerrada.",
+    "DESGLOSE VENTA: "+(ema9<ema21?"✓":"✗")+" EMA9/21 · "+(last<ema9?"✓":"✗")+" precio/EMA9 · "+(rsi<50?"✓":"✗")+" RSI<50 · "+(rsi<=48?"✓":"✗")+" RSI<=48 · "+(alignedDown>=2?"✓":"✗")+" impulso · "+(candleDown?"✓":"✗")+" vela cerrada.",
     ...quality.notes,
     ...trapGuard.notes,
     multiTimeframe?.ready
