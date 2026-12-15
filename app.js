@@ -628,23 +628,3 @@ renderStats();
 renderHistory();
 setSelectedModes(selectedModes, false);
 loadAssets();
-
-// Capturas recortadas desde el marco visual de la extensión Chrome.
-window.addEventListener("message", async event => {
-  if (event.origin !== "https://iqoption.com" && !event.origin.endsWith(".iqoption.com")) return;
-  if (event.data?.type !== "IA_VISUAL_SCAN_CAPTURE" || typeof event.data.image !== "string") return;
-  const status = $("visual-scan-status"), resultBox = $("visual-scan-result");
-  if (!status || !resultBox) return;
-  status.textContent = "📷 Captura recibida. Analizando lo que se ve en el recuadro…";
-  resultBox.textContent = "El análisis visual está en curso.";
-  try {
-    const response = await fetch("/api/visual-scan", {method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({image:event.data.image})});
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "No se pudo analizar la captura.");
-    resultBox.textContent = data.result;
-    status.textContent = "✓ Lectura visual terminada · basada solamente en la captura seleccionada.";
-  } catch(error) {
-    resultBox.textContent = error.message;
-    status.textContent = "⚠️ Escáner visual pendiente de configuración o conexión.";
-  }
-});
