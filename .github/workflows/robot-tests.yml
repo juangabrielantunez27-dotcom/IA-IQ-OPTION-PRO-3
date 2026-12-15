@@ -1,0 +1,27 @@
+name: Robot tests
+
+on:
+  push:
+    branches:
+      - main
+      - "mejoras/**"
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - name: Check JavaScript syntax
+        run: |
+          node --check app.js
+          node --check engine.js
+          node --check iqoption.js
+          node --check api/candles.js
+          node --check api/assets.js
+          node --check chrome-extension/overlay.js
+          node --check chrome-extension/popup.js
