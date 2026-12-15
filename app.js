@@ -167,7 +167,7 @@ function renderSignal(result, payload){
   $("signal-level").textContent=signal
     ? "🟢 ENTRADA HABILITADA · "+result.tradeScore+"/6"
     : Number.isInteger(result.tradeScore)
-      ? "🟠 ESPERAR · NO COMPRAR NI VENDER"
+      ? "🟠 SIN ENTRADA · CONTROLES ACTIVOS"
       : "🟠 SIN DIRECCIÓN CLARA";
   $("signal-title").textContent=signal?(signal==="CALL"?"COMPRA ↑ CONFIRMADA":"VENTA ↓ CONFIRMADA"):opportunityOnly?("OPORTUNIDAD "+(direction==="CALL"?"COMPRA ↑":"VENTA ↓")):"SIN ENTRADA";
   $("signal-message").textContent=signal
@@ -580,7 +580,7 @@ async function getMultiTimeframeConfirmation(symbol,market){
       values[timeframe]=trend.bullish?"ALCISTA":trend.bearish?"BAJISTA":"LATERAL";
     }catch{values[timeframe]="NO DISPONIBLE";}
   }));
-  return {ready:values.M5!=="NO DISPONIBLE"&&values.M15!=="NO DISPONIBLE",...values};
+  return {ready:values.M5!=="NO DISPONIBLE",...values};
 }
 
 async function analyzeNow(){
@@ -595,7 +595,7 @@ async function analyzeNow(){
     const url="/api/candles?"+new URLSearchParams({symbol,timeframe:"M1",market});
     const response=await fetch(url,{cache:"no-store"});const payload=await response.json();
     if(!response.ok)throw new Error(payload.error||"IQ Option no devolvió cotizaciones.");
-    if(!Array.isArray(payload.candles)||payload.candles.length<22)throw new Error("No hay suficientes velas cerradas para analizar.");
+    if(!Array.isArray(payload.candles)||payload.candles.length<50)throw new Error("Se necesitan al menos 50 velas M1 cerradas para validar la señal.");
     const closes=payload.candles.map(c=>Number(c.close));if(closes.some(x=>!Number.isFinite(x)||x<=0))throw new Error("Los datos recibidos no son válidos.");
     const lastAt=Date.parse(payload.lastCandleAt||payload.candles.at(-1).to);if(!Number.isFinite(lastAt)||Date.now()-lastAt>90000||lastAt>Date.now())throw new Error("Las velas de IQ Option están demoradas o no cerraron.");
     const multiTimeframe=await getMultiTimeframeConfirmation(symbol,market);
