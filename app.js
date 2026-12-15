@@ -109,7 +109,7 @@ async function runHistoricalTest(){
     if(!response.ok)throw new Error(payload.error||"No se pudieron obtener velas históricas.");
     const result=backtestEmaCross(payload.candles||[],1);
     output.textContent=result.ready
-      ? "SIMULACIÓN EMA 9/21 · "+result.samples+" señales · "+result.wins+" WIN · "+result.losses+" LOSS · "+result.draws+" empate(s) · "+(result.winRate===null?"sin tasa":result.winRate+"% WIN")+". "+result.message
+      ? "SIMULACIÓN EMA 10/20 · "+result.samples+" señales · "+result.wins+" WIN · "+result.losses+" LOSS · "+result.draws+" empate(s) · "+(result.winRate===null?"sin tasa":result.winRate+"% WIN")+". "+result.message
       : result.message;
   }catch(error){output.textContent="No se pudo completar la simulación: "+error.message;}
   finally{button.disabled=false;}
@@ -228,9 +228,9 @@ function renderSignal(result, payload){
   const validityNode=$("signal-validity");
   if(validityNode)validityNode.textContent=signal?(validity?"VÁLIDA HASTA "+new Date(validity).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"America/Argentina/Buenos_Aires"})+" · REANALIZAR DESPUÉS":"LECTURA VENCIDA · REANALIZAR"):"SIN SEÑAL";
   if(signal&&browserAlertsEnabled&&"Notification" in window&&Notification.permission==="granted")new Notification("IA IQ OPTION PRO 3 · "+(signal==="CALL"?"COMPRA ↑":"VENTA ↓"),{body:getAssetLabel(payload.symbol||$("asset").value)+" · Revisá la señal y su vigencia."});
-  $("ema9").textContent=fmt(result.ema9); $("ema21").textContent=fmt(result.ema21); $("rsi").textContent=result.rsi.toFixed(2);
-  $("ema9-note").textContent=result.ema9>result.ema21?"Por encima de EMA 21":result.ema9<result.ema21?"Por debajo de EMA 21":"Sin diferencia";
-  $("ema21-note").textContent=result.ema9>result.ema21?"Sesgo alcista":result.ema9<result.ema21?"Sesgo bajista":"Neutral";
+  $("ema10").textContent=fmt(result.ema10); $("ema20").textContent=fmt(result.ema20); $("rsi").textContent=result.rsi.toFixed(2);
+  $("ema10-note").textContent=result.ema10>result.ema20?"Por encima de EMA 20":result.ema10<result.ema20?"Por debajo de EMA 20":"Sin diferencia";
+  $("ema20-note").textContent=result.ema10>result.ema20?"Sesgo alcista":result.ema10<result.ema20?"Sesgo bajista":"Neutral";
   $("rsi-note").textContent=result.rsi>=70?"Zona alta":result.rsi<=30?"Zona baja":result.rsi>50?"Sobre 50":"Bajo 50";
   $("confirmations").textContent=(result.candleAudit||[]).concat(result.confirmations||[]).map(x=>"• "+x).join("   ");
   const ultraNode=$("ultra-summary");
@@ -586,7 +586,7 @@ function summarizeLocalLearning(history, symbol, direction) {
 }
 
 function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
-  const last=Number(closes.at(-1)),ema9=Number(result.ema9),ema21=Number(result.ema21),rsi=Number(result.rsi);
+  const last=Number(closes.at(-1)),ema10=Number(result.ema10),ema20=Number(result.ema20),rsi=Number(result.rsi);
   const recent=closes.slice(-6).map(Number);
   const moves=recent.slice(1).map((value,index)=>value-recent[index]);
   const alignedUp=moves.filter(move=>move>0).length,alignedDown=moves.filter(move=>move<0).length;
@@ -596,8 +596,8 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
   const scoreFor=direction=>{
     const up=direction==="CALL";
     const checks=[
-      up?ema9>ema21:ema9<ema21,
-      up?last>ema9:last<ema9,
+      up?ema10>ema20:ema10<ema20,
+      up?last>ema10:last<ema10,
       up?rsi>50:rsi<50,
       up?rsi>=52:rsi<=48,
       (up?alignedUp:alignedDown)>=2,
@@ -666,8 +666,8 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
   result.confirmations=[
     ...(result.confirmations||[]).filter(item=>!/FILTRO DIRECCIONAL:|DIRECCIÓN TEMPRANA:|DIRECCIÓN ÚNICA + CALIDAD/i.test(item)),
     "FILTRO DIRECCIONAL: COMPRA "+callScore+"/6 (mínimo "+callThreshold+"/6) · VENTA "+putScore+"/6 (mínimo "+putThreshold+"/6) · ventaja mínima de 1 punto.",
-    "DESGLOSE COMPRA: "+(ema9>ema21?"✓":"✗")+" EMA9/21 · "+(last>ema9?"✓":"✗")+" precio/EMA9 · "+(rsi>50?"✓":"✗")+" RSI>50 · "+(rsi>=52?"✓":"✗")+" RSI>=52 · "+(alignedUp>=2?"✓":"✗")+" impulso · "+(candleUp?"✓":"✗")+" vela cerrada.",
-    "DESGLOSE VENTA: "+(ema9<ema21?"✓":"✗")+" EMA9/21 · "+(last<ema9?"✓":"✗")+" precio/EMA9 · "+(rsi<50?"✓":"✗")+" RSI<50 · "+(rsi<=48?"✓":"✗")+" RSI<=48 · "+(alignedDown>=2?"✓":"✗")+" impulso · "+(candleDown?"✓":"✗")+" vela cerrada.",
+    "DESGLOSE COMPRA: "+(ema10>ema20?"✓":"✗")+" EMA10/20 · "+(last>ema10?"✓":"✗")+" precio/EMA9 · "+(rsi>50?"✓":"✗")+" RSI>50 · "+(rsi>=52?"✓":"✗")+" RSI>=52 · "+(alignedUp>=2?"✓":"✗")+" impulso · "+(candleUp?"✓":"✗")+" vela cerrada.",
+    "DESGLOSE VENTA: "+(ema10<ema20?"✓":"✗")+" EMA10/20 · "+(last<ema10?"✓":"✗")+" precio/EMA9 · "+(rsi<50?"✓":"✗")+" RSI<50 · "+(rsi<=48?"✓":"✗")+" RSI<=48 · "+(alignedDown>=2?"✓":"✗")+" impulso · "+(candleDown?"✓":"✗")+" vela cerrada.",
     ...quality.notes,
     ...trapGuard.notes,
     ...(advanced.notes||[]),
