@@ -227,3 +227,25 @@ body{background:radial-gradient(ellipse at 78% 4%,#174c60 0,transparent 32%),rad
  .android-stage{width:180px;height:205px}
 }
 @media(prefers-reduced-motion:reduce){.hero-trading-visual{animation:none}}
+
+
+/* Centro inmersivo: androide protagonista y acciones integradas */
+.hero-immersive{position:relative;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;min-height:0;padding:22px 14px 16px;margin:12px 0 16px;overflow:hidden;border:1px solid #285071;border-radius:26px;background:radial-gradient(ellipse at 50% 40%,#123d67 0%,#091b32 48%,#060d1a 100%);box-shadow:0 18px 55px #0008,inset 0 1px #ffffff20}
+.hero-immersive:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#06101b22 0%,#06101b00 42%,#06101bf2 100%);z-index:1;pointer-events:none}
+.hero-immersive .hero-copy{z-index:4;text-align:center;width:100%;padding:0 8px}
+.hero-immersive .hero-copy .eyebrow{color:#91c9ed}
+.hero-immersive .hero-copy h2{font-size:clamp(30px,8vw,44px);margin:5px 0 7px}
+.hero-immersive .hero-copy p{max-width:340px;margin:0 auto;font-size:10px}
+.android-stage-full{position:relative;z-index:2;width:100%;height:clamp(390px,112vw,590px);max-height:590px;flex:none;margin:0 auto;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.android-backdrop{position:absolute;inset:8% 0 0;background:radial-gradient(ellipse at 50% 43%,#1e7bb855 0%,#0b2848aa 38%,transparent 72%);pointer-events:none}
+.android-stage-full .android-hero{position:absolute;z-index:2;width:min(100%,430px);height:100%;max-height:550px;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 18px 26px #000c) drop-shadow(0 0 24px #2b9bff44);animation:premium-android-float 4.5s ease-in-out infinite}
+.android-stage-full .android-orbit{top:48%;width:min(82vw,390px);height:min(82vw,390px);border-color:#42bfff66;box-shadow:0 0 45px #258cff33,inset 0 0 36px #258cff22}
+.android-stage-full .orbit-two{width:min(70vw,330px);height:min(70vw,330px);border-color:#f3c65c66}
+.android-stage-full .android-caption{position:absolute;z-index:5;left:50%;bottom:83px;transform:translateX(-50%);font-size:8px;padding:7px 12px;white-space:nowrap}
+.android-stage-full .android-model{right:12px;bottom:88px;font-size:8px}
+.android-actions{position:absolute;z-index:6;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 8px 0;background:linear-gradient(180deg,transparent,#06101bf2 32%)}
+.android-actions .analyze-button{margin:0;width:126px;height:126px;flex:none}
+.android-actions .live-toggle{width:min(100%,300px);min-height:42px;border-radius:12px;border:1px solid #3a7894;background:#0a2036ed;color:#a9eaff;font:800 10px Inter,system-ui;letter-spacing:.07em;cursor:pointer}
+.android-stage-full .android-particles{position:absolute;inset:0;z-index:3;pointer-events:none}
+@media(min-width:650px){.hero-immersive{padding:28px 28px 18px}.android-stage-full{height:560px}.android-stage-full .android-hero{max-height:540px}.android-actions{flex-direction:row;justify-content:center;gap:14px}.android-actions .analyze-button{width:112px;height:112px}.android-actions .live-toggle{width:250px}}
+@media(max-width:390px){.hero-immersive{padding-left:10px;padding-right:10px}.android-stage-full{height:420px}.android-actions .analyze-button{width:112px;height:112px}.android-stage-full .android-caption{bottom:76px}}
