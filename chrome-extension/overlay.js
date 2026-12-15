@@ -70,7 +70,7 @@
     document.documentElement.appendChild(scanner);
     const initialLeft = Math.max(8, Math.round((window.innerWidth - 340) / 2));
     const initialTop = Math.max(60, Math.round((window.innerHeight - 230) / 2));
-    Object.assign(scanner.style, {left:initialLeft+"px",top:initialTop+"px",right:"auto",bottom:"auto"});
+    Object.assign(scanner.style, {left:initialLeft+"px",top:initialTop+"px",right:"auto",bottom:"auto",transform:"none"});
     const label = scanner.querySelector(".ia-scan-label");
     label.addEventListener("pointerdown", event => {
       if (event.button !== 0) return;
