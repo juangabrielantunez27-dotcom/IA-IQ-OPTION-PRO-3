@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { calculateEMA, calculateRSI, parseCandlesCSV, analyze, evaluateSignal } from "../engine.js";
+import { analyzeAdditionalIntelligence, calibrateScoreThreshold } from "../intelligence.js";
 
 test("EMA devuelve null cuando faltan datos", () => {
   assert.equal(calculateEMA([1, 2], 3), null);
@@ -88,4 +89,43 @@ test("la ruptura ignora rangos OHLC malformados y usa cierres válidos", () => {
   const result = evaluateSignal(closes, "ruptura", malformed);
   assert.equal(result.mode, "ruptura");
   assert.ok(Number.isFinite(result.technicalStrength));
+});
+
+
+test("la calibración conserva 4/6 con menos de 30 resultados", () => {
+  const history = Array.from({ length: 20 }, (_, i) => ({ symbol: "EUR/USD", direction: "CALL", outcome: i < 4 ? "WIN" : "LOSS" }));
+  const result = calibrateScoreThreshold(history, "EUR/USD", "CALL");
+  assert.equal(result.threshold, 4);
+  assert.equal(result.calibrated, false);
+});
+
+test("la calibración solo endurece a 5/6 con 30 resultados y tasa menor al 45%", () => {
+  const weak = Array.from({ length: 30 }, (_, i) => ({ symbol: "EUR/USD", direction: "CALL", outcome: i < 12 ? "WIN" : "LOSS" }));
+  const strong = Array.from({ length: 30 }, (_, i) => ({ symbol: "EUR/USD", direction: "PUT", outcome: i < 20 ? "WIN" : "LOSS" }));
+  assert.equal(calibrateScoreThreshold(weak, "EUR/USD", "CALL").threshold, 5);
+  assert.equal(calibrateScoreThreshold(strong, "EUR/USD", "PUT").threshold, 4);
+});
+
+test("la inteligencia adicional detecta proximidad a resistencia y bloquea compra tardía", () => {
+  const candles = Array.from({ length: 19 }, (_, i) => ({
+    open: 100.3, high: 101, low: 100.1, close: 100.5
+  }));
+  candles.push({ open: 100.92, high: 101.05, low: 100.9, close: 100.95 });
+  const result = analyzeAdditionalIntelligence(candles, candles.map(c => c.close), 58, [], "EUR/USD", "CALL");
+  assert.equal(result.zones, "CERCA DE RESISTENCIA");
+  assert.ok(result.blockers.some(message => message.includes("resistencia")));
+});
+
+test("la inteligencia adicional marca una vela de volatilidad excepcional", () => {
+  const candles = Array.from({ length: 19 }, () => ({ open: 100.2, high: 100.4, low: 100.2, close: 100.3 }));
+  candles.push({ open: 100.3, high: 101.2, low: 100.25, close: 101.1 });
+  const result = analyzeAdditionalIntelligence(candles, candles.map(c => c.close), 62, [], "EUR/USD", "CALL");
+  assert.equal(result.volatility, "CHOQUE DE VOLATILIDAD");
+  assert.ok(result.blockers.some(message => message.includes("volatilidad")));
+});
+
+test("la inteligencia adicional no inventa bloqueos si faltan velas válidas", () => {
+  const result = analyzeAdditionalIntelligence([], [], 50, [], "EUR/USD", "CALL");
+  assert.equal(result.ready, false);
+  assert.deepEqual(result.blockers, []);
 });
