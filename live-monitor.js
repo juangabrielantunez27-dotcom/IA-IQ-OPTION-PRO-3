@@ -4,7 +4,8 @@ const analyze = document.getElementById("analyze");
 const asset = document.getElementById("asset");
 
 if (button && status && analyze && asset) {
-  const REFRESH_MS = 5_000;
+  // Una revisión cada 30 segundos; no abre operaciones ni usa dinero real.
+  const REFRESH_MS = 30_000;
   let interval = null;
   let active = false;
 
@@ -23,14 +24,12 @@ if (button && status && analyze && asset) {
       return;
     }
     if (analyze.disabled) {
-      updateStatus("Análisis anterior en curso · se omitió esta revisión.");
+      updateStatus("Análisis anterior en curso · esta revisión se omitió.");
       return;
     }
-    updateStatus("LEYENDO " + asset.value + " · consultando velas M1 cerradas...");
+
+    updateStatus("LECTURA EN VIVO · revisando " + asset.value + " con velas M1 cerradas. Próxima revisión en 30 segundos.");
     analyze.click();
-    window.setTimeout(() => {
-      if (active) updateStatus("LECTURA EN VIVO ACTIVA · revisión cada 5 segundos · prepara señal para la próxima vela M1.");
-    }, 2500);
   }
 
   function stop() {
@@ -53,9 +52,13 @@ if (button && status && analyze && asset) {
   }
 
   button.addEventListener("click", () => active ? stop() : start());
+
   document.addEventListener("visibilitychange", () => {
     if (!active) return;
-    if (document.hidden) updateStatus("LECTURA EN PAUSA · pestaña en segundo plano.");
-    else analyzeLatestClosedCandles();
+    if (document.hidden) {
+      updateStatus("LECTURA EN PAUSA · pestaña en segundo plano.");
+    } else {
+      analyzeLatestClosedCandles();
+    }
   });
 }
