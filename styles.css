@@ -136,3 +136,5 @@
 .trap-detector small{display:block;margin-top:10px;color:#9bacc2;font-size:9px;line-height:1.5}
 .trap-status{display:block;margin-bottom:8px;color:#ffd27a;font-size:12px;letter-spacing:.05em}
 .trap-detector:has(.trap-status){min-height:48px}
+
+.signal-level.light-green{border-color:#23895e;background:#10372c;color:#8bffca}.signal-level.light-yellow{border-color:#8a642b;background:#3a2a13;color:#ffd27a}.signal-level.light-red{border-color:#a43b52;background:#3a1828;color:#ff9aaa}

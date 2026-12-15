@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { calculateEMA, calculateRSI, parseCandlesCSV, analyze, evaluateSignal } from "../engine.js";
+import { analyzeAdditionalIntelligence, calibrateScoreThreshold } from "../intelligence.js";
 
 test("EMA devuelve null cuando faltan datos", () => {
   assert.equal(calculateEMA([1, 2], 3), null);
@@ -65,4 +66,88 @@ test("las cuatro modalidades están disponibles y no inventan señales en un mer
 
 test("el motor rechaza una modalidad desconocida", () => {
   assert.throws(() => evaluateSignal(Array.from({ length: 30 }, (_, i) => 1 + i * 0.001), "exclusivo"), /Modalidad/);
+});
+
+
+test("el motor rechaza cierres no finitos o no positivos", () => {
+  assert.throws(() => evaluateSignal([1, 2, ...Array(19).fill(Number.NaN)]), /no son válidos/);
+  assert.throws(() => evaluateSignal(Array(21).fill(0)), /no son válidos/);
+});
+
+test("EMA y RSI no propagan valores no finitos", () => {
+  assert.equal(calculateEMA([1, 2, Number.NaN], 2), null);
+  assert.equal(calculateRSI([1, 2, 3, Number.POSITIVE_INFINITY], 2), null);
+});
+
+test("el motor exige suficientes cierres para un análisis completo", () => {
+  assert.throws(() => evaluateSignal([1, 2, 3]), /al menos 21 cierres/);
+});
+
+test("la ruptura ignora rangos OHLC malformados y usa cierres válidos", () => {
+  const closes = Array.from({ length: 30 }, (_, i) => 1 + i * 0.00001);
+  const malformed = Array.from({ length: 12 }, () => ({ high: NaN, low: -1, close: NaN }));
+  const result = evaluateSignal(closes, "ruptura", malformed);
+  assert.equal(result.mode, "ruptura");
+  assert.ok(Number.isFinite(result.technicalStrength));
+});
+
+
+test("la calibración conserva 4/6 con menos de 30 resultados", () => {
+  const history = Array.from({ length: 20 }, (_, i) => ({ symbol: "EUR/USD", direction: "CALL", outcome: i < 4 ? "WIN" : "LOSS" }));
+  const result = calibrateScoreThreshold(history, "EUR/USD", "CALL");
+  assert.equal(result.threshold, 4);
+  assert.equal(result.calibrated, false);
+});
+
+test("la calibración solo endurece a 5/6 con 30 resultados y tasa menor al 45%", () => {
+  const weak = Array.from({ length: 30 }, (_, i) => ({ symbol: "EUR/USD", direction: "CALL", outcome: i < 12 ? "WIN" : "LOSS" }));
+  const strong = Array.from({ length: 30 }, (_, i) => ({ symbol: "EUR/USD", direction: "PUT", outcome: i < 20 ? "WIN" : "LOSS" }));
+  assert.equal(calibrateScoreThreshold(weak, "EUR/USD", "CALL").threshold, 5);
+  assert.equal(calibrateScoreThreshold(strong, "EUR/USD", "PUT").threshold, 4);
+});
+
+test("la inteligencia adicional detecta proximidad a resistencia y bloquea compra tardía", () => {
+  const candles = Array.from({ length: 19 }, (_, i) => ({
+    open: 100.3, high: 101, low: 100.1, close: 100.5
+  }));
+  candles.push({ open: 100.92, high: 101.05, low: 100.9, close: 100.95 });
+  const result = analyzeAdditionalIntelligence(candles, candles.map(c => c.close), 58, [], "EUR/USD", "CALL");
+  assert.equal(result.zones, "CERCA DE RESISTENCIA");
+  assert.ok(result.blockers.some(message => message.includes("resistencia")));
+});
+
+test("la inteligencia adicional marca una vela de volatilidad excepcional", () => {
+  const candles = Array.from({ length: 19 }, () => ({ open: 100.2, high: 100.4, low: 100.2, close: 100.3 }));
+  candles.push({ open: 100.3, high: 101.2, low: 100.25, close: 101.1 });
+  const result = analyzeAdditionalIntelligence(candles, candles.map(c => c.close), 62, [], "EUR/USD", "CALL");
+  assert.equal(result.volatility, "CHOQUE DE VOLATILIDAD");
+  assert.ok(result.blockers.some(message => message.includes("volatilidad")));
+});
+
+test("la inteligencia adicional no inventa bloqueos si faltan velas válidas", () => {
+  const result = analyzeAdditionalIntelligence([], [], 50, [], "EUR/USD", "CALL");
+  assert.equal(result.ready, false);
+  assert.deepEqual(result.blockers, []);
+});
+
+
+test("la inteligencia adicional reconoce un retesteo que sostiene el nivel roto", () => {
+  const candles = Array.from({ length: 18 }, () => ({ open: 100.3, high: 101, low: 100.1, close: 100.5 }));
+  candles.push({ open: 100.8, high: 101.4, low: 100.4, close: 101.3 });
+  candles.push({ open: 101.1, high: 101.35, low: 100.95, close: 101.2 });
+  const result = analyzeAdditionalIntelligence(candles, candles.map(c => c.close), 58, [], "EUR/USD", null);
+  assert.equal(result.retest, "RETESTEO ALCISTA CONFIRMADO");
+});
+
+test("la inteligencia adicional detecta un posible giro contra la compra", () => {
+  const candles = [
+    ...Array.from({ length: 16 }, (_, i) => ({ open: 100 + i * 0.1, high: 100.2 + i * 0.1, low: 99.9 + i * 0.1, close: 100.1 + i * 0.1 })),
+    { open: 101.6, high: 101.7, low: 101.2, close: 101.3 },
+    { open: 101.3, high: 101.4, low: 100.9, close: 101.0 },
+    { open: 101.0, high: 101.1, low: 100.6, close: 100.7 },
+    { open: 100.7, high: 100.8, low: 100.3, close: 100.4 }
+  ];
+  const result = analyzeAdditionalIntelligence(candles, candles.map(c => c.close), 45, [], "EUR/USD", "CALL");
+  assert.equal(result.trendShift, "POSIBLE GIRO BAJISTA");
+  assert.ok(result.blockers.some(message => message.includes("giro bajista")));
 });

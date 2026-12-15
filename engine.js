@@ -1,13 +1,17 @@
 export function calculateEMA(values, period) {
   if (!Array.isArray(values) || !Number.isInteger(period) || period < 1 || values.length < period) return null;
+  const numbers = values.map(Number);
+  if (numbers.some(value => !Number.isFinite(value))) return null;
   const multiplier = 2 / (period + 1);
-  let ema = values.slice(0, period).reduce((sum, value) => sum + value, 0) / period;
-  for (const value of values.slice(period)) ema += (value - ema) * multiplier;
+  let ema = numbers.slice(0, period).reduce((sum, value) => sum + value, 0) / period;
+  for (const value of numbers.slice(period)) ema += (value - ema) * multiplier;
   return ema;
 }
 
 export function calculateRSI(values, period = 14) {
   if (!Array.isArray(values) || !Number.isInteger(period) || period < 1 || values.length <= period) return null;
+  values = values.map(Number);
+  if (values.some(value => !Number.isFinite(value))) return null;
   let gains = 0, losses = 0;
   for (let i = 1; i <= period; i++) {
     const change = values[i] - values[i - 1];
@@ -69,6 +73,10 @@ export function parseCandlesCSV(csv) {
 }
 
 export function analyze(closes) {
+  if (!Array.isArray(closes) || closes.length < 21) throw new Error("Se necesitan al menos 21 cierres para calcular EMA 21 y RSI 14.");
+  const prices = closes.map(Number);
+  if (prices.some(value => !Number.isFinite(value) || value <= 0)) throw new Error("Los cierres deben ser números finitos mayores que cero.");
+  closes = prices;
   const ema9 = calculateEMA(closes, 9);
   const ema21 = calculateEMA(closes, 21);
   const rsi = calculateRSI(closes, 14);
@@ -146,13 +154,18 @@ function evaluateReversal(closes, analysis) {
 }
 
 function evaluateBreakout(closes, analysis, candles = []) {
-  const usableCandles = Array.isArray(candles) && candles.length >= 9 ? candles.slice(-13, -1) : [];
+  const usableCandles = Array.isArray(candles)
+    ? candles.slice(-13, -1).filter(c => {
+        const high=Number(c.high??c.close),low=Number(c.low??c.close);
+        return Number.isFinite(high)&&Number.isFinite(low)&&high>=low&&low>0;
+      })
+    : [];
   const priorValues = closes.slice(-13, -1);
-  const rangeHigh = usableCandles.length
-    ? Math.max(...usableCandles.map(c => Number(c.high ?? c.close)).filter(Number.isFinite))
+  const rangeHigh = usableCandles.length >= 9
+    ? Math.max(...usableCandles.map(c => Number(c.high ?? c.close)))
     : Math.max(...priorValues);
-  const rangeLow = usableCandles.length
-    ? Math.min(...usableCandles.map(c => Number(c.low ?? c.close)).filter(Number.isFinite))
+  const rangeLow = usableCandles.length >= 9
+    ? Math.min(...usableCandles.map(c => Number(c.low ?? c.close)))
     : Math.min(...priorValues);
   const last = closes.at(-1), previous = closes.at(-2);
   const callBreak = last > rangeHigh && previous <= rangeHigh && analysis.rsi > 50;
@@ -171,6 +184,9 @@ function evaluateBreakout(closes, analysis, candles = []) {
 }
 
 export function evaluateSignal(closes, mode = "impulso", candles = []) {
+  if (!Array.isArray(closes) || closes.length < 21) throw new Error("Se necesitan al menos 21 cierres para analizar.");
+  if (closes.some(value => !Number.isFinite(Number(value)) || Number(value) <= 0)) throw new Error("Los cierres recibidos no son válidos.");
+  closes = closes.map(Number);
   if (Array.isArray(mode)) {
     const selected = [...new Set(mode)].filter(item => ["impulso", "reversion", "ruptura", "auto"].includes(item));
     if (!selected.length) throw new Error("Seleccioná al menos una estrategia.");

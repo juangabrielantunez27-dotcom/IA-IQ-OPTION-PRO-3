@@ -16,13 +16,14 @@ export default async function handler(req, res) {
   }
 
   const requested = String(req.query.symbol || "EUR/USD").trim();
+  if (!requested || requested.length > 80) return res.status(400).json({ error: "El nombre del activo no es válido." });
   const timeframe = String(req.query.timeframe || "M1").trim().toUpperCase();
   const requestedMarket = String(req.query.market || "turbo-options").trim().toLowerCase();
 
   if (!IQ_OPTION_MARKETS.includes(requestedMarket)) {
     return res.status(400).json({ error: "Tipo de opción no permitido." });
   }
-  if (!["M1", "M5", "M15"].includes(timeframe)) {
+  if (!["M1", "M5", "M15", "M30"].includes(timeframe)) {
     return res.status(400).json({ error: "Temporalidad no permitida." });
   }
 

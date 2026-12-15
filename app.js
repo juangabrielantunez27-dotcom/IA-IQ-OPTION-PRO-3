@@ -1,4 +1,5 @@
 import { evaluateSignal } from "./engine.js";
+import { analyzeAdditionalIntelligence } from "./intelligence.js";
 
 const $ = (id) => document.getElementById(id);
 const tg = window.Telegram?.WebApp;
@@ -20,7 +21,7 @@ try {
   const savedStats = JSON.parse(localStorage.getItem("iqpro3-mini-stats"));
   if (savedStats && Number.isFinite(savedStats.wins) && Number.isFinite(savedStats.losses)) stats = {wins:Math.max(0,savedStats.wins),losses:Math.max(0,savedStats.losses)};
   const savedHistory = JSON.parse(localStorage.getItem("iqpro3-signal-history"));
-  if (Array.isArray(savedHistory)) signalHistory = savedHistory.slice(0,20);
+  if (Array.isArray(savedHistory)) signalHistory = savedHistory.slice(0,200);
 } catch {}
 const analysisModes = {
   impulso: {label:"📈 IMPULSO", name:"IMPULSO"},
@@ -56,22 +57,22 @@ function renderHistory(){
   const root=$("signal-history"); if(!root)return;
   root.innerHTML="";
   if(!signalHistory.length){root.innerHTML='<p class="history-empty">Todavía no hay resultados registrados. Analizá un activo y marcá WIN o LOSS al finalizar.</p>';return;}
-  signalHistory.forEach(item=>{
+  signalHistory.slice(0,20).forEach(item=>{
     const row=document.createElement("div");row.className="history-row";
     const main=document.createElement("div");main.className="history-main";
     const symbol=document.createElement("b");symbol.textContent=item.symbol||"Activo";
-    const detail=document.createElement("small");detail.textContent=new Date(item.at).toLocaleString("es-AR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})+" · "+(item.direction==="CALL"?"ALCISTA ↑":"BAJISTA ↓")+" · Fuerza "+item.strength+"/100";
+    const detail=document.createElement("small");detail.textContent=new Date(item.at).toLocaleString("es-AR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})+" · "+(item.direction==="CALL"?"COMPRA ↑":"VENTA ↓")+" · Fuerza "+item.strength+"/100";
     main.append(symbol,detail);
     const outcome=document.createElement("strong");outcome.className=item.outcome==="WIN"?"history-win":"history-loss";outcome.textContent=item.outcome;
     row.append(main,outcome);root.append(row);
   });
 }
-function saveHistory(){try{localStorage.setItem("iqpro3-signal-history",JSON.stringify(signalHistory.slice(0,20)));}catch{}renderHistory();}
+function saveHistory(){try{localStorage.setItem("iqpro3-signal-history",JSON.stringify(signalHistory.slice(0,200)));}catch{}renderHistory();}
 function recordOutcome(outcome){
   if(!latest?.signal)return;
   const symbol=$("asset").value;
   signalHistory.unshift({symbol,direction:latest.signal,strength:latest.technicalStrength,outcome,at:Date.now(),market:$("market").value});
-  signalHistory=signalHistory.slice(0,20);
+  signalHistory=signalHistory.slice(0,200);
   stats[outcome==="WIN"?"wins":"losses"]++;
   saveHistory();renderStats();$("win-btn").disabled=true;$("loss-btn").disabled=true;
   setStatus(outcome+" registrado. El historial quedó guardado en este dispositivo.");
@@ -164,16 +165,15 @@ function renderSignal(result, payload){
   $("result-mode").textContent = selectedModes.length === 4 ? "LAS 4 ESTRATEGIAS" : selectedModes.map(mode => analysisModes[mode].name).join(" + ");
   setRobotMood(direction==="CALL"?"call":direction==="PUT"?"put":"neutral", opportunityOnly ? "OPORTUNIDAD DETECTADA" : undefined);
   card.classList.add(direction==="CALL"?"call":direction==="PUT"?"put":"neutral");
-  $("signal-level").textContent=signal
-    ? "🟢 ENTRADA HABILITADA · "+result.tradeScore+"/6"
-    : Number.isInteger(result.tradeScore)
-      ? "🟠 ESPERAR · NO COMPRAR NI VENDER"
-      : "🟠 SIN DIRECCIÓN CLARA";
-  $("signal-title").textContent=signal?(signal==="CALL"?"ALCISTA ↑ CONFIRMADA":"BAJISTA ↓ CONFIRMADA"):opportunityOnly?("OPORTUNIDAD "+(direction==="CALL"?"ALCISTA ↑":"BAJISTA ↓")):"ESPERAR";
+  const signalLevel=$("signal-level");
+  signalLevel.classList.remove("light-green","light-yellow","light-red");
+  signalLevel.classList.add((result.marketLight||"").startsWith("VERDE")?"light-green":(result.marketLight||"").startsWith("ROJO")?"light-red":"light-yellow");
+  signalLevel.textContent=(result.marketLight||"AMARILLO · ESPERAR CONFIRMACIÓN")+" · "+(signal?"PUNTAJE "+result.tradeScore+"/6":Number.isInteger(result.tradeScore)?"COMPRA "+(result.tradeScores?.CALL??0)+"/6 · VENTA "+(result.tradeScores?.PUT??0)+"/6":"SIN DIRECCIÓN CLARA");
+  $("signal-title").textContent=signal?(signal==="CALL"?"COMPRA ↑ CONFIRMADA":"VENTA ↓ CONFIRMADA"):opportunityOnly?("OPORTUNIDAD "+(direction==="CALL"?"COMPRA ↑":"VENTA ↓")):"SIN ENTRADA";
   $("signal-message").textContent=signal
-    ? (signal==="CALL"?"🟢 ALCISTA ↑ habilitada: ":"🔴 BAJISTA ↓ habilitada: ")+"la dirección final confirmó "+result.tradeScore+"/6 condiciones sobre velas cerradas. Revisá el vencimiento y el riesgo."
+    ? (signal==="CALL"?"🟢 COMPRA ↑ habilitada: ":"🔴 VENTA ↓ habilitada: ")+"la dirección final confirmó "+result.tradeScore+"/6 condiciones sobre velas cerradas. Revisá el vencimiento y el riesgo."
     : Number.isInteger(result.tradeScore)
-      ? "🟠 ALCISTA "+(result.tradeScores?.CALL??0)+"/6 · BAJISTA "+(result.tradeScores?.PUT??0)+"/6. "+(result.qualityGate?.blockers?.length ? "Control de calidad: "+result.qualityGate.blockers[0]+" " : "Se necesita una sola dirección con al menos 5/6. ")+"ESPERAR; NO COMPRAR NI VENDER."
+      ?  "🟠 COMPRA "+(result.tradeScores?.CALL??0)+"/6 · VENTA "+(result.tradeScores?.PUT??0)+"/6. "+(result.qualityGate?.blockers?.length ? "Control de calidad: "+result.qualityGate.blockers[0]+" " : "Se necesita una sola dirección con al menos 4/6 y ventaja mínima de un punto. ")+"Sin entrada por ahora."
       : "🟠 El mercado está mezclado o sin una dirección clara. No se fuerza una señal.";
   $("score").innerHTML=result.technicalStrength+'<small>/100</small>';
   $("score-bar").style.width=result.technicalStrength+"%";
@@ -199,8 +199,15 @@ function renderSignal(result, payload){
     const bias=document.createElement("strong");bias.className="candle-bias";bias.textContent="Lectura de velas: "+reading.bias;
     patternBox.append(bias);
     [reading.last,...reading.items].filter(Boolean).forEach(line=>{const p=document.createElement("p");p.textContent="• "+line;patternBox.append(p);});
-    const note=document.createElement("small");note.textContent="Los patrones describen el comportamiento observado; no predicen con certeza la próxima vela ni reemplazan el filtro 5/6.";
+    const note=document.createElement("small");note.textContent="Los patrones describen el comportamiento observado; no predicen con certeza la próxima vela ni reemplazan los controles de riesgo.";
     patternBox.append(note);
+  }
+  const contextBox=$("confirmations");
+  if(contextBox&&result.advancedContext){
+    const ctx=result.advancedContext, extra=result.extraIntelligence||{};
+    contextBox.textContent += "\\n• ESTRUCTURA: "+ctx.structure+" · LIQUIDEZ: "+ctx.liquidity+" · FVG: "+ctx.fvg+" · ZONA: "+ctx.orderBlock+" · AGOTAMIENTO: "+ctx.exhaustion+" · VOLATILIDAD: "+ctx.expansion;
+    contextBox.textContent += "\\n• NUEVOS CONTROLES: "+(extra.zones||"—")+" · "+(extra.retest||"—")+" · "+(extra.trendShift||"—")+" · "+(extra.regime||"—");
+    if(result.learning)contextBox.textContent += "\\n• HISTORIAL DEL ACTIVO: "+result.learning.samples+" muestras · "+(result.learning.rate===null?"sin tasa suficiente":result.learning.rate+"% WIN")+" · "+result.learning.note;
   }
   const trapBox=$("trap-detector");
   if(trapBox){
@@ -216,8 +223,8 @@ function renderSignal(result, payload){
     const phrase = opportunityOnly
       ? "¡Atención, guerrero! Hay una oportunidad " + direction + " en " + (payload.symbol || $("asset").value) + ". Una estrategia la detecta, pero todavía falta consenso. Fuerza técnica: " + result.technicalStrength + " de 100. ¡Cuidado y concentración!"
       : direction === "CALL"
-        ? "¡Poder al máximo! ¡ALCISTA confirmada en " + (payload.symbol || $("asset").value) + "! Hora prevista de entrada " + new Date(entryAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"America/Argentina/Buenos_Aires"}) + ", hora argentina. Verificá que la señal siga vigente y controlá el riesgo."
-        : "¡Atención, guerrero! ¡BAJISTA confirmada en " + (payload.symbol || $("asset").value) + "! Hora prevista de entrada " + new Date(entryAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"America/Argentina/Buenos_Aires"}) + ", hora argentina. Verificá que la señal siga vigente y controlá el riesgo.";
+        ? "¡Poder al máximo! ¡COMPRA confirmada en " + (payload.symbol || $("asset").value) + "! Hora prevista de entrada " + new Date(entryAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"America/Argentina/Buenos_Aires"}) + ", hora argentina. Verificá que la señal siga vigente y controlá el riesgo."
+        : "¡Atención, guerrero! ¡VENTA confirmada en " + (payload.symbol || $("asset").value) + "! Hora prevista de entrada " + new Date(entryAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"America/Argentina/Buenos_Aires"}) + ", hora argentina. Verificá que la señal siga vigente y controlá el riesgo.";
     speakRobot(phrase); lastSpokenSignal = speechKey;
   } else if(!speechKey){ lastSpokenSignal = ""; speakRobot("¡El mercado todavía no muestra una dirección clara! Seguimos buscando una oportunidad con mejores condiciones."); }
 }
@@ -309,7 +316,7 @@ function readCandlePatterns(candles) {
 function assessMarketQuality(closes, candles) {
   const blockers = [], notes = [];
   if (!Array.isArray(candles) || candles.length < 50 || closes.length < 50) {
-    return {ready:false, adx:null, atr:null, atrPct:null, bbWidthPct:null, trend:"NO DISPONIBLE",
+    return {ready:false,adx:null,atr:null,atrPct:null,bbWidthPct:null,trend:"NO DISPONIBLE",
       blockers:["Se requieren al menos 50 velas cerradas para validar tendencia y volatilidad."],notes:[]};
   }
   const bars = candles.slice(-60).map(c => ({
@@ -320,56 +327,76 @@ function assessMarketQuality(closes, candles) {
     return {ready:false,adx:null,atr:null,atrPct:null,bbWidthPct:null,trend:"DATOS INVÁLIDOS",
       blockers:["Hay velas OHLC incompletas o incoherentes; se cancela el análisis."],notes:[]};
   }
-  const trs=[], plusDM=[], minusDM=[];
+
+  // ATR, +DI, -DI y ADX con suavizado de Wilder (período 14).
+  const trueRanges=[], plusDM=[], minusDM=[];
   for(let i=1;i<bars.length;i++){
     const cur=bars[i],prev=bars[i-1];
-    trs.push(Math.max(cur.high-cur.low,Math.abs(cur.high-prev.close),Math.abs(cur.low-prev.close)));
+    trueRanges.push(Math.max(cur.high-cur.low,Math.abs(cur.high-prev.close),Math.abs(cur.low-prev.close)));
     const up=cur.high-prev.high,down=prev.low-cur.low;
     plusDM.push(up>down&&up>0?up:0);
     minusDM.push(down>up&&down>0?down:0);
   }
-  const avg=a=>a.reduce((x,y)=>x+y,0)/Math.max(1,a.length);
-  const atr=avg(trs.slice(-14));
-  const priorAtr=avg(trs.slice(-28,-14));
-  const plus=avg(plusDM.slice(-14)),minus=avg(minusDM.slice(-14));
-  const plusDI=atr>0?100*plus/atr:0,minusDI=atr>0?100*minus/atr:0;
-  const dx=plusDI+minusDI>0?100*Math.abs(plusDI-minusDI)/(plusDI+minusDI):0;
+  const period=14, avg=a=>a.reduce((x,y)=>x+y,0)/Math.max(1,a.length);
+  if(trueRanges.length<period+1) return {ready:false,adx:null,atr:null,atrPct:null,bbWidthPct:null,trend:"NO DISPONIBLE",
+    blockers:["No hay suficientes rangos para calcular ADX y ATR."],notes:[]};
+  let smoothTR=trueRanges.slice(0,period).reduce((a,b)=>a+b,0);
+  let smoothPlus=plusDM.slice(0,period).reduce((a,b)=>a+b,0);
+  let smoothMinus=minusDM.slice(0,period).reduce((a,b)=>a+b,0);
   const dxValues=[];
-  for(let i=Math.max(0,trs.length-14);i<trs.length;i++){
-    const t=avg(trs.slice(Math.max(0,i-13),i+1));
-    const p=avg(plusDM.slice(Math.max(0,i-13),i+1));
-    const m=avg(minusDM.slice(Math.max(0,i-13),i+1));
-    const pdi=t>0?100*p/t:0,mdi=t>0?100*m/t:0;
-    dxValues.push(pdi+mdi>0?100*Math.abs(pdi-mdi)/(pdi+mdi):0);
+  let atr=smoothTR/period, priorAtr=atr;
+  for(let i=period-1;i<trueRanges.length;i++){
+    if(i>=period){
+      priorAtr=smoothTR/period;
+      smoothTR=smoothTR-smoothTR/period+trueRanges[i];
+      smoothPlus=smoothPlus-smoothPlus/period+plusDM[i];
+      smoothMinus=smoothMinus-smoothMinus/period+minusDM[i];
+    }
+    atr=smoothTR/period;
+    const plusDI=atr>0?100*(smoothPlus/period)/atr:0;
+    const minusDI=atr>0?100*(smoothMinus/period)/atr:0;
+    const sum=plusDI+minusDI;
+    dxValues.push(sum>0?100*Math.abs(plusDI-minusDI)/sum:0);
   }
-  const adx=avg(dxValues);
+  let adx=dxValues.length>=period?avg(dxValues.slice(0,period)):avg(dxValues);
+  for(const dx of dxValues.slice(period)) adx=(adx*(period-1)+dx)/period;
+  const plus=atr>0?100*(smoothPlus/period)/atr:0;
+  const minus=atr>0?100*(smoothMinus/period)/atr:0;
+
   const last=bars.at(-1), price=last.close;
   const atrPct=price>0?atr/price*100:0;
   const closes20=bars.slice(-20).map(c=>c.close), mean=avg(closes20);
   const variance=avg(closes20.map(v=>(v-mean)**2));
   const bbWidthPct=mean>0?(4*Math.sqrt(variance)/mean)*100:0;
+  // Eficiencia de Kaufman: separa desplazamientos direccionales de ruido/chop.
+  const path=closes20.slice(1).reduce((sum,value,index)=>sum+Math.abs(value-closes20[index]),0);
+  const efficiencyRatio=path>0?Math.abs(closes20.at(-1)-closes20[0])/path:0;
   const ema20=calculateLocalEMA(closes.map(Number),20),ema50=calculateLocalEMA(closes.map(Number),50);
   const trend=ema20>ema50?"ALCISTA":ema20<ema50?"BAJISTA":"LATERAL";
   const prior=bars.slice(-21,-1);
   const resistance=Math.max(...prior.map(c=>c.high));
   const support=Math.min(...prior.map(c=>c.low));
   const extension=Math.abs(price-ema20);
-  const directionDI=plusDI>minusDI?"ALCISTA":minusDI>plusDI?"BAJISTA":"MIXTA";
+  const directionDI=plus>minus?"ALCISTA":minus>plus?"BAJISTA":"MIXTA";
   if(!Number.isFinite(adx)||!Number.isFinite(atr)||atr<=0){
     blockers.push("No se pudieron calcular ADX/ATR con datos válidos.");
   } else {
-    if(adx<12) blockers.push("ADX "+adx.toFixed(1)+": mercado sin tendencia suficiente; posible lateralidad.");
-    else notes.push("ADX "+adx.toFixed(1)+": fuerza de tendencia calculada.");
-    if(priorAtr>0&&trs.at(-1)>priorAtr*2.5) blockers.push("Volatilidad anormal: la última vela supera 2,5 veces el ATR previo.");
-    else notes.push("ATR "+atr.toPrecision(5)+" ("+atrPct.toFixed(3)+"%): rango medio de movimiento.");
-    if(extension>atr*1.8) blockers.push("Precio demasiado extendido respecto de EMA 20; riesgo de entrar tarde.");
+    if(adx<12) blockers.push("ADX "+adx.toFixed(1)+": mercado muy lateral; señal poco confiable.");
+    else notes.push("ADX "+adx.toFixed(1)+" (Wilder 14): fuerza de tendencia calculada.");
+    if(adx<16&&efficiencyRatio<0.18) blockers.push("Mercado entrecortado: el precio avanza poco en relación con el ruido de las últimas 20 velas.");
+    const regime=adx>=20&&efficiencyRatio>=0.25?"TENDENCIA":adx<16||efficiencyRatio<0.18?"LATERAL / RUIDOSO":"TRANSICIÓN";
+    notes.push("RÉGIMEN: "+regime+" · eficiencia direccional "+(efficiencyRatio*100).toFixed(0)+"% (20 velas).");
+    if(priorAtr>0&&trueRanges.at(-1)>priorAtr*3.2) blockers.push("Volatilidad anormal: la última vela supera 2,5 veces el ATR previo.");
+    else notes.push("ATR "+atr.toPrecision(5)+" ("+atrPct.toFixed(3)+"%): rango medio suavizado.");
+    if(extension>atr*2.3) blockers.push("Precio demasiado extendido respecto de EMA 20; riesgo de entrar tarde.");
     const nextResistance=resistance-price, nextSupport=price-support;
     if(nextResistance>0&&nextResistance<atr*0.15) blockers.push("Resistencia inmediata muy cercana; poco espacio alcista.");
     if(nextSupport>0&&nextSupport<atr*0.15) blockers.push("Soporte inmediato muy cercano; poco espacio bajista.");
     notes.push("Bandas de Bollinger: amplitud "+bbWidthPct.toFixed(3)+"%.");
     notes.push("Dirección +DI/-DI: "+directionDI+" · EMA 20/50: "+trend+".");
   }
-  return {ready:true,adx,atr,atrPct,bbWidthPct,trend,ema20,ema50,plusDI,minusDI,blockers,notes};
+  const regime=adx>=20&&efficiencyRatio>=0.25?"TENDENCIA":adx<16||efficiencyRatio<0.18?"LATERAL / RUIDOSO":"TRANSICIÓN";
+  return {ready:true,adx,atr,atrPct,bbWidthPct,efficiencyRatio,regime,trend,ema20,ema50,plusDI:plus,minusDI:minus,blockers,notes};
 }
 function calculateLocalEMA(values,period){
   if(values.length<period)return null;
@@ -417,79 +444,164 @@ function detectTrapRisk(candles, candidate = null) {
   return {status:blockers.length?"TRAMPA / RECHAZO DETECTADO":(bullTrap||bearTrap||bearishRejection||bullishRejection)?"ALERTA PARA REVISAR":"SIN TRAMPA CLARA",blocked:blockers.length>0,blockers,notes,levels:{resistance:highLevel,support:lowLevel}};
 }
 
+
+function analyzeAdvancedContext(candles, closes, rsiValue) {
+  const bars=(candles||[]).slice(-40).map(c=>({open:Number(c.open),high:Number(c.high),low:Number(c.low),close:Number(c.close)}));
+  const notes=[], alerts=[];
+  if(bars.length<20||bars.some(c=>![c.open,c.high,c.low,c.close].every(Number.isFinite))) {
+    return {ready:false,structure:"NO DISPONIBLE",liquidity:"NO DISPONIBLE",fvg:"NO DISPONIBLE",orderBlock:"NO DISPONIBLE",exhaustion:"NO DISPONIBLE",expansion:"NO DISPONIBLE",session:"NO DISPONIBLE",notes:["Contexto avanzado: faltan velas válidas."]};
+  }
+  const last=bars.at(-1),prior=bars.slice(-16,-1);
+  const pivotsHigh=[],pivotsLow=[];
+  for(let i=2;i<bars.length-2;i++){
+    if(bars[i].high>bars[i-1].high&&bars[i].high>bars[i-2].high&&bars[i].high>=bars[i+1].high&&bars[i].high>=bars[i+2].high)pivotsHigh.push({index:i,value:bars[i].high});
+    if(bars[i].low<bars[i-1].low&&bars[i].low<bars[i-2].low&&bars[i].low<=bars[i+1].low&&bars[i].low<=bars[i+2].low)pivotsLow.push({index:i,value:bars[i].low});
+  }
+  const highs=pivotsHigh.slice(-3),lows=pivotsLow.slice(-3);
+  const risingHighs=highs.length>=2&&highs.at(-1).value>highs.at(-2).value;
+  const fallingHighs=highs.length>=2&&highs.at(-1).value<highs.at(-2).value;
+  const risingLows=lows.length>=2&&lows.at(-1).value>lows.at(-2).value;
+  const fallingLows=lows.length>=2&&lows.at(-1).value<lows.at(-2).value;
+  const structure=risingHighs&&risingLows?"ALCISTA":fallingHighs&&fallingLows?"BAJISTA":"MIXTA / TRANSICIÓN";
+  const swingHigh=highs.at(-1)?.value??Math.max(...prior.map(c=>c.high));
+  const swingLow=lows.at(-1)?.value??Math.min(...prior.map(c=>c.low));
+  const structureBreak=last.close>swingHigh?"RUPTURA ALCISTA DE ESTRUCTURA":last.close<swingLow?"RUPTURA BAJISTA DE ESTRUCTURA":"SIN RUPTURA CONFIRMADA";
+  if(structureBreak!=="SIN RUPTURA CONFIRMADA")notes.push(structureBreak+" en cierre confirmado; vigilar posible retesteo.");
+  const sweepHigh=last.high>swingHigh&&last.close<swingHigh;
+  const sweepLow=last.low<swingLow&&last.close>swingLow;
+  const liquidity=sweepHigh?"BARRIDA DE MÁXIMOS":sweepLow?"BARRIDA DE MÍNIMOS":"SIN BARRIDA CLARA";
+  if(sweepHigh)alerts.push("Barrida de máximos: posible caza de liquidez y rechazo; no perseguir compra.");
+  if(sweepLow)alerts.push("Barrida de mínimos: posible caza de liquidez y rechazo; no perseguir venta.");
+  const a=bars.at(-3),b=bars.at(-2),c=last;
+  const bullFvg=b.low>a.high, bearFvg=b.high<a.low;
+  const fvg=bullFvg?"DESEQUILIBRIO ALCISTA":bearFvg?"DESEQUILIBRIO BAJISTA":"NO DETECTADO";
+  if(bullFvg||bearFvg)notes.push("Desequilibrio de tres velas "+(bullFvg?"alcista":"bajista")+" detectado; zona aproximada, no orden institucional confirmada.");
+  const ranges=bars.slice(-21,-1).map(x=>x.high-x.low).filter(x=>x>0).sort((x,y)=>x-y);
+  const median=ranges[Math.floor(ranges.length/2)]||0,range=last.high-last.low;
+  const expansion=median>0&&range>median*1.65?"EXPANSIÓN DE VOLATILIDAD":median>0&&range<median*.55?"CONTRACCIÓN":"NORMAL";
+  if(expansion==="EXPANSIÓN DE VOLATILIDAD")alerts.push("Expansión de rango: esperar cierre y retesteo; aumenta el riesgo de entrada tardía.");
+  if(expansion==="CONTRACCIÓN")notes.push("Volatilidad comprimida: posible preparación de movimiento, dirección aún desconocida.");
+  let orderBlock="NO DETECTADO";
+  const atrProxy=median||range;
+  for(let i=bars.length-4;i>=Math.max(0,bars.length-12);i--){
+    const base=bars[i],next=bars.slice(i+1,Math.min(i+4,bars.length));
+    const impulse=next.length&&Math.abs(next.at(-1).close-base.close)>atrProxy*1.5;
+    if(impulse&&base.close<base.open&&next.at(-1).close>base.close){orderBlock="ZONA DEMANDANTE APROXIMADA";break;}
+    if(impulse&&base.close>base.open&&next.at(-1).close<base.close){orderBlock="ZONA OFERTANTE APROXIMADA";break;}
+  }
+  if(orderBlock!=="NO DETECTADO")notes.push(orderBlock+": proxy basado en vela opuesta previa a desplazamiento; no representa flujo institucional observado.");
+  const body=Math.abs(last.close-last.open),upper=last.high-Math.max(last.open,last.close),lower=Math.min(last.open,last.close)-last.low;
+  const exhaustion=(rsiValue>=70&&upper>body*1.2)?"POSIBLE AGOTAMIENTO ALCISTA":(rsiValue<=30&&lower>body*1.2)?"POSIBLE AGOTAMIENTO BAJISTA":"SIN AGOTAMIENTO CLARO";
+  if(exhaustion!=="SIN AGOTAMIENTO CLARO")alerts.push(exhaustion+": esperar confirmación de giro, no anticipar.");
+  const hour=Number(new Intl.DateTimeFormat("en-GB",{timeZone:"America/Argentina/Buenos_Aires",hour:"2-digit",hourCycle:"h23"}).format(new Date()));
+  const session=hour>=3&&hour<8?"APERTURA EUROPEA APROX.":hour>=8&&hour<13?"EUROPA / SOLAPAMIENTO APROX.":hour>=13&&hour<18?"SESIÓN AMERICANA APROX.":"HORARIO DE MENOR ACTIVIDAD / OTC";
+  notes.push("Estructura "+structure+" · sesión horaria estimada: "+session+". Los horarios no garantizan liquidez ni disponibilidad.");
+  return {ready:true,structure,structureBreak,liquidity,fvg,orderBlock,exhaustion,expansion,session,swingHigh,swingLow,alerts,notes};
+}
+
+function summarizeLocalLearning(history, symbol, direction) {
+  const relevant=(Array.isArray(history)?history:[]).filter(x=>x.symbol===symbol&&x.direction===direction&&["WIN","LOSS"].includes(x.outcome));
+  const wins=relevant.filter(x=>x.outcome==="WIN").length;
+  return {samples:relevant.length,wins,losses:relevant.length-wins,rate:relevant.length?Math.round(wins/relevant.length*100):null,
+    note:relevant.length<10?"Muestra pequeña: todavía no se usa para alterar señales.":"Estadística descriptiva local; no predice el próximo resultado."};
+}
+
 function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
   const last=Number(closes.at(-1)),ema9=Number(result.ema9),ema21=Number(result.ema21),rsi=Number(result.rsi);
-  const moves=closes.slice(-6).slice(1).map((value,index)=>Number(value)-Number(closes.slice(-6)[index]));
+  const recent=closes.slice(-6).map(Number);
+  const moves=recent.slice(1).map((value,index)=>value-recent[index]);
   const alignedUp=moves.filter(move=>move>0).length,alignedDown=moves.filter(move=>move<0).length;
   const candle=candles.at(-1)||{},candleOpen=Number(candle.open),candleClose=Number(candle.close??last);
   const validCandle=Number.isFinite(candleOpen)&&Number.isFinite(candleClose);
-  const previousCandle=candles.at(-2)||{};
-  const previousOpen=Number(previousCandle.open),previousClose=Number(previousCandle.close);
-  const lastTwoValid=[candleOpen,candleClose,previousOpen,previousClose].every(Number.isFinite);
-  const twoBullish=lastTwoValid&&candleClose>candleOpen&&previousClose>previousOpen;
-  const twoBearish=lastTwoValid&&candleClose<candleOpen&&previousClose<previousOpen;
+  const candleUp=validCandle&&candleClose>candleOpen,candleDown=validCandle&&candleClose<candleOpen;
   const scoreFor=direction=>{
     const up=direction==="CALL";
     const checks=[
       up?ema9>ema21:ema9<ema21,
       up?last>ema9:last<ema9,
       up?rsi>50:rsi<50,
-      up?rsi>=54:rsi<=46,
-      (up?alignedUp:alignedDown)>=3,
-      validCandle&&(up?candleClose>candleOpen:candleClose<candleOpen)
+      up?rsi>=52:rsi<=48,
+      (up?alignedUp:alignedDown)>=2,
+      up?candleUp:candleDown
     ];
     return checks.filter(Boolean).length;
   };
   const callScore=scoreFor("CALL"),putScore=scoreFor("PUT");
-  const candidate=callScore>=5&&callScore>putScore?"CALL":putScore>=5&&putScore>callScore?"PUT":null;
+  const symbol=$("asset")?.value||"";
+  const extra=analyzeAdditionalIntelligence(candles,closes,rsi,signalHistory,symbol,null);
+  const callThreshold=extra.calibration.CALL.threshold,putThreshold=extra.calibration.PUT.threshold;
+  // Base 4/6; solo se eleva a 5/6 tras 30 resultados locales y rendimiento débil.
+  const candidate=callScore>=callThreshold&&callScore>=putScore+1?"CALL"
+    :putScore>=putThreshold&&putScore>=callScore+1?"PUT":null;
+  const intelligence=analyzeAdditionalIntelligence(candles,closes,rsi,signalHistory,symbol,candidate);
   const quality=assessMarketQuality(closes,candles);
   const trapGuard=detectTrapRisk(candles,candidate);
+  const advanced=analyzeAdvancedContext(candles,closes,rsi);
+  if(candidate&&intelligence.ready)quality.blockers.push(...intelligence.blockers);
+  if(candidate&&advanced.ready){
+    if(candidate==="CALL"&&advanced.liquidity==="BARRIDA DE MÁXIMOS")quality.blockers.push("Barrida de máximos y cierre debajo: evitar compra tardía.");
+    if(candidate==="PUT"&&advanced.liquidity==="BARRIDA DE MÍNIMOS")quality.blockers.push("Barrida de mínimos y cierre encima: evitar venta tardía.");
+    if(candidate==="CALL"&&advanced.exhaustion==="POSIBLE AGOTAMIENTO ALCISTA")quality.blockers.push("Posible agotamiento alcista en zona extrema.");
+    if(candidate==="PUT"&&advanced.exhaustion==="POSIBLE AGOTAMIENTO BAJISTA")quality.blockers.push("Posible agotamiento bajista en zona extrema.");
+  }
   if(candidate&&trapGuard.blocked)quality.blockers.push(...trapGuard.blockers.map(message=>"CENTINELA ANTITRAMPAS: "+message));
   if(candidate){
-    if(candidate==="CALL"&&!twoBullish)quality.blockers.push("Las últimas dos velas M1 cerradas no confirman continuidad alcista.");
-    if(candidate==="PUT"&&!twoBearish)quality.blockers.push("Las últimas dos velas M1 cerradas no confirman continuidad bajista.");
     if(!multiTimeframe?.ready){
-      quality.blockers.push("Confirmación M5/M15 no disponible o desactualizada; se bloquea la entrada.");
+      quality.blockers.push("No hay confirmación M5 disponible o los datos están desactualizados.");
     } else {
       const expected=candidate==="CALL"?"ALCISTA":"BAJISTA";
-      if(multiTimeframe.M5!==expected)quality.blockers.push("M5 no confirma "+expected+"; tendencia "+multiTimeframe.M5+".");
-      if(multiTimeframe.M15!==expected)quality.blockers.push("M15 no confirma "+expected+"; tendencia "+multiTimeframe.M15+".");
+      const opposite=candidate==="CALL"?"BAJISTA":"ALCISTA";
+      if(multiTimeframe.M5!==expected)quality.blockers.push("M5 no acompaña la dirección "+expected+".");
+      if(multiTimeframe.M15===opposite)quality.blockers.push("M15 muestra una tendencia contraria fuerte; evitar perseguir la señal.");
+      if(multiTimeframe.M30===opposite)quality.notes.push("M30 aporta contexto contrario: extremar cautela y esperar nueva confirmación.");
     }
   }
   if(candidate&&quality.ready){
-    if(candidate==="CALL"&&quality.trend!=="ALCISTA")quality.blockers.push("EMA 20/50 no confirma la dirección alcista.");
-    if(candidate==="PUT"&&quality.trend!=="BAJISTA")quality.blockers.push("EMA 20/50 no confirma la dirección bajista.");
-    if(candidate==="CALL"&&quality.plusDI<=quality.minusDI)quality.blockers.push("+DI no supera -DI; presión direccional no acompaña.");
-    if(candidate==="PUT"&&quality.minusDI<=quality.plusDI)quality.blockers.push("-DI no supera +DI; presión direccional no acompaña.");
+    if(candidate==="CALL"&&quality.trend==="BAJISTA")quality.blockers.push("La tendencia EMA 20/50 está claramente bajista.");
+    if(candidate==="PUT"&&quality.trend==="ALCISTA")quality.blockers.push("La tendencia EMA 20/50 está claramente alcista.");
+    if(candidate==="CALL"&&quality.minusDI>quality.plusDI*1.25)quality.blockers.push("La presión vendedora +DI/-DI contradice con fuerza la compra.");
+    if(candidate==="PUT"&&quality.plusDI>quality.minusDI*1.25)quality.blockers.push("La presión compradora +DI/-DI contradice con fuerza la venta.");
   }
   const winner=candidate&&quality.ready&&quality.blockers.length===0?candidate:null;
   const bestScore=Math.max(callScore,putScore);
   result.tradeScore=bestScore;
   result.tradeScores={CALL:callScore,PUT:putScore};
+  result.scoreThresholds={CALL:callThreshold,PUT:putThreshold};
+  result.extraIntelligence=intelligence;
   result.qualityGate=quality;
   result.trapGuard=trapGuard;
+  result.advancedContext=advanced;
+  result.preAlert=candidate?{direction:candidate,status:quality.blockers.length?'EN FORMACIÓN · BLOQUEADA':'CANDIDATA · FALTA CONFIRMACIÓN FINAL'}:null;
+  result.marketLight=winner?"VERDE · CONDICIONES CONFIRMADAS":candidate&&quality.blockers.length?"ROJO · RIESGO / ENTRADA BLOQUEADA":"AMARILLO · ESPERAR CONFIRMACIÓN";
   result.candlePatterns=readCandlePatterns(candles);
   result.tradeDirection=winner;
   result.candleAudit=[
     "Velas recibidas: "+candles.length+" · orden cronológico verificado en servidor.",
-    "Última vela cerrada: "+(candle.to?new Date(candle.to).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"hora no disponible")+" · "+(validCandle?(candleClose>candleOpen?"cuerpo alcista":candleClose<candleOpen?"cuerpo bajista":"cuerpo neutro"):"OHLC incompleto")+"."
+    "Última vela cerrada: "+(candle.to?new Date(candle.to).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"hora no disponible")+" · "+(validCandle?(candleUp?"cuerpo alcista":candleDown?"cuerpo bajista":"cuerpo neutro"):"OHLC incompleto")+"."
   ];
   result.signal=winner;
+  result.learning=winner?summarizeLocalLearning(signalHistory,$("asset")?.value,winner):null;
   result.opportunity=null;
   result.confirmations=[
-    ...(result.confirmations||[]).filter(item=>!/FILTRO DE ENTRADA|Confirmación fuerte:|Oportunidad temprana:/i.test(item)),
-    "FILTRO DIRECCIONAL: ALCISTA "+callScore+"/6 · BAJISTA "+putScore+"/6.",
+    ...(result.confirmations||[]).filter(item=>!/FILTRO DIRECCIONAL:|DIRECCIÓN TEMPRANA:|DIRECCIÓN ÚNICA + CALIDAD/i.test(item)),
+    "FILTRO DIRECCIONAL: COMPRA "+callScore+"/6 (mínimo "+callThreshold+"/6) · VENTA "+putScore+"/6 (mínimo "+putThreshold+"/6) · ventaja mínima de 1 punto.",
+    "DESGLOSE COMPRA: "+(ema9>ema21?"✓":"✗")+" EMA9/21 · "+(last>ema9?"✓":"✗")+" precio/EMA9 · "+(rsi>50?"✓":"✗")+" RSI>50 · "+(rsi>=52?"✓":"✗")+" RSI>=52 · "+(alignedUp>=2?"✓":"✗")+" impulso · "+(candleUp?"✓":"✗")+" vela cerrada.",
+    "DESGLOSE VENTA: "+(ema9<ema21?"✓":"✗")+" EMA9/21 · "+(last<ema9?"✓":"✗")+" precio/EMA9 · "+(rsi<50?"✓":"✗")+" RSI<50 · "+(rsi<=48?"✓":"✗")+" RSI<=48 · "+(alignedDown>=2?"✓":"✗")+" impulso · "+(candleDown?"✓":"✗")+" vela cerrada.",
     ...quality.notes,
     ...trapGuard.notes,
+    ...(advanced.notes||[]),
+    ...(advanced.alerts||[]),
+    ...(intelligence.notes||[]),
+    "PREALERTA: "+(candidate?(quality.blockers.length?"candidata "+candidate+" bloqueada por controles":"candidata "+candidate+"; verificar vigencia antes de cualquier decisión"):"sin candidata temprana."),
     multiTimeframe?.ready
-      ?"CONFLUENCIA MULTITEMPORAL: M1 + M5 + M15 · M5 "+multiTimeframe.M5+" · M15 "+multiTimeframe.M15
-      :"CONFIRMACIÓN MULTITEMPORAL: M5 "+(multiTimeframe?.M5||"NO DISPONIBLE")+" · M15 "+(multiTimeframe?.M15||"NO DISPONIBLE")+".",
-    ...(quality.blockers.length?quality.blockers.map(x=>"BLOQUEO DE CALIDAD: "+x):[]),
+      ?"CONFIRMACIÓN MULTITEMPORAL: M5 "+multiTimeframe.M5+" · M15 "+multiTimeframe.M15+" · M30 "+(multiTimeframe.M30||"NO DISPONIBLE")+" (M5 confirma; M15/M30 aportan contexto)."
+      :"CONFIRMACIÓN MULTITEMPORAL: M5 "+(multiTimeframe?.M5||"NO DISPONIBLE")+" · M15 "+(multiTimeframe?.M15||"NO DISPONIBLE")+" · M30 "+(multiTimeframe?.M30||"NO DISPONIBLE")+".",
+    ...(quality.blockers.length?quality.blockers.map(x=>"CONTROL DE RIESGO: "+x):[]),
     winner
-      ?"DIRECCIÓN ÚNICA + CALIDAD CONFIRMADAS: "+(winner==="CALL"?"ALCISTA ↑":"BAJISTA ↓")+" · "+bestScore+"/6."
+      ?"SEÑAL "+(winner==="CALL"?"COMPRA ↑":"VENTA ↓")+" confirmada · "+bestScore+"/6."
       :candidate
-        ?"ESPERAR: "+bestScore+"/6 alcanzado, pero el control de calidad bloqueó la entrada."
-        :"SIN ENTRADA: ninguna dirección alcanzó 5/6. ESPERAR; NO COMPRAR NI VENDER."
+        ?"CANDIDATA "+(candidate==="CALL"?"COMPRA":"VENTA")+" detectada, pero un control de riesgo la bloqueó."
+        :"SIN DIRECCIÓN SUFICIENTE: no se fuerza COMPRA ni VENTA."
   ];
   return result;
 }
@@ -503,7 +615,7 @@ async function scanMarkets(){
   const button=$("scan-markets"), root=$("scan-results");
   if(!allAssets.length){setStatus("No hay activos cargados para escanear.");return;}
   button.disabled=true;root.innerHTML="";
-  const candidates=allAssets.slice(0,Math.min(10,allAssets.length));
+  const candidates=allAssets.slice(0,Math.min(20,allAssets.length));
   const ranked=[];let checked=0;
   $("scan-status").textContent="Escaneando "+candidates.length+" activos de forma gradual…";
   try{
@@ -514,12 +626,18 @@ async function scanMarkets(){
         const response=await fetch(url,{cache:"no-store"});
         if(!response.ok)continue;
         const payload=await response.json();
-        if(!Array.isArray(payload.candles)||payload.candles.length<22)continue;
+        if(!Array.isArray(payload.candles)||payload.candles.length<50)continue;
         const lastAt=Date.parse(payload.lastCandleAt||payload.candles.at(-1).to);
         if(!Number.isFinite(lastAt)||Date.now()-lastAt>90000||lastAt>Date.now())continue;
         const closes=payload.candles.map(c=>Number(c.close));
         if(closes.some(v=>!Number.isFinite(v)||v<=0))continue;
-        const result=applyTradeGate(evaluateSignal(closes,selectedModes,payload.candles),closes,payload.candles);
+        const baseResult=applyTradeGate(evaluateSignal(closes,selectedModes,payload.candles),closes,payload.candles);
+        const multiTimeframe=baseResult.tradeScore>=4
+          ? await getMultiTimeframeConfirmation(asset.name,$("market").value)
+          : null;
+        const result=multiTimeframe
+          ? applyTradeGate(evaluateSignal(closes,selectedModes,payload.candles),closes,payload.candles,multiTimeframe)
+          : baseResult;
         ranked.push({symbol:payload.symbol||asset.name,result,lastAt});
       }catch{}
     }
@@ -531,9 +649,9 @@ async function scanMarkets(){
       const row=document.createElement("button");row.type="button";row.className="scan-result "+(direction==="CALL"?"scan-call":direction==="PUT"?"scan-put":"scan-neutral");
       const left=document.createElement("span");left.className="scan-result-main";
       const name=document.createElement("b");name.textContent=item.symbol;
-      const desc=document.createElement("small");desc.textContent=item.result.signal?(direction==="CALL"?"ALCISTA ↑ CONFIRMADA":"BAJISTA ↓ CONFIRMADA"):"ESPERAR · NO COMPRAR NI VENDER";
+      const desc=document.createElement("small");desc.textContent=item.result.signal?(direction==="CALL"?"COMPRA ↑ CONFIRMADA":"VENTA ↓ CONFIRMADA"):"SIN ENTRADA · FILTROS NO CONFIRMADOS";
       left.append(name,desc);
-      const right=document.createElement("strong");right.textContent=(direction==="CALL"?"ALCISTA ↑":direction==="PUT"?"BAJISTA ↓":"ESPERAR")+" · Filtro "+item.result.tradeScore+"/6";
+      const right=document.createElement("strong");right.textContent=(direction==="CALL"?"COMPRA ↑":direction==="PUT"?"VENTA ↓":"SIN ENTRADA")+" · Filtro "+item.result.tradeScore+"/6";
       row.append(left,right);
       row.addEventListener("click",()=>{$("asset").value=item.symbol;root.scrollIntoView({behavior:"smooth",block:"nearest"});analyzeNow();});
       root.append(row);
@@ -541,6 +659,31 @@ async function scanMarkets(){
     $("scan-status").textContent="Escaneo terminado · "+checked+" activos revisados · "+ranked.length+" con datos recientes. Ordenados por fuerza técnica, no por probabilidad de ganar.";
   }finally{button.disabled=false;}
 }
+async function getMultiTimeframeConfirmation(symbol,market){
+  const values={M5:"NO DISPONIBLE",M15:"NO DISPONIBLE",M30:"NO DISPONIBLE"};
+  await Promise.all(["M5","M15","M30"].map(async timeframe=>{
+    try{
+      const url="/api/candles?"+new URLSearchParams({symbol,timeframe,market});
+      const response=await fetch(url,{cache:"no-store"});
+      const payload=await response.json();
+      if(!response.ok||!Array.isArray(payload.candles)||payload.candles.length<50)throw new Error("velas insuficientes");
+      const lastAt=Date.parse(payload.lastCandleAt||payload.candles.at(-1).to);
+      const maxAge=timeframe==="M5"?600000:timeframe==="M15"?1800000:3600000;
+      if(!Number.isFinite(lastAt)||lastAt>Date.now()||Date.now()-lastAt>maxAge)throw new Error("datos desactualizados");
+      const candles=payload.candles;
+      const valid=candles.every(c=>{
+        const o=Number(c.open),h=Number(c.high),l=Number(c.low),cl=Number(c.close);
+        return [o,h,l,cl].every(Number.isFinite)&&l>0&&h>=Math.max(o,cl)&&l<=Math.min(o,cl);
+      });
+      if(!valid)throw new Error("velas OHLC inválidas");
+      const closes=candles.map(c=>Number(c.close));
+      const trend=evaluateSignal(closes,"impulso",candles);
+      values[timeframe]=trend.bullish?"ALCISTA":trend.bearish?"BAJISTA":"LATERAL";
+    }catch{values[timeframe]="NO DISPONIBLE";}
+  }));
+  return {ready:values.M5!=="NO DISPONIBLE",...values};
+}
+
 async function analyzeNow(){
   const market=$("market").value, symbol=$("asset").value, minutes=Number($("minutes").value);
   if(!symbol){setStatus("Primero elegí un activo disponible.");return;}
@@ -553,26 +696,10 @@ async function analyzeNow(){
     const url="/api/candles?"+new URLSearchParams({symbol,timeframe:"M1",market});
     const response=await fetch(url,{cache:"no-store"});const payload=await response.json();
     if(!response.ok)throw new Error(payload.error||"IQ Option no devolvió cotizaciones.");
-    if(!Array.isArray(payload.candles)||payload.candles.length<22)throw new Error("No hay suficientes velas cerradas para analizar.");
+    if(!Array.isArray(payload.candles)||payload.candles.length<50)throw new Error("Se necesitan al menos 50 velas M1 cerradas para validar la señal.");
     const closes=payload.candles.map(c=>Number(c.close));if(closes.some(x=>!Number.isFinite(x)||x<=0))throw new Error("Los datos recibidos no son válidos.");
     const lastAt=Date.parse(payload.lastCandleAt||payload.candles.at(-1).to);if(!Number.isFinite(lastAt)||Date.now()-lastAt>90000||lastAt>Date.now())throw new Error("Las velas de IQ Option están demoradas o no cerraron.");
-    const mtfResults=await Promise.all(["M5","M15"].map(async timeframe=>{
-      try{
-        const mtfUrl="/api/candles?"+new URLSearchParams({symbol,timeframe,market});
-        const mtfResponse=await fetch(mtfUrl,{cache:"no-store"});
-        const mtfPayload=await mtfResponse.json();
-        if(!mtfResponse.ok||!Array.isArray(mtfPayload.candles)||mtfPayload.candles.length<50)throw new Error("velas insuficientes");
-        const mtfLastAt=Date.parse(mtfPayload.lastCandleAt||mtfPayload.candles.at(-1).to);
-        const maxAge=timeframe==="M5"?600000:1800000;
-        if(!Number.isFinite(mtfLastAt)||mtfLastAt>Date.now()||Date.now()-mtfLastAt>maxAge)throw new Error("datos desactualizados");
-        const mtfCloses=mtfPayload.candles.map(c=>Number(c.close));
-        if(mtfCloses.some(value=>!Number.isFinite(value)||value<=0))throw new Error("datos inválidos");
-        const trend=evaluateSignal(mtfCloses,"impulso",mtfPayload.candles);
-        return [timeframe,trend.bullish?"ALCISTA":trend.bearish?"BAJISTA":"LATERAL"];
-      }catch{return [timeframe,"NO DISPONIBLE"];}
-    }));
-    const mtfValues=Object.fromEntries(mtfResults);
-    const multiTimeframe={ready:mtfValues.M5!=="NO DISPONIBLE"&&mtfValues.M15!=="NO DISPONIBLE",...mtfValues};
+    const multiTimeframe=await getMultiTimeframeConfirmation(symbol,market);
     const result=applyTradeGate(evaluateSignal(closes,selectedModes,payload.candles),closes,payload.candles,multiTimeframe);latest=result;renderSignal(result,payload);drawChart(payload.candles);
     setStatus("✓ Análisis actualizado · "+payload.source+" · última vela cerrada "+new Date(lastAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"}));
     $("win-btn").disabled=!result.signal;$("loss-btn").disabled=!result.signal;
@@ -600,23 +727,3 @@ renderStats();
 renderHistory();
 setSelectedModes(selectedModes, false);
 loadAssets();
-
-// Capturas recortadas desde el marco visual de la extensión Chrome.
-window.addEventListener("message", async event => {
-  if (event.origin !== "https://iqoption.com" && !event.origin.endsWith(".iqoption.com")) return;
-  if (event.data?.type !== "IA_VISUAL_SCAN_CAPTURE" || typeof event.data.image !== "string") return;
-  const status = $("visual-scan-status"), resultBox = $("visual-scan-result");
-  if (!status || !resultBox) return;
-  status.textContent = "📷 Captura recibida. Analizando lo que se ve en el recuadro…";
-  resultBox.textContent = "El análisis visual está en curso.";
-  try {
-    const response = await fetch("/api/visual-scan", {method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({image:event.data.image})});
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "No se pudo analizar la captura.");
-    resultBox.textContent = data.result;
-    status.textContent = "✓ Lectura visual terminada · basada solamente en la captura seleccionada.";
-  } catch(error) {
-    resultBox.textContent = error.message;
-    status.textContent = "⚠️ Escáner visual pendiente de configuración o conexión.";
-  }
-});
