@@ -21,6 +21,8 @@ let lastSpokenSignal = "";
 let currentVoiceAudio = null;
 let stats = {wins:0,losses:0};
 let signalHistory = [];
+let autoRadarInterval = null;
+let lastRadarAlert = "";
 try {
   const savedStats = JSON.parse(localStorage.getItem("iqpro3-mini-stats"));
   if (savedStats && Number.isFinite(savedStats.wins) && Number.isFinite(savedStats.losses)) stats = {wins:Math.max(0,savedStats.wins),losses:Math.max(0,savedStats.losses)};
@@ -268,7 +270,43 @@ function renderSignal(result, payload){
         : "¡Atención, guerrero! ¡VENTA confirmada en " + (payload.symbol || $("asset").value) + "! Hora prevista de entrada " + new Date(entryAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"America/Argentina/Buenos_Aires"}) + ", hora argentina. Verificá que la señal siga vigente y controlá el riesgo.";
     speakRobot(phrase); lastSpokenSignal = speechKey;
   } else if(!speechKey){ lastSpokenSignal = ""; speakRobot("¡El mercado todavía no muestra una dirección clara! Seguimos buscando una oportunidad con mejores condiciones."); }
+  updateDualEngine(result);
 }
+
+function updateDualEngine(result){
+  const speed=$("engine-speed-state"),precision=$("engine-precision-state"),protection=$("engine-protection-state");
+  if(!speed||!precision||!protection)return;
+  const pre=result.preAlert,signal=result.signal,quality=result.qualityGate||{},trap=result.trapGuard||{};
+  speed.textContent=pre?(pre.direction==="CALL"?"POSIBLE COMPRA":"POSIBLE VENTA"):"SIN OPORTUNIDAD";
+  speed.classList.toggle("ready",!!pre);
+  $("engine-speed-note").textContent=pre?"Detectó una candidata; todavía no equivale a una entrada.":"No fuerza una dirección cuando el mercado está mezclado.";
+  precision.textContent=signal?(signal==="CALL"?"COMPRA VALIDADA":"VENTA VALIDADA"):"NO CONFIRMADA";
+  precision.classList.toggle("ready",!!signal);
+  $("engine-precision-note").textContent=signal?"Coincidencia de filtros técnicos y temporalidades.":"Exige confirmaciones adicionales antes de habilitar una señal.";
+  const blocked=!!pre&&(quality.blockers?.length>0||trap.blocked);
+  protection.textContent=blocked?"RIESGO DETECTADO":signal?"CONTROLES OK":"VIGILANDO";
+  protection.classList.toggle("blocked",blocked);
+  $("engine-protection-note").textContent=blocked?(quality.blockers?.[0]||trap.blockers?.[0]||"Señal bloqueada por protección."):"Controla volatilidad, trampas y datos desactualizados.";
+  $("volatility-regime").textContent=quality.regime||quality.trend||"NO DISPONIBLE";
+  $("volatility-adx").textContent=Number.isFinite(Number(quality.adx))?Number(quality.adx).toFixed(1):"—";
+  $("volatility-atr").textContent=Number.isFinite(Number(quality.atrPct))?Number(quality.atrPct).toFixed(3)+"%":"—";
+  const reasons=(result.confirmations||[]).filter(x=>/FILTRO DIRECCIONAL|CONFIRMACIÓN MULTITEMPORAL|CONTROL DE RIESGO|RÉGIMEN|ADX/i.test(x)).slice(0,5);
+  $("signal-explanation").textContent=(signal?"RESULTADO: "+(signal==="CALL"?"COMPRA":"VENTA")+" confirmada.":pre?"CANDIDATA: "+(pre.direction==="CALL"?"COMPRA":"VENTA")+" detectada, pero todavía no está habilitada.":"RESULTADO: ESPERAR; no hay una dirección suficientemente confirmada.")+"\\n"+(reasons.length?reasons.map(x=>"• "+x).join("\\n"):"• Se necesitan datos cerrados y confirmaciones válidas.");
+}
+function toggleAutoRadar(){
+  const button=$("auto-radar-toggle"),status=$("auto-radar-status");
+  if(autoRadarInterval){
+    clearInterval(autoRadarInterval);autoRadarInterval=null;
+    button.textContent="▶ ACTIVAR RADAR AUTOMÁTICO";button.classList.remove("radar-on");button.setAttribute("aria-pressed","false");
+    status.textContent="Desactivado · el escaneo manual sigue disponible.";return;
+  }
+  if(!allAssets.length){status.textContent="Todavía no hay activos cargados. Esperá a que IQ Option informe los mercados.";return;}
+  button.textContent="Ⅱ DETENER RADAR AUTOMÁTICO";button.classList.add("radar-on");button.setAttribute("aria-pressed","true");
+  status.textContent="Activo · revisa hasta 12 activos cada 3 minutos. Solo analiza y notifica.";
+  scanMarkets();
+  autoRadarInterval=setInterval(()=>{if(document.visibilityState!=="hidden"&&!$("scan-markets").disabled)scanMarkets();},180000);
+}
+
 function drawChart(candles){
   const canvas=$("price-chart"), rect=canvas.getBoundingClientRect(), dpr=window.devicePixelRatio||1;
   canvas.width=Math.max(1,Math.floor(rect.width*dpr)); canvas.height=Math.floor(180*dpr);
@@ -659,7 +697,7 @@ async function scanMarkets(){
   const button=$("scan-markets"), root=$("scan-results");
   if(!allAssets.length){setStatus("No hay activos cargados para escanear.");return;}
   button.disabled=true;root.innerHTML="";
-  const candidates=allAssets.slice(0,Math.min(20,allAssets.length));
+  const candidates=allAssets.slice(0,Math.min(autoRadarInterval?12:20,allAssets.length));
   const ranked=[];let checked=0;
   $("scan-status").textContent="Escaneando "+candidates.length+" activos de forma gradual…";
   try{
@@ -701,6 +739,11 @@ async function scanMarkets(){
       root.append(row);
     });
     $("scan-status").textContent="Escaneo terminado · "+checked+" activos revisados · "+ranked.length+" con datos recientes. Ordenados por fuerza técnica, no por probabilidad de ganar.";
+    const confirmed=ranked.find(item=>item.result.signal);
+    if(autoRadarInterval&&confirmed&&browserAlertsEnabled&&"Notification" in window&&Notification.permission==="granted"){
+      const key=confirmed.symbol+":"+confirmed.result.signal+":"+Math.floor(confirmed.lastAt/60000);
+      if(key!==lastRadarAlert){new Notification("IA IQ OPTION PRO 3 · "+(confirmed.result.signal==="CALL"?"COMPRA":"VENTA"),{body:getAssetLabel(confirmed.symbol)+" · Señal confirmada por filtros; verificá vigencia y riesgo."});lastRadarAlert=key;}
+    }
   }finally{button.disabled=false;}
 }
 async function getMultiTimeframeConfirmation(symbol,market){
@@ -766,11 +809,13 @@ $("analyze").addEventListener("click",analyzeNow);
 $("win-btn").addEventListener("click",()=>recordOutcome("WIN"));
 $("loss-btn").addEventListener("click",()=>recordOutcome("LOSS"));
 $("scan-markets").addEventListener("click",scanMarkets);
+$("auto-radar-toggle")?.addEventListener("click",toggleAutoRadar);
 $("clear-history").addEventListener("click",()=>{if(!confirm("¿Borrar el historial y las estadísticas guardadas en este dispositivo?"))return;signalHistory=[];stats={wins:0,losses:0};saveHistory();renderStats();renderDiscipline();setStatus("Historial local borrado.");});
 $("backtest-run")?.addEventListener("click",runHistoricalTest);
 window.addEventListener("resize",()=>{if(latest){}});
 renderStats();
 renderHistory();
 renderDiscipline();
+if(latest)updateDualEngine(latest);
 setSelectedModes(selectedModes, false);
 loadAssets();
