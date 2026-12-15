@@ -309,7 +309,7 @@ function readCandlePatterns(candles) {
 function assessMarketQuality(closes, candles) {
   const blockers = [], notes = [];
   if (!Array.isArray(candles) || candles.length < 50 || closes.length < 50) {
-    return {ready:false, adx:null, atr:null, atrPct:null, bbWidthPct:null, trend:"NO DISPONIBLE",
+    return {ready:false,adx:null,atr:null,atrPct:null,bbWidthPct:null,trend:"NO DISPONIBLE",
       blockers:["Se requieren al menos 50 velas cerradas para validar tendencia y volatilidad."],notes:[]};
   }
   const bars = candles.slice(-60).map(c => ({
@@ -320,29 +320,42 @@ function assessMarketQuality(closes, candles) {
     return {ready:false,adx:null,atr:null,atrPct:null,bbWidthPct:null,trend:"DATOS INVÁLIDOS",
       blockers:["Hay velas OHLC incompletas o incoherentes; se cancela el análisis."],notes:[]};
   }
-  const trs=[], plusDM=[], minusDM=[];
+
+  // ATR, +DI, -DI y ADX con suavizado de Wilder (período 14).
+  const trueRanges=[], plusDM=[], minusDM=[];
   for(let i=1;i<bars.length;i++){
     const cur=bars[i],prev=bars[i-1];
-    trs.push(Math.max(cur.high-cur.low,Math.abs(cur.high-prev.close),Math.abs(cur.low-prev.close)));
+    trueRanges.push(Math.max(cur.high-cur.low,Math.abs(cur.high-prev.close),Math.abs(cur.low-prev.close)));
     const up=cur.high-prev.high,down=prev.low-cur.low;
     plusDM.push(up>down&&up>0?up:0);
     minusDM.push(down>up&&down>0?down:0);
   }
-  const avg=a=>a.reduce((x,y)=>x+y,0)/Math.max(1,a.length);
-  const atr=avg(trs.slice(-14));
-  const priorAtr=avg(trs.slice(-28,-14));
-  const plus=avg(plusDM.slice(-14)),minus=avg(minusDM.slice(-14));
-  const plusDI=atr>0?100*plus/atr:0,minusDI=atr>0?100*minus/atr:0;
-  const dx=plusDI+minusDI>0?100*Math.abs(plusDI-minusDI)/(plusDI+minusDI):0;
+  const period=14, avg=a=>a.reduce((x,y)=>x+y,0)/Math.max(1,a.length);
+  if(trueRanges.length<period+1) return {ready:false,adx:null,atr:null,atrPct:null,bbWidthPct:null,trend:"NO DISPONIBLE",
+    blockers:["No hay suficientes rangos para calcular ADX y ATR."],notes:[]};
+  let smoothTR=trueRanges.slice(0,period).reduce((a,b)=>a+b,0);
+  let smoothPlus=plusDM.slice(0,period).reduce((a,b)=>a+b,0);
+  let smoothMinus=minusDM.slice(0,period).reduce((a,b)=>a+b,0);
   const dxValues=[];
-  for(let i=Math.max(0,trs.length-14);i<trs.length;i++){
-    const t=avg(trs.slice(Math.max(0,i-13),i+1));
-    const p=avg(plusDM.slice(Math.max(0,i-13),i+1));
-    const m=avg(minusDM.slice(Math.max(0,i-13),i+1));
-    const pdi=t>0?100*p/t:0,mdi=t>0?100*m/t:0;
-    dxValues.push(pdi+mdi>0?100*Math.abs(pdi-mdi)/(pdi+mdi):0);
+  let atr=smoothTR/period, priorAtr=atr;
+  for(let i=period-1;i<trueRanges.length;i++){
+    if(i>=period){
+      priorAtr=smoothTR/period;
+      smoothTR=smoothTR-smoothTR/period+trueRanges[i];
+      smoothPlus=smoothPlus-smoothPlus/period+plusDM[i];
+      smoothMinus=smoothMinus-smoothMinus/period+minusDM[i];
+    }
+    atr=smoothTR/period;
+    const plusDI=atr>0?100*(smoothPlus/period)/atr:0;
+    const minusDI=atr>0?100*(smoothMinus/period)/atr:0;
+    const sum=plusDI+minusDI;
+    dxValues.push(sum>0?100*Math.abs(plusDI-minusDI)/sum:0);
   }
-  const adx=avg(dxValues);
+  let adx=dxValues.length>=period?avg(dxValues.slice(0,period)):avg(dxValues);
+  for(const dx of dxValues.slice(period)) adx=(adx*(period-1)+dx)/period;
+  const plus=atr>0?100*(smoothPlus/period)/atr:0;
+  const minus=atr>0?100*(smoothMinus/period)/atr:0;
+
   const last=bars.at(-1), price=last.close;
   const atrPct=price>0?atr/price*100:0;
   const closes20=bars.slice(-20).map(c=>c.close), mean=avg(closes20);
@@ -354,14 +367,14 @@ function assessMarketQuality(closes, candles) {
   const resistance=Math.max(...prior.map(c=>c.high));
   const support=Math.min(...prior.map(c=>c.low));
   const extension=Math.abs(price-ema20);
-  const directionDI=plusDI>minusDI?"ALCISTA":minusDI>plusDI?"BAJISTA":"MIXTA";
+  const directionDI=plus>minus?"ALCISTA":minus>plus?"BAJISTA":"MIXTA";
   if(!Number.isFinite(adx)||!Number.isFinite(atr)||atr<=0){
     blockers.push("No se pudieron calcular ADX/ATR con datos válidos.");
   } else {
-    if(adx<12) blockers.push("ADX "+adx.toFixed(1)+": mercado sin tendencia suficiente; posible lateralidad.");
-    else notes.push("ADX "+adx.toFixed(1)+": fuerza de tendencia calculada.");
-    if(priorAtr>0&&trs.at(-1)>priorAtr*2.5) blockers.push("Volatilidad anormal: la última vela supera 2,5 veces el ATR previo.");
-    else notes.push("ATR "+atr.toPrecision(5)+" ("+atrPct.toFixed(3)+"%): rango medio de movimiento.");
+    if(adx<15) blockers.push("ADX "+adx.toFixed(1)+": mercado sin tendencia suficiente; posible lateralidad.");
+    else notes.push("ADX "+adx.toFixed(1)+" (Wilder 14): fuerza de tendencia calculada.");
+    if(priorAtr>0&&trueRanges.at(-1)>priorAtr*2.5) blockers.push("Volatilidad anormal: la última vela supera 2,5 veces el ATR previo.");
+    else notes.push("ATR "+atr.toPrecision(5)+" ("+atrPct.toFixed(3)+"%): rango medio suavizado.");
     if(extension>atr*1.8) blockers.push("Precio demasiado extendido respecto de EMA 20; riesgo de entrar tarde.");
     const nextResistance=resistance-price, nextSupport=price-support;
     if(nextResistance>0&&nextResistance<atr*0.15) blockers.push("Resistencia inmediata muy cercana; poco espacio alcista.");
@@ -369,7 +382,7 @@ function assessMarketQuality(closes, candles) {
     notes.push("Bandas de Bollinger: amplitud "+bbWidthPct.toFixed(3)+"%.");
     notes.push("Dirección +DI/-DI: "+directionDI+" · EMA 20/50: "+trend+".");
   }
-  return {ready:true,adx,atr,atrPct,bbWidthPct,trend,ema20,ema50,plusDI,minusDI,blockers,notes};
+  return {ready:true,adx,atr,atrPct,bbWidthPct,trend,ema20,ema50,plusDI:plus,minusDI:minus,blockers,notes};
 }
 function calculateLocalEMA(values,period){
   if(values.length<period)return null;
