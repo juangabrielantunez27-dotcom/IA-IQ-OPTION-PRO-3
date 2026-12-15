@@ -66,23 +66,43 @@
     if (scanner?.isConnected) { scanner.remove(); scanner = null; return; }
     scanner = document.createElement("div");
     scanner.id = "ia-visual-scanner";
-    scanner.innerHTML = '<div class="ia-scan-label">🔍 ZONA DE ESCANEO · moveme y ajustá el tamaño</div><button class="ia-scan-capture" type="button">ESCANEAR ESTA ZONA</button><span class="ia-scan-resize" aria-hidden="true"></span>';
+    scanner.innerHTML = '<div class="ia-scan-label">🔍 ZONA DE ESCANEO · ARRASTRÁ DESDE ACÁ</div><button class="ia-scan-capture" type="button">ESCANEAR ESTA ZONA</button><span class="ia-scan-resize" aria-label="Cambiar tamaño"></span>';
     document.documentElement.appendChild(scanner);
+    const initialLeft = Math.max(8, Math.round((window.innerWidth - 340) / 2));
+    const initialTop = Math.max(60, Math.round((window.innerHeight - 230) / 2));
+    Object.assign(scanner.style, {left:initialLeft+"px",top:initialTop+"px",right:"auto",bottom:"auto"});
     const label = scanner.querySelector(".ia-scan-label");
     label.addEventListener("pointerdown", event => {
-      scannerDrag = {x:event.clientX,y:event.clientY,left:scanner.offsetLeft,top:scanner.offsetTop};
+      if (event.button !== 0) return;
+      event.preventDefault();
+      const rect = scanner.getBoundingClientRect();
+      scannerDrag = {x:event.clientX,y:event.clientY,left:rect.left,top:rect.top};
       label.setPointerCapture(event.pointerId);
     });
     label.addEventListener("pointermove", event => {
       if (!scannerDrag) return;
-      scanner.style.left = Math.max(0,scannerDrag.left+event.clientX-scannerDrag.x)+"px";
-      scanner.style.top = Math.max(0,scannerDrag.top+event.clientY-scannerDrag.y)+"px";
+      scanner.style.left = Math.max(0,Math.min(window.innerWidth-scanner.offsetWidth,scannerDrag.left+event.clientX-scannerDrag.x))+"px";
+      scanner.style.top = Math.max(0,Math.min(window.innerHeight-scanner.offsetHeight,scannerDrag.top+event.clientY-scannerDrag.y))+"px";
     });
-    label.addEventListener("pointerup",()=>scannerDrag=null);
+    const stopDrag=()=>{scannerDrag=null;};
+    label.addEventListener("pointerup",stopDrag);
+    label.addEventListener("pointercancel",stopDrag);
     const resize = scanner.querySelector(".ia-scan-resize");
-    resize.addEventListener("pointerdown",event=>{event.stopPropagation();resize.setPointerCapture(event.pointerId);scanner.dataset.resize="1";scanner.dataset.startW=scanner.offsetWidth;scanner.dataset.startH=scanner.offsetHeight;scanner.dataset.startX=event.clientX;scanner.dataset.startY=event.clientY;});
-    resize.addEventListener("pointermove",event=>{if(scanner.dataset.resize!=="1")return;scanner.style.width=Math.max(180,Number(scanner.dataset.startW)+event.clientX-Number(scanner.dataset.startX))+"px";scanner.style.height=Math.max(130,Number(scanner.dataset.startH)+event.clientY-Number(scanner.dataset.startY))+"px";});
-    resize.addEventListener("pointerup",()=>scanner.dataset.resize="0");
+    resize.addEventListener("pointerdown",event=>{
+      event.preventDefault();event.stopPropagation();
+      const rect=scanner.getBoundingClientRect();
+      scanner.dataset.resize="1";scanner.dataset.startW=rect.width;scanner.dataset.startH=rect.height;
+      scanner.dataset.startX=event.clientX;scanner.dataset.startY=event.clientY;
+      resize.setPointerCapture(event.pointerId);
+    });
+    resize.addEventListener("pointermove",event=>{
+      if(scanner.dataset.resize!=="1")return;
+      scanner.style.width=Math.max(180,Number(scanner.dataset.startW)+event.clientX-Number(scanner.dataset.startX))+"px";
+      scanner.style.height=Math.max(130,Number(scanner.dataset.startH)+event.clientY-Number(scanner.dataset.startY))+"px";
+    });
+    const stopResize=()=>{scanner.dataset.resize="0";};
+    resize.addEventListener("pointerup",stopResize);
+    resize.addEventListener("pointercancel",stopResize);
     scanner.querySelector(".ia-scan-capture").addEventListener("click", async () => {
       const button=scanner.querySelector(".ia-scan-capture");button.disabled=true;button.textContent="CAPTURANDO…";
       try {
