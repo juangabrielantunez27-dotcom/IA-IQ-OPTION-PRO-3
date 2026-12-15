@@ -142,6 +142,46 @@
     <footer><span>✦ IA IQ OPTION PRO 3</span><span>Solo análisis · No ejecuta operaciones · Sin garantías de resultados</span></footer>
   </div>
   <script>
+    // Permite mover el androide con el dedo o el mouse sin interferir con los controles.
+    (() => {
+      const robot = document.querySelector(".android-hero");
+      const stage = document.getElementById("android-stage");
+      if (!robot || !stage) return;
+      let dragging = false;
+      let startX = 0, startY = 0, offsetX = 0, offsetY = 0;
+      robot.style.touchAction = "none";
+      robot.style.cursor = "grab";
+      robot.style.userSelect = "none";
+      robot.draggable = false;
+      robot.addEventListener("pointerdown", (event) => {
+        if (event.pointerType === "mouse" && event.button !== 0) return;
+        dragging = true;
+        startX = event.clientX - offsetX;
+        startY = event.clientY - offsetY;
+        robot.classList.add("is-dragging");
+        robot.style.cursor = "grabbing";
+        robot.setPointerCapture(event.pointerId);
+        event.preventDefault();
+      });
+      robot.addEventListener("pointermove", (event) => {
+        if (!dragging) return;
+        offsetX = Math.max(-58, Math.min(58, event.clientX - startX));
+        offsetY = Math.max(-42, Math.min(42, event.clientY - startY));
+        robot.style.translate = offsetX + "px " + offsetY + "px";
+      });
+      const stopDrag = () => {
+        dragging = false;
+        robot.classList.remove("is-dragging");
+        robot.style.cursor = "grab";
+      };
+      robot.addEventListener("pointerup", stopDrag);
+      robot.addEventListener("pointercancel", stopDrag);
+      robot.addEventListener("lostpointercapture", stopDrag);
+      robot.setAttribute("aria-label", "Androide interactivo: arrastrá para moverlo dentro de la pantalla");
+      robot.setAttribute("title", "Arrastrá para mover el androide");
+    })();
+  </script>
+  <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js").catch(() => {}));
     }
