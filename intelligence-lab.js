@@ -52,7 +52,7 @@ export function getSignalExpiry(lastCandleAt, now = Date.now()) {
   return Math.floor(timestamp / 60000) * 60000 + 120000;
 }
 
-// Backtest causal de cruce EMA 9/21: la señal se conoce al cierre de una vela
+// Backtest causal de cruce EMA 10/20: la señal se conoce al cierre de una vela
 // y el resultado se mide en el cierre de la vela siguiente. Sin payout ni spread.
 export function backtestEmaCross(candles = [], expiryBars = 1) {
   const bars = (Array.isArray(candles) ? candles : []).map(c => ({
@@ -73,8 +73,8 @@ export function backtestEmaCross(candles = [], expiryBars = 1) {
   const closes = bars.map(c => c.close);
   const trades = [];
   for (let i = 50; i + expiryBars < bars.length; i++) {
-    const fastNow = ema(closes, 9, i), slowNow = ema(closes, 21, i);
-    const fastPrev = ema(closes, 9, i - 1), slowPrev = ema(closes, 21, i - 1);
+    const fastNow = ema(closes, 10, i), slowNow = ema(closes, 20, i);
+    const fastPrev = ema(closes, 10, i - 1), slowPrev = ema(closes, 20, i - 1);
     if (![fastNow, slowNow, fastPrev, slowPrev].every(Number.isFinite)) continue;
     const direction = fastPrev <= slowPrev && fastNow > slowNow ? "CALL"
       : fastPrev >= slowPrev && fastNow < slowNow ? "PUT" : null;
@@ -88,7 +88,7 @@ export function backtestEmaCross(candles = [], expiryBars = 1) {
   const decided = wins + losses;
   return { ready: true, samples: trades.length, wins, losses,
     draws: trades.length - decided, winRate: decided ? Math.round(wins / decided * 100) : null,
-    method: "Cruce EMA 9/21 · entrada al cierre de señal · salida tras " + expiryBars + " vela(s)",
+    method: "Cruce EMA 10/20 · entrada al cierre de señal · salida tras " + expiryBars + " vela(s)",
     message: trades.length ? "Simulación histórica descriptiva; no incluye payout, spread, latencia ni reglas del broker."
       : "No se encontraron cruces suficientes en este tramo histórico." };
 }
