@@ -1,10 +1,9 @@
 {
   "manifest_version": 3,
   "name": "IA IQ OPTION PRO 3 – Panel flotante",
-  "version": "1.2.5",
+  "version": "1.2.6",
   "description": "Panel flotante del robot IA IQ OPTION PRO 3.",
   "permissions": [
-    "activeTab",
     "tabs"
   ],
   "host_permissions": [
@@ -30,8 +29,5 @@
   "action": {
     "default_title": "Controles IA IQ OPTION PRO 3",
     "default_popup": "popup.html"
-  },
-  "background": {
-    "service_worker": "background.js"
   }
 }
