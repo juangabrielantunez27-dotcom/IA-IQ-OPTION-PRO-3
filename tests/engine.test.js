@@ -66,3 +66,26 @@ test("las cuatro modalidades están disponibles y no inventan señales en un mer
 test("el motor rechaza una modalidad desconocida", () => {
   assert.throws(() => evaluateSignal(Array.from({ length: 30 }, (_, i) => 1 + i * 0.001), "exclusivo"), /Modalidad/);
 });
+
+
+test("el motor rechaza cierres no finitos o no positivos", () => {
+  assert.throws(() => evaluateSignal([1, 2, ...Array(19).fill(Number.NaN)]), /no son válidos/);
+  assert.throws(() => evaluateSignal(Array(21).fill(0)), /no son válidos/);
+});
+
+test("EMA y RSI no propagan valores no finitos", () => {
+  assert.equal(calculateEMA([1, 2, Number.NaN], 2), null);
+  assert.equal(calculateRSI([1, 2, 3, Number.POSITIVE_INFINITY], 2), null);
+});
+
+test("el motor exige suficientes cierres para un análisis completo", () => {
+  assert.throws(() => evaluateSignal([1, 2, 3]), /al menos 21 cierres/);
+});
+
+test("la ruptura ignora rangos OHLC malformados y usa cierres válidos", () => {
+  const closes = Array.from({ length: 30 }, (_, i) => 1 + i * 0.00001);
+  const malformed = Array.from({ length: 12 }, () => ({ high: NaN, low: -1, close: NaN }));
+  const result = evaluateSignal(closes, "ruptura", malformed);
+  assert.equal(result.mode, "ruptura");
+  assert.ok(Number.isFinite(result.technicalStrength));
+});
