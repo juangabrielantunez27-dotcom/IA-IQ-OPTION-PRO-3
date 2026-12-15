@@ -1,5 +1,5 @@
 const CURRENCIES = {
-  USD:"dólar estadounidense", EUR:"euro", GBP:"libra esterlina", JPY:"yen japonés",
+  USD:"USD", EUR:"euro", GBP:"libra esterlina", JPY:"yen japonés",
   CHF:"franco suizo", AUD:"dólar australiano", CAD:"dólar canadiense",
   NZD:"dólar neozelandés", BRL:"real brasileño", MXN:"peso mexicano",
   ARS:"peso argentino", TRY:"lira turca", ZAR:"rand sudafricano",
@@ -8,12 +8,12 @@ const CURRENCIES = {
   RUB:"rublo ruso", INR:"rupia india"
 };
 const KNOWN = {
-  GOLD:"Oro", XAUUSD:"Oro/Dólar", SILVER:"Plata", XAGUSD:"Plata/Dólar",
+  GOLD:"Oro", XAUUSD:"Oro/USD", SILVER:"Plata", XAGUSD:"Plata/USD",
   OIL:"Petróleo", BRENT:"Petróleo Brent", WTI:"Petróleo WTI",
-  NATURALGAS:"Gas natural", BTCUSD:"Bitcoin/Dólar", BTC:"Bitcoin",
-  ETHUSD:"Ethereum/Dólar", ETH:"Ethereum", LTCUSD:"Litecoin/Dólar",
-  XRPUSD:"XRP/Dólar", BCHUSD:"Bitcoin Cash/Dólar", ADAUSD:"Cardano/Dólar",
-  DOTUSD:"Polkadot/Dólar", SOLUSD:"Solana/Dólar", DOGEUSD:"Dogecoin/Dólar",
+  NATURALGAS:"Gas natural", BTCUSD:"Bitcoin/USD", BTC:"Bitcoin",
+  ETHUSD:"Ethereum/USD", ETH:"Ethereum", LTCUSD:"Litecoin/USD",
+  XRPUSD:"XRP/USD", BCHUSD:"Bitcoin Cash/USD", ADAUSD:"Cardano/USD",
+  DOTUSD:"Polkadot/USD", SOLUSD:"Solana/USD", DOGEUSD:"Dogecoin/USD",
   APPLE:"Apple", GOOGLE:"Google", AMAZON:"Amazon", MICROSOFT:"Microsoft",
   TESLA:"Tesla", FACEBOOK:"Meta", NVIDIA:"Nvidia", NETFLIX:"Netflix",
   COCA_COLA:"Coca-Cola", MCDONALDS:"McDonald's", IBM:"IBM",
