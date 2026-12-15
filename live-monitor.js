@@ -4,7 +4,7 @@ const analyze = document.getElementById("analyze");
 const asset = document.getElementById("asset");
 
 if (button && status && analyze && asset) {
-  const REFRESH_MS = 30_000;
+  const REFRESH_MS = 5_000;
   let interval = null;
   let active = false;
 
@@ -29,7 +29,7 @@ if (button && status && analyze && asset) {
     updateStatus("LEYENDO " + asset.value + " · consultando velas M1 cerradas...");
     analyze.click();
     window.setTimeout(() => {
-      if (active) updateStatus("LECTURA EN VIVO ACTIVA · revisión cada 30 segundos · solo velas cerradas.");
+      if (active) updateStatus("LECTURA EN VIVO ACTIVA · revisión cada 5 segundos · prepara señal para la próxima vela M1.");
     }, 2500);
   }
 
