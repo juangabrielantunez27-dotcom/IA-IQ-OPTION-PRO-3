@@ -36,7 +36,8 @@ if (button && status && analyze && asset) {
     active = false;
     if (interval !== null) window.clearInterval(interval);
     interval = null;
-    button.textContent = "▶ ACTIVAR LECTURA EN VIVO";
+    const label = document.getElementById("live-toggle-label");
+    if (label) label.textContent = "▶ ACTIVAR LECTURA EN VIVO";
     button.classList.remove("live-on");
     button.setAttribute("aria-pressed", "false");
     updateStatus("Lectura automática desactivada.");
@@ -44,7 +45,8 @@ if (button && status && analyze && asset) {
 
   function start() {
     active = true;
-    button.textContent = "■ DETENER LECTURA EN VIVO";
+    const label = document.getElementById("live-toggle-label");
+    if (label) label.textContent = "■ DETENER LECTURA EN VIVO";
     button.classList.add("live-on");
     button.setAttribute("aria-pressed", "true");
     analyzeLatestClosedCandles();
