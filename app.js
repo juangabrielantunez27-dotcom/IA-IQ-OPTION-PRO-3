@@ -519,7 +519,13 @@ async function scanMarkets(){
         if(!Number.isFinite(lastAt)||Date.now()-lastAt>90000||lastAt>Date.now())continue;
         const closes=payload.candles.map(c=>Number(c.close));
         if(closes.some(v=>!Number.isFinite(v)||v<=0))continue;
-        const result=applyTradeGate(evaluateSignal(closes,selectedModes,payload.candles),closes,payload.candles);
+        const baseResult=applyTradeGate(evaluateSignal(closes,selectedModes,payload.candles),closes,payload.candles);
+        const multiTimeframe=baseResult.tradeScore>=5
+          ? await getMultiTimeframeConfirmation(asset.name,$("market").value)
+          : null;
+        const result=multiTimeframe
+          ? applyTradeGate(evaluateSignal(closes,selectedModes,payload.candles),closes,payload.candles,multiTimeframe)
+          : baseResult;
         ranked.push({symbol:payload.symbol||asset.name,result,lastAt});
       }catch{}
     }
@@ -541,6 +547,31 @@ async function scanMarkets(){
     $("scan-status").textContent="Escaneo terminado · "+checked+" activos revisados · "+ranked.length+" con datos recientes. Ordenados por fuerza técnica, no por probabilidad de ganar.";
   }finally{button.disabled=false;}
 }
+async function getMultiTimeframeConfirmation(symbol,market){
+  const values={M5:"NO DISPONIBLE",M15:"NO DISPONIBLE"};
+  await Promise.all(["M5","M15"].map(async timeframe=>{
+    try{
+      const url="/api/candles?"+new URLSearchParams({symbol,timeframe,market});
+      const response=await fetch(url,{cache:"no-store"});
+      const payload=await response.json();
+      if(!response.ok||!Array.isArray(payload.candles)||payload.candles.length<50)throw new Error("velas insuficientes");
+      const lastAt=Date.parse(payload.lastCandleAt||payload.candles.at(-1).to);
+      const maxAge=timeframe==="M5"?600000:1800000;
+      if(!Number.isFinite(lastAt)||lastAt>Date.now()||Date.now()-lastAt>maxAge)throw new Error("datos desactualizados");
+      const candles=payload.candles;
+      const valid=candles.every(c=>{
+        const o=Number(c.open),h=Number(c.high),l=Number(c.low),cl=Number(c.close);
+        return [o,h,l,cl].every(Number.isFinite)&&l>0&&h>=Math.max(o,cl)&&l<=Math.min(o,cl);
+      });
+      if(!valid)throw new Error("velas OHLC inválidas");
+      const closes=candles.map(c=>Number(c.close));
+      const trend=evaluateSignal(closes,"impulso",candles);
+      values[timeframe]=trend.bullish?"ALCISTA":trend.bearish?"BAJISTA":"LATERAL";
+    }catch{values[timeframe]="NO DISPONIBLE";}
+  }));
+  return {ready:values.M5!=="NO DISPONIBLE"&&values.M15!=="NO DISPONIBLE",...values};
+}
+
 async function analyzeNow(){
   const market=$("market").value, symbol=$("asset").value, minutes=Number($("minutes").value);
   if(!symbol){setStatus("Primero elegí un activo disponible.");return;}
@@ -556,23 +587,7 @@ async function analyzeNow(){
     if(!Array.isArray(payload.candles)||payload.candles.length<22)throw new Error("No hay suficientes velas cerradas para analizar.");
     const closes=payload.candles.map(c=>Number(c.close));if(closes.some(x=>!Number.isFinite(x)||x<=0))throw new Error("Los datos recibidos no son válidos.");
     const lastAt=Date.parse(payload.lastCandleAt||payload.candles.at(-1).to);if(!Number.isFinite(lastAt)||Date.now()-lastAt>90000||lastAt>Date.now())throw new Error("Las velas de IQ Option están demoradas o no cerraron.");
-    const mtfResults=await Promise.all(["M5","M15"].map(async timeframe=>{
-      try{
-        const mtfUrl="/api/candles?"+new URLSearchParams({symbol,timeframe,market});
-        const mtfResponse=await fetch(mtfUrl,{cache:"no-store"});
-        const mtfPayload=await mtfResponse.json();
-        if(!mtfResponse.ok||!Array.isArray(mtfPayload.candles)||mtfPayload.candles.length<50)throw new Error("velas insuficientes");
-        const mtfLastAt=Date.parse(mtfPayload.lastCandleAt||mtfPayload.candles.at(-1).to);
-        const maxAge=timeframe==="M5"?600000:1800000;
-        if(!Number.isFinite(mtfLastAt)||mtfLastAt>Date.now()||Date.now()-mtfLastAt>maxAge)throw new Error("datos desactualizados");
-        const mtfCloses=mtfPayload.candles.map(c=>Number(c.close));
-        if(mtfCloses.some(value=>!Number.isFinite(value)||value<=0))throw new Error("datos inválidos");
-        const trend=evaluateSignal(mtfCloses,"impulso",mtfPayload.candles);
-        return [timeframe,trend.bullish?"ALCISTA":trend.bearish?"BAJISTA":"LATERAL"];
-      }catch{return [timeframe,"NO DISPONIBLE"];}
-    }));
-    const mtfValues=Object.fromEntries(mtfResults);
-    const multiTimeframe={ready:mtfValues.M5!=="NO DISPONIBLE"&&mtfValues.M15!=="NO DISPONIBLE",...mtfValues};
+    const multiTimeframe=await getMultiTimeframeConfirmation(symbol,market);
     const result=applyTradeGate(evaluateSignal(closes,selectedModes,payload.candles),closes,payload.candles,multiTimeframe);latest=result;renderSignal(result,payload);drawChart(payload.candles);
     setStatus("✓ Análisis actualizado · "+payload.source+" · última vela cerrada "+new Date(lastAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"}));
     $("win-btn").disabled=!result.signal;$("loss-btn").disabled=!result.signal;
