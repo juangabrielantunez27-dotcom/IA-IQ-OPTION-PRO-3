@@ -768,7 +768,7 @@ async function scanMarkets(){
           ? await getMultiTimeframeConfirmation(asset.name,$("market").value)
           : null;
         const result=multiTimeframe
-          ? applyTradeGate(evaluateSignal(closes,selectedModes,payload.candles),closes,payload.candles,multiTimeframe)
+          ? applyTradeGate(evaluateSignal(closes,selectedModes,candlesForSelectedChart(payload.candles)),closes,candlesForSelectedChart(payload.candles),multiTimeframe)
           : baseResult;
         ranked.push({symbol:payload.symbol||asset.name,result,lastAt});
       }catch{}
