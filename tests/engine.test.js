@@ -129,3 +129,25 @@ test("la inteligencia adicional no inventa bloqueos si faltan velas válidas", (
   assert.equal(result.ready, false);
   assert.deepEqual(result.blockers, []);
 });
+
+
+test("la inteligencia adicional reconoce un retesteo que sostiene el nivel roto", () => {
+  const candles = Array.from({ length: 18 }, () => ({ open: 100.3, high: 101, low: 100.1, close: 100.5 }));
+  candles.push({ open: 100.8, high: 101.4, low: 100.4, close: 101.3 });
+  candles.push({ open: 101.1, high: 101.35, low: 100.95, close: 101.2 });
+  const result = analyzeAdditionalIntelligence(candles, candles.map(c => c.close), 58, [], "EUR/USD", null);
+  assert.equal(result.retest, "RETESTEO ALCISTA CONFIRMADO");
+});
+
+test("la inteligencia adicional detecta un posible giro contra la compra", () => {
+  const candles = [
+    ...Array.from({ length: 16 }, (_, i) => ({ open: 100 + i * 0.1, high: 100.2 + i * 0.1, low: 99.9 + i * 0.1, close: 100.1 + i * 0.1 })),
+    { open: 101.6, high: 101.7, low: 101.2, close: 101.3 },
+    { open: 101.3, high: 101.4, low: 100.9, close: 101.0 },
+    { open: 101.0, high: 101.1, low: 100.6, close: 100.7 },
+    { open: 100.7, high: 100.8, low: 100.3, close: 100.4 }
+  ];
+  const result = analyzeAdditionalIntelligence(candles, candles.map(c => c.close), 45, [], "EUR/USD", "CALL");
+  assert.equal(result.trendShift, "POSIBLE GIRO BAJISTA");
+  assert.ok(result.blockers.some(message => message.includes("giro bajista")));
+});
