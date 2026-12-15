@@ -38,6 +38,8 @@ const analysisModes = {
 const allModeKeys = Object.keys(analysisModes);
 let selectedModes = [...allModeKeys];
 let selectedChartMode = "candles";
+let selectedTimeframe = "M1";
+try { const savedTimeframe=localStorage.getItem("iqpro3-timeframe"); if(["S1","M1","M5"].includes(savedTimeframe)) selectedTimeframe=savedTimeframe; } catch {}
 try {
   const savedChartMode = localStorage.getItem("iqpro3-chart-mode");
   if (savedChartMode === "line" || savedChartMode === "candles") selectedChartMode = savedChartMode;
@@ -63,6 +65,15 @@ function setSelectedModes(modes, announce = true){
   if(resultMode) resultMode.textContent = label;
   if(announce) setStatus("Estrategias activas: " + label + ". Tocá Analizar ahora cuando quieras.");
 }
+function timeframeLabel(timeframe = selectedTimeframe){ return ({S1:"1 SEGUNDO",M1:"1 MINUTO",M5:"5 MINUTOS"})[timeframe] || "1 MINUTO"; }
+function setSelectedTimeframe(timeframe, announce = true){
+  if (!["S1","M1","M5"].includes(timeframe)) return;
+  selectedTimeframe=timeframe;
+  try { localStorage.setItem("iqpro3-timeframe",timeframe); } catch {}
+  const select=$("analysis-timeframe"); if(select) select.value=timeframe;
+  const tag=$("chart-mode-tag"); if(tag) tag.textContent=(selectedChartMode==="line"?"LÍNEAS":"VELAS")+" · "+timeframe;
+  if(announce) setStatus("Temporalidad elegida: "+timeframeLabel(timeframe)+". Se comprobarán las tres temporalidades antes de habilitar una señal.");
+}
 function setChartMode(mode, announce = true){
   if (!["line", "candles"].includes(mode)) return;
   selectedChartMode = mode;
@@ -76,7 +87,7 @@ function setChartMode(mode, announce = true){
   const title = $("chart-title");
   if (title) title.textContent = mode === "line" ? "Gráfico de líneas" : "Gráfico de velas";
   const tag = $("chart-mode-tag");
-  if (tag) tag.textContent = mode === "line" ? "LÍNEAS · M1" : "VELAS · M1";
+  if (tag) tag.textContent = (mode === "line" ? "LÍNEAS" : "VELAS") + " · " + selectedTimeframe;
   if (announce) setStatus("Método elegido: " + label + ". El robot analizará usando ese formato.");
 }
 function candlesForSelectedChart(candles){
@@ -133,7 +144,7 @@ async function runHistoricalTest(){
   if(!symbol){output.textContent="Elegí primero un activo disponible.";return;}
   button.disabled=true;output.textContent="Descargando velas históricas para simular…";
   try{
-    const url="/api/candles?"+new URLSearchParams({symbol,timeframe:"M1",market});
+    const url="/api/candles?"+new URLSearchParams({symbol,timeframe:selectedTimeframe,market});
     const response=await fetch(url,{cache:"no-store"}),payload=await response.json();
     if(!response.ok)throw new Error(payload.error||"No se pudieron obtener velas históricas.");
     const result=backtestEmaCross(payload.candles||[],1);
@@ -162,7 +173,7 @@ function updateEntryCountdown(entryAt){
     if(remaining>0){
       const total=Math.ceil(remaining/1000),minutes=Math.floor(total/60),seconds=total%60;
       countdown.textContent=String(minutes).padStart(2,"0")+":"+String(seconds).padStart(2,"0");
-      status.textContent="Prepará la operación · apertura de la próxima vela M1";
+      status.textContent="Prepará la operación · próxima vela " + timeframeLabel() + ".";
     }else if(remaining>=-10000){
       countdown.textContent="00:00";
       status.textContent="Momento previsto · verificá que la señal siga vigente";
@@ -249,7 +260,8 @@ function renderSignal(result, payload){
   $("result-asset").textContent=getAssetLabel(payload.symbol||$("asset").value);
   const requested=Math.min(180,Math.max(1,Number($("minutes").value)||1));
   const now=Date.now();
-  const entryAt=signal?Math.ceil(now/60000)*60000:null;
+  const intervalMs=({S1:1000,M1:60000,M5:300000})[selectedTimeframe]||60000;
+  const entryAt=signal?Math.ceil(now/intervalMs)*intervalMs:null;
   const candidates=entryAt?[...(payload.expirations||[]).map(x=>Number(x)*1000).filter(x=>Number.isFinite(x)&&x>entryAt),...(payload.expirationSizesSeconds||[]).map(Number).filter(x=>Number.isInteger(x)&&x>0).map(x=>entryAt+x*1000)]:[];
   const unique=[...new Set(candidates)];
   const expiry=unique.sort((a,b)=>Math.abs(a-entryAt-requested*60000)-Math.abs(b-entryAt-requested*60000))[0];
@@ -677,11 +689,14 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
   if(candidate){
     const expected=candidate==="CALL"?"ALCISTA":"BAJISTA";
     const opposite=candidate==="CALL"?"BAJISTA":"ALCISTA";
-    // M1 detecta; M5 debe confirmar para habilitar la entrada; M15 filtra el contexto.
-    if(!multiTimeframe?.ready)quality.notes.push("M5 no disponible: se mantiene la lectura M1; confirmación secundaria pendiente.");
-    else if(multiTimeframe.M5!==expected)quality.notes.push(multiTimeframe.M5==="LATERAL"
-      ?"M5 lateral: contexto sin tendencia clara; revisar con cautela la entrada M1."
-      :"M5 contradice la dirección M1: advertencia de contexto, no bloqueo automático.");
+    // Las tres temporalidades elegidas deben coincidir; si falta una o contradice, se espera.
+    const requiredFrames=["S1","M1","M5"].filter(frame=>frame!==selectedTimeframe);
+    for(const frame of requiredFrames){
+      const reading=multiTimeframe?.[frame]||"NO DISPONIBLE";
+      if(reading==="NO DISPONIBLE") quality.blockers.push("Temporalidad "+timeframeLabel(frame)+" sin datos: ESPERAR, no se inventa confirmación.");
+      else if(reading!==expected) quality.blockers.push("Temporalidad "+timeframeLabel(frame)+" no confirma "+(candidate==="CALL"?"COMPRA":"VENTA")+" ("+reading+"): ESPERAR.");
+      else quality.notes.push("✓ "+timeframeLabel(frame)+" confirma la dirección "+expected+".");
+    }
     if(multiTimeframe?.M15===opposite)quality.notes.push("FILTRO M15: tendencia general contraria a M1/M5; señal de mayor riesgo, esperar una alineación más clara o reducir exposición.");
     else if(multiTimeframe?.M15===expected)quality.notes.push("FILTRO M15: tendencia general alineada con la señal M1/M5.");
     if(multiTimeframe?.M30===opposite)quality.notes.push("M30 aporta contexto contrario: extremar cautela.");
@@ -715,7 +730,7 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
   result.opportunity=null;
   result.confirmations=[
     ...(result.confirmations||[]).filter(item=>!/FILTRO DIRECCIONAL:|DIRECCIÓN TEMPRANA:|DIRECCIÓN ÚNICA + CALIDAD/i.test(item)),
-    "SISTEMA M1 PARA LA PRÓXIMA VELA: análisis continuo de velas M1 cerradas; COMPRA "+callScore+"/6, VENTA "+putScore+"/6; mínimo "+Math.min(callThreshold,putThreshold)+"/6. M5/M15 aportan contexto y advertencias, sin frenar automáticamente una señal M1 válida. EMA10/20, precio y RSI deben coincidir.",
+    "SISTEMA MULTITEMPORAL: base "+timeframeLabel(selectedTimeframe)+"; se exige coincidencia entre S1, M1 y M5. COMPRA "+callScore+"/6, VENTA "+putScore+"/6; mínimo "+Math.min(callThreshold,putThreshold)+"/6. EMA10/20, precio, RSI y estructura deben acompañar.",
     "DESGLOSE COMPRA: "+(ema10>ema20?"✓":"✗")+" EMA10/20 · "+(last>ema10?"✓":"✗")+" precio/EMA10 · "+(rsi>50?"✓":"✗")+" RSI>50 · "+(rsi>=52?"✓":"✗")+" RSI>=52 · "+(alignedUp>=2?"✓":"✗")+" impulso · "+(candleUp?"✓":"✗")+" vela cerrada.",
     "DESGLOSE VENTA: "+(ema10<ema20?"✓":"✗")+" EMA10/20 · "+(last<ema10?"✓":"✗")+" precio/EMA10 · "+(rsi<50?"✓":"✗")+" RSI<50 · "+(rsi<=48?"✓":"✗")+" RSI<=48 · "+(alignedDown>=2?"✓":"✗")+" impulso · "+(candleDown?"✓":"✗")+" vela cerrada.",
     ...quality.notes,
@@ -726,8 +741,8 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
     ...(ultraIntelligence.notes||[]),
     "PREALERTA: "+(candidate?(quality.blockers.length?"candidata "+candidate+" bloqueada por controles":"candidata "+candidate+"; verificar vigencia antes de cualquier decisión"):"sin candidata temprana."),
     multiTimeframe?.ready
-      ?"CONTEXTO MULTITEMPORAL: M1 define la próxima vela · M5 ("+multiTimeframe.M5+") · M15 ("+multiTimeframe.M15+") · M30 ("+(multiTimeframe.M30||"NO DISPONIBLE")+")."
-      :"CONFIRMACIÓN MULTITEMPORAL: M5 "+(multiTimeframe?.M5||"NO DISPONIBLE")+" · M15 "+(multiTimeframe?.M15||"NO DISPONIBLE")+" · M30 "+(multiTimeframe?.M30||"NO DISPONIBLE")+".",
+      ?"CONTEXTO MULTITEMPORAL: S1 ("+multiTimeframe.S1+") · M1 ("+multiTimeframe.M1+") · M5 ("+multiTimeframe.M5+") · M15 ("+multiTimeframe.M15+") · M30 ("+multiTimeframe.M30+")."
+      :"CONFIRMACIÓN MULTITEMPORAL: S1 "+(multiTimeframe?.S1||"NO DISPONIBLE")+" · M1 "+(multiTimeframe?.M1||"NO DISPONIBLE")+" · M5 "+(multiTimeframe?.M5||"NO DISPONIBLE")+".",
     ...(quality.blockers.length?quality.blockers.map(x=>"CONTROL DE RIESGO: "+x):[]),
     winner
       ?"SEÑAL "+(winner==="CALL"?"COMPRA ↑":"VENTA ↓")+" confirmada · "+bestScore+"/6."
@@ -797,15 +812,15 @@ async function scanMarkets(){
   }finally{button.disabled=false;}
 }
 async function getMultiTimeframeConfirmation(symbol,market){
-  const values={M5:"NO DISPONIBLE",M15:"NO DISPONIBLE",M30:"NO DISPONIBLE"};
-  await Promise.all(["M5","M15","M30"].map(async timeframe=>{
+  const values={S1:"NO DISPONIBLE",M1:"NO DISPONIBLE",M5:"NO DISPONIBLE",M15:"NO DISPONIBLE",M30:"NO DISPONIBLE"};
+  await Promise.all(["S1","M1","M5","M15","M30"].map(async timeframe=>{
     try{
       const url="/api/candles?"+new URLSearchParams({symbol,timeframe,market});
       const response=await fetch(url,{cache:"no-store"});
       const payload=await response.json();
       if(!response.ok||!Array.isArray(payload.candles)||payload.candles.length<50)throw new Error("velas insuficientes");
       const lastAt=Date.parse(payload.lastCandleAt||payload.candles.at(-1).to);
-      const maxAge=timeframe==="M5"?600000:timeframe==="M15"?1800000:3600000;
+      const maxAge=timeframe==="S1"?12000:timeframe==="M1"?90000:timeframe==="M5"?600000:timeframe==="M15"?1800000:3600000;
       if(!Number.isFinite(lastAt)||lastAt>Date.now()||Date.now()-lastAt>maxAge)throw new Error("datos desactualizados");
       const candles=payload.candles;
       const valid=candles.every(c=>{
@@ -818,7 +833,7 @@ async function getMultiTimeframeConfirmation(symbol,market){
       values[timeframe]=trend.bullish?"ALCISTA":trend.bearish?"BAJISTA":"LATERAL";
     }catch{values[timeframe]="NO DISPONIBLE";}
   }));
-  return {ready:values.M5!=="NO DISPONIBLE",...values};
+  return {ready:values.M5!=="NO DISPONIBLE" && values.M1!=="NO DISPONIBLE",...values};
 }
 
 async function analyzeNow(){
@@ -830,14 +845,17 @@ async function analyzeNow(){
   const button=$("analyze");button.classList.remove("call","put");button.classList.add("neutral");button.disabled=true;button.innerHTML='<span class="analyze-symbol">✦</span><strong>ANALIZANDO</strong><small>IQ OPTION...</small>';
   setStatus("Consultando velas cerradas de "+symbol+" en "+marketLabels[market]+"...");
   try{
-    const url="/api/candles?"+new URLSearchParams({symbol,timeframe:"M1",market});
+    const url="/api/candles?"+new URLSearchParams({symbol,timeframe:selectedTimeframe,market});
     const response=await fetch(url,{cache:"no-store"});const payload=await response.json();
     if(!response.ok)throw new Error(payload.error||"IQ Option no devolvió cotizaciones.");
-    if(!Array.isArray(payload.candles)||payload.candles.length<50)throw new Error("Se necesitan al menos 50 velas M1 cerradas para validar la señal.");
+    if(!Array.isArray(payload.candles)||payload.candles.length<50)throw new Error("Se necesitan al menos 50 velas cerradas de "+timeframeLabel(selectedTimeframe)+" para validar la señal.");
     const closes=payload.candles.map(c=>Number(c.close));if(closes.some(x=>!Number.isFinite(x)||x<=0))throw new Error("Los datos recibidos no son válidos.");
-    const lastAt=Date.parse(payload.lastCandleAt||payload.candles.at(-1).to);if(!Number.isFinite(lastAt)||Date.now()-lastAt>90000||lastAt>Date.now())throw new Error("Las velas de IQ Option están demoradas o no cerraron.");
+    const lastAt=Date.parse(payload.lastCandleAt||payload.candles.at(-1).to);
+    const maxAge=({S1:12000,M1:90000,M5:600000})[selectedTimeframe]||90000;
+    if(!Number.isFinite(lastAt)||Date.now()-lastAt>maxAge||lastAt>Date.now())throw new Error("Las velas de IQ Option en "+timeframeLabel(selectedTimeframe)+" están demoradas o no cerraron.");
     const multiTimeframe=await getMultiTimeframeConfirmation(symbol,market);
-    const result=applyTradeGate(evaluateSignal(closes,selectedModes,payload.candles),closes,payload.candles,multiTimeframe);latest=result;renderSignal(result,payload);drawChart(payload.candles,selectedChartMode);
+    const chartCandles=candlesForSelectedChart(payload.candles);
+    const result=applyTradeGate(evaluateSignal(closes,selectedModes,chartCandles),closes,chartCandles,multiTimeframe);latest=result;renderSignal(result,payload);drawChart(payload.candles,selectedChartMode);
     setStatus("✓ Análisis actualizado · "+payload.source+" · última vela cerrada "+new Date(lastAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"}));
     $("win-btn").disabled=!result.signal;$("loss-btn").disabled=!result.signal;
   }catch(error){setRobotMood("neutral","ANÁLISIS INTERRUMPIDO");latest=null;updateEntryCountdown(null);$("signal-card").classList.remove("call","put");$("signal-card").classList.add("neutral");$("analyze").classList.remove("call","put");$("analyze").classList.add("neutral");$("signal-title").textContent="ESPERAR";$("signal-message").textContent="No se generó señal: "+error.message;$("score").innerHTML="—<small>/100</small>";$("score-bar").style.width="0";$("confirmations").textContent="No se inventan datos ni señales.";setStatus("⚠ "+error.message);$("win-btn").disabled=true;$("loss-btn").disabled=true;}
@@ -868,6 +886,7 @@ document.querySelectorAll("[data-analysis-mode]").forEach(button => {
     setSelectedModes(next);
   });
 });
+$("analysis-timeframe")?.addEventListener("change",event=>setSelectedTimeframe(event.target.value));
 $("market").addEventListener("change",()=>{$("asset-search").value="";setRobotMood("analyzing","BUSCANDO MERCADOS");loadAssets();});
 $("asset-search").addEventListener("input",renderAssetOptions);
 $("voice-toggle").addEventListener("click",()=>{voiceEnabled=!voiceEnabled;$("voice-toggle").textContent=voiceEnabled?"🔊 VOZ ACTIVADA":"🔇 ACTIVAR VOZ";$("voice-toggle").classList.toggle("voice-on",voiceEnabled);if(voiceEnabled)speakRobot("¡Hola, guerrero! Soy tu compañero de análisis. ¡Energía, concentración y estrategia! ¡Vamos a por ello!");else if(currentVoiceAudio){currentVoiceAudio.pause();currentVoiceAudio=null;}});
@@ -887,4 +906,5 @@ renderDiscipline();
 if(latest)updateDualEngine(latest);
 setSelectedModes(selectedModes, false);
 setChartMode(selectedChartMode, false);
+setSelectedTimeframe(selectedTimeframe, false);
 loadAssets();
