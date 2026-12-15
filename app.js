@@ -633,10 +633,10 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
     const expected=candidate==="CALL"?"ALCISTA":"BAJISTA";
     const opposite=candidate==="CALL"?"BAJISTA":"ALCISTA";
     // M1 detecta; M5 debe confirmar para habilitar la entrada; M15 filtra el contexto.
-    if(!multiTimeframe?.ready)quality.blockers.push("M5 no disponible: todavía no se puede confirmar la entrada M1.");
-    else if(multiTimeframe.M5!==expected)quality.blockers.push(multiTimeframe.M5==="LATERAL"
-      ?"M5 lateral: falta confirmación direccional para habilitar la entrada."
-      :"M5 contradice la dirección M1: no entrar contra la confirmación principal.");
+    if(!multiTimeframe?.ready)quality.notes.push("M5 no disponible: se mantiene la lectura M1; confirmación secundaria pendiente.");
+    else if(multiTimeframe.M5!==expected)quality.notes.push(multiTimeframe.M5==="LATERAL"
+      ?"M5 lateral: contexto sin tendencia clara; revisar con cautela la entrada M1."
+      :"M5 contradice la dirección M1: advertencia de contexto, no bloqueo automático.");
     if(multiTimeframe?.M15===opposite)quality.notes.push("FILTRO M15: tendencia general contraria a M1/M5; señal de mayor riesgo, esperar una alineación más clara o reducir exposición.");
     else if(multiTimeframe?.M15===expected)quality.notes.push("FILTRO M15: tendencia general alineada con la señal M1/M5.");
     if(multiTimeframe?.M30===opposite)quality.notes.push("M30 aporta contexto contrario: extremar cautela.");
@@ -670,7 +670,7 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
   result.opportunity=null;
   result.confirmations=[
     ...(result.confirmations||[]).filter(item=>!/FILTRO DIRECCIONAL:|DIRECCIÓN TEMPRANA:|DIRECCIÓN ÚNICA + CALIDAD/i.test(item)),
-    "SISTEMA M1 + M5 + M15: M1 detecta oportunidades (COMPRA "+callScore+"/6, VENTA "+putScore+"/6; mínimo "+Math.min(callThreshold,putThreshold)+"/6) · M5 confirma la dirección antes de habilitar · M15 filtra la tendencia general. EMA10/20, precio y RSI deben coincidir.",
+    "SISTEMA M1 PARA LA PRÓXIMA VELA: análisis continuo de velas M1 cerradas; COMPRA "+callScore+"/6, VENTA "+putScore+"/6; mínimo "+Math.min(callThreshold,putThreshold)+"/6. M5/M15 aportan contexto y advertencias, sin frenar automáticamente una señal M1 válida. EMA10/20, precio y RSI deben coincidir.",
     "DESGLOSE COMPRA: "+(ema10>ema20?"✓":"✗")+" EMA10/20 · "+(last>ema10?"✓":"✗")+" precio/EMA10 · "+(rsi>50?"✓":"✗")+" RSI>50 · "+(rsi>=52?"✓":"✗")+" RSI>=52 · "+(alignedUp>=2?"✓":"✗")+" impulso · "+(candleUp?"✓":"✗")+" vela cerrada.",
     "DESGLOSE VENTA: "+(ema10<ema20?"✓":"✗")+" EMA10/20 · "+(last<ema10?"✓":"✗")+" precio/EMA10 · "+(rsi<50?"✓":"✗")+" RSI<50 · "+(rsi<=48?"✓":"✗")+" RSI<=48 · "+(alignedDown>=2?"✓":"✗")+" impulso · "+(candleDown?"✓":"✗")+" vela cerrada.",
     ...quality.notes,
@@ -681,7 +681,7 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
     ...(ultraIntelligence.notes||[]),
     "PREALERTA: "+(candidate?(quality.blockers.length?"candidata "+candidate+" bloqueada por controles":"candidata "+candidate+"; verificar vigencia antes de cualquier decisión"):"sin candidata temprana."),
     multiTimeframe?.ready
-      ?"CONFIRMACIÓN MULTITEMPORAL: M1 ejecuta · M5 confirma ("+multiTimeframe.M5+") · M15 filtra ("+multiTimeframe.M15+") · M30 contexto ("+(multiTimeframe.M30||"NO DISPONIBLE")+")."
+      ?"CONTEXTO MULTITEMPORAL: M1 define la próxima vela · M5 ("+multiTimeframe.M5+") · M15 ("+multiTimeframe.M15+") · M30 ("+(multiTimeframe.M30||"NO DISPONIBLE")+")."
       :"CONFIRMACIÓN MULTITEMPORAL: M5 "+(multiTimeframe?.M5||"NO DISPONIBLE")+" · M15 "+(multiTimeframe?.M15||"NO DISPONIBLE")+" · M30 "+(multiTimeframe?.M30||"NO DISPONIBLE")+".",
     ...(quality.blockers.length?quality.blockers.map(x=>"CONTROL DE RIESGO: "+x):[]),
     winner
