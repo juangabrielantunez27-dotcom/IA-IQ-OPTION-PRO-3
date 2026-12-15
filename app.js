@@ -53,13 +53,7 @@ function setSelectedModes(modes, announce = true){
   selectedModes = allModeKeys.filter(mode => modes.includes(mode));
   if (!selectedModes.length) selectedModes = [...allModeKeys];
   try { localStorage.setItem("iqpro3-analysis-modes", JSON.stringify(selectedModes)); } catch {}
-  document.querySelectorAll("[data-chart-mode]").forEach(button => {
-  button.addEventListener("click", () => {
-    setChartMode(button.dataset.chartMode);
-    if (latest) setStatus("Método cambiado a " + (selectedChartMode === "line" ? "LÍNEAS" : "VELAS JAPONESAS") + ". Tocá ANALIZAR para generar una lectura nueva.");
-  });
-});
-document.querySelectorAll("[data-analysis-mode]").forEach(button => {
+  document.querySelectorAll("[data-analysis-mode]").forEach(button => {
     const active = selectedModes.includes(button.dataset.analysisMode);
     button.classList.toggle("active", active);
     button.setAttribute("aria-pressed", String(active));
@@ -851,6 +845,12 @@ async function analyzeNow(){
     }
   }
 }
+document.querySelectorAll("[data-chart-mode]").forEach(button => {
+  button.addEventListener("click", () => {
+    setChartMode(button.dataset.chartMode);
+    if (latest) setStatus("Método cambiado a " + (selectedChartMode === "line" ? "LÍNEAS" : "VELAS JAPONESAS") + ". Tocá ANALIZAR para generar una lectura nueva.");
+  });
+});
 document.querySelectorAll("[data-analysis-mode]").forEach(button => {
   button.addEventListener("click", () => {
     const mode = button.dataset.analysisMode;
