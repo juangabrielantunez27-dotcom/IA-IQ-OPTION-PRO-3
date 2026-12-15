@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 520" role="img" aria-labelledby="android-title">
+          <title id="android-title">Androide coronado de cuerpo completo, con armadura metálica azul y dorada</title>
+          <defs>
+            <linearGradient id="bot-metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".2" stop-color="#d5f4f6"/><stop offset=".48" stop-color="#719bb7"/><stop offset=".73" stop-color="#263d5d"/><stop offset="1" stop-color="#efffff"/></linearGradient>
+            <linearGradient id="bot-dark" x1="0" y1="0" x2=".2" y2="1"><stop stop-color="#173b5b"/><stop offset=".55" stop-color="#030d20"/><stop offset="1" stop-color="#153b5b"/></linearGradient>
+            <linearGradient id="bot-cyan" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e2ffff"/><stop offset=".4" stop-color="#51fff0"/><stop offset="1" stop-color="#008cff"/></linearGradient>
+            <linearGradient id="bot-gold" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff5a6"/><stop offset=".42" stop-color="#f4c34b"/><stop offset="1" stop-color="#8e5008"/></linearGradient>
+            <filter id="bot-glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          </defs>
+          <ellipse cx="180" cy="501" rx="112" ry="11" fill="#22e8ed" opacity=".24"/>
+          <circle cx="180" cy="258" r="220" fill="none" stroke="#1acfff" stroke-width="2" stroke-dasharray="5 15" opacity=".25"/>
+          <!-- corona y cabeza -->
+          <path d="M180 23l-31 28 12-43 19 18 19-18 12 43z" fill="url(#bot-gold)" stroke="#fff0a0" stroke-width="4"/>
+          <path d="M135 55q45-23 90 0l-8 17h-74z" fill="url(#bot-gold)" stroke="#fff0a0" stroke-width="4"/>
+          <path d="M180 12l-10 18 10 11 10-11z" fill="#fff5b5" filter="url(#bot-glow)"/>
+          <path d="M180 73v-12" stroke="url(#bot-cyan)" stroke-width="6"/><circle cx="180" cy="57" r="7" fill="#7bfff2" filter="url(#bot-glow)"/>
+          <path d="M105 111q-25-16-25 17v40q0 20 27 18M255 111q25-16 25 17v40q0 20-27 18" fill="url(#bot-metal)" stroke="#6dfff2" stroke-width="4"/>
+          <circle cx="104" cy="151" r="12" fill="#09203a" stroke="url(#bot-cyan)" stroke-width="4"/><circle cx="256" cy="151" r="12" fill="#09203a" stroke="url(#bot-cyan)" stroke-width="4"/>
+          <path d="M112 95q7-40 48-46h40q41 6 48 46l8 65q4 42-31 60H135q-35-18-31-60z" fill="url(#bot-metal)" stroke="#e0ffff" stroke-width="4"/>
+          <path d="M127 106q5-29 32-32h42q27 3 32 32l5 44q3 31-23 43h-70q-26-12-23-43z" fill="url(#bot-dark)" stroke="#39dff0" stroke-width="3"/>
+          <path d="M137 112l19-12 19 7-6 20h-27zM185 107l19-7 19 12-5 15h-27z" fill="#07162b" stroke="#5cf7ed" stroke-width="2"/>
+          <g filter="url(#bot-glow)"><path d="M143 114l13-8 12 5-4 11h-17zM190 111l12-5 13 8-5 11h-17z" fill="#caffff"/></g>
+          <path d="M162 157q18 12 36 0l-7 15h-22z" fill="#0b1d32" stroke="#6affef" stroke-width="2"/>
+          <!-- cuello -->
+          <path d="M158 199h44v25h-44z" fill="url(#bot-metal)" stroke="#6cfff0" stroke-width="3"/>
+          <!-- hombros y brazos grandes -->
+          <path d="M127 222q-42-21-59 13l-21 51q-12 29 11 44l33 14 35-32 20-63z" fill="url(#bot-metal)" stroke="#dfffff" stroke-width="4"/>
+          <path d="M233 222q42-21 59 13l21 51q12 29-11 44l-33 14-35-32-20-63z" fill="url(#bot-metal)" stroke="#dfffff" stroke-width="4"/>
+          <path d="M73 264l-24 28 21 30 31-14 11-29zM287 264l24 28-21 30-31-14-11-29z" fill="url(#bot-dark)" stroke="#5cf7ed" stroke-width="3"/>
+          <path d="M75 316l-18 47q-8 22 12 33l27 11 31-23-4-48-27-27zM285 316l18 47q8 22-12 33l-27 11-31-23 4-48 27-27z" fill="url(#bot-metal)" stroke="#dfffff" stroke-width="4"/>
+          <path d="M73 354l-13 24 24 15 22-18M287 354l13 24-24 15-22-18" fill="none" stroke="#4af9ef" stroke-width="5"/>
+          <path d="M61 397l-3 22 22 15 22-16-5-24zM299 397l3 22-22 15-22-16 5-24z" fill="url(#bot-dark)" stroke="#6affef" stroke-width="3"/>
+          <path d="M91 222q89-42 178 0l-17 124q-73 37-146 0z" fill="url(#bot-metal)" stroke="#e2ffff" stroke-width="5"/>
+          <path d="M111 235q69-29 138 0l-10 83q-59 27-118 0z" fill="url(#bot-dark)" stroke="#3bdff0" stroke-width="3"/>
+          <path d="M121 244q59-20 118 0" fill="none" stroke="#fff" stroke-width="3" opacity=".55"/>
+          <path d="M145 225h70v16h-70z" fill="url(#bot-gold)" stroke="#ffeaa0" stroke-width="2"/>
+          <circle cx="180" cy="286" r="34" fill="#071d36" stroke="url(#bot-cyan)" stroke-width="7"/><circle cx="180" cy="286" r="20" fill="#23e9ef" filter="url(#bot-glow)"/><circle cx="180" cy="286" r="7" fill="#fff"/>
+          <path d="M113 332q67 32 134 0l13 41q-80 32-160 0z" fill="url(#bot-metal)" stroke="#dfffff" stroke-width="4"/>
+          <path d="M145 373l-8 48 32 17 11-18 11 18 32-17-8-48z" fill="url(#bot-dark)" stroke="#5cf7ed" stroke-width="3"/>
+          <!-- cadera -->
+          <path d="M119 375q61 22 122 0l14 37-24 30h-100l-26-30z" fill="url(#bot-metal)" stroke="#e0ffff" stroke-width="4"/>
+          <path d="M146 390h68l-8 35h-52z" fill="url(#bot-dark)" stroke="#61fff0" stroke-width="3"/>
+          <path d="M154 400h52" stroke="url(#bot-gold)" stroke-width="4" stroke-linecap="round"/>
+          <!-- piernas musculosas -->
+          <path d="M126 432l54 0 1 36-12 27-35-2-15-27z" fill="url(#bot-metal)" stroke="#dfffff" stroke-width="4"/>
+          <path d="M180 432h54l7 34-15 27-35 2-12-27z" fill="url(#bot-metal)" stroke="#dfffff" stroke-width="4"/>
+          <path d="M137 448l31 0-5 25-22 5zM192 448h31l-4 30-22-5z" fill="url(#bot-dark)" stroke="#58f6ed" stroke-width="3"/>
+          <path d="M131 485l36-4 17 9v12h-63q-8-7 10-17zM229 485l-36-4-17 9v12h63q8-7-10-17z" fill="url(#bot-metal)" stroke="#dfffff" stroke-width="4"/>
+          <path d="M133 495h47M227 495h-47" stroke="url(#bot-cyan)" stroke-width="4" stroke-linecap="round"/>
+          <path d="M57 255l-24 24 12 11 25-22M303 255l24 24-12 11-25-22" fill="none" stroke="url(#bot-gold)" stroke-width="5"/>
+        </svg>
