@@ -8,8 +8,8 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="IA IQ PRO 3" />
-  <link rel="manifest" href="./manifest.webmanifest?v=4" />
-  <link rel="icon" type="image/svg+xml" href="./icon.svg?v=4" />
+  <link rel="manifest" href="./manifest.webmanifest?v=5" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg?v=5" />
   <title>IA IQ Option PRO 3</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20,171 +20,25 @@
 </head>
 <body>
   <div class="app-shell">
-    <header class="topbar">
-      <div class="brand">
-        <div class="brand-logo"><span>IQ</span><i></i></div>
-        <div><p class="eyebrow">INTELIGENCIA DE MERCADO</p><h1>IA IQ OPTION <b>PRO 3</b></h1></div>
-      </div>
-      <div class="online"><i></i><span>ROBOT ACTIVO</span></div>
-    </header>
-
-    <section class="hero hero-immersive">
-      <div class="hero-copy"><span class="eyebrow">CENTRO DE TRADING · IA CORE 3.0</span><h2>Tu androide<br><em>de trading.</em></h2><p>Análisis inteligente · Señales de COMPRA y VENTA · Vos mantenés el control</p></div>
-      <div class="android-stage android-stage-full" id="android-stage" aria-label="Androide rey de cuerpo completo con corona dorada, armadura plateada y ojos azules">
-        <div class="android-backdrop"></div>
-        <div class="android-orbit orbit-one"></div><div class="android-orbit orbit-two"></div>
-        <div class="android-particles"><i></i><i></i><i></i><i></i></div>
-        <img class="android-hero" src="./android.svg?v=4" alt="Androide coronado de cuerpo completo con armadura plateada, detalles dorados, capa azul y ojos azules luminosos" width="360" height="520" />
-        <div class="android-caption"><i></i><span id="android-state">LISTO PARA ANALIZAR</span></div>
-        <div class="android-model">IA CORE <b>3.0</b></div>
-        <div class="android-actions">
-          <button id="analyze" class="analyze-button"><span class="analyze-symbol">✦</span><strong>ANALIZAR</strong><small>AHORA</small><b>➜</b></button>
-          <button id="live-toggle" class="live-toggle" type="button" aria-pressed="false">▶ ACTIVAR LECTURA EN VIVO</button>
-        </div>
-      </div>
-    </section>
-
-    <section class="control-card">
-      <div class="section-heading"><div><span class="eyebrow">CONFIGURACIÓN</span><h3>Preparar análisis</h3></div><span class="live-chip"><i></i> IQ OPTION</span></div>
-      <label for="market">Mercado</label>
-      <select id="market">
-        <option value="turbo-options">⚡ Turbo</option>
-        <option value="binary-options">💎 Binarias clásicas</option>
-        <option value="blitz-options">🚀 Blitz</option>
-      </select>
-      <label for="asset">Activo</label>
-      <input id="asset-search" type="search" placeholder="🔎 Buscar activo en español: euro, oro, petróleo..." autocomplete="off" aria-label="Buscar activo disponible"><select id="asset"><option value="">Cargando activos de IQ Option...</option></select>
-      <div class="two-fields">
-        <div><label for="minutes">Duración deseada</label><div class="minute-input"><input id="minutes" type="number" min="1" max="180" value="1"><span>MIN</span></div></div>
-        <div><label>Temporalidad</label><div class="fixed-field">M1 <small>ANÁLISIS</small></div></div>
-      </div>
-      <p id="live-status" class="live-status" aria-live="polite">Lectura automática desactivada · usa velas M1 cerradas.</p>
-      <p id="status" class="status">Conectando con los instrumentos disponibles de IQ Option...</p>
-      <button id="scan-markets" class="scan-button" type="button">🔎 ESCANEAR OPORTUNIDADES <small>REVISAR ACTIVOS ABIERTOS</small></button>
-      <p id="scan-status" class="scan-status">El escáner revisa los activos disponibles sin ejecutar operaciones.</p>
-      <div id="scan-results" class="scan-results" aria-live="polite"></div>
-    </section>
-
-    <section class="mode-card" aria-labelledby="mode-heading">
-      <div class="section-heading"><div><span class="eyebrow">TU FORMA DE ANALIZAR</span><h3 id="mode-heading">Estrategias combinadas</h3></div><span class="chart-tag">4 MODOS</span></div>
-      <div class="mode-grid">
-        <button class="mode-option active" type="button" data-analysis-mode="impulso" aria-pressed="true"><span class="mode-icon impulse">↗</span><span><b>📈 IMPULSO</b><small>Tras el movimiento</small></span><i>✓</i></button>
-        <button class="mode-option active" type="button" data-analysis-mode="reversion" aria-pressed="true"><span class="mode-icon reversal">↩</span><span><b>🔄 REVERSIÓN</b><small>Busca cambios de dirección</small></span><i>✓</i></button>
-        <button class="mode-option active" type="button" data-analysis-mode="ruptura" aria-pressed="true"><span class="mode-icon breakout">⇧</span><span><b>📉 RUPTURA</b><small>Salida de rangos y niveles</small></span><i>✓</i></button>
-        <button class="mode-option active" type="button" data-analysis-mode="auto" aria-pressed="true"><span class="mode-icon automatic">✦</span><span><b>⚛️ AUTO</b><small>Combina las estrategias</small></span><i>✓</i></button>
-      </div>
-      <p class="mode-note">Las cuatro estrategias están activas juntas. El robot combina sus lecturas para buscar coincidencias.</p>
-    </section>
-
-    <section id="signal-card" class="signal-card neutral">
-      <div class="signal-top"><div><span class="eyebrow">RESULTADO DEL ROBOT</span><h3 id="signal-title">EN ESPERA</h3></div><div class="signal-lamp"><i></i><i></i><i></i></div></div>
-      <div class="mode-result"><span>MODO ACTIVO</span><b id="result-mode">📈 IMPULSO</b></div>
-      <p id="signal-message">Elegí un mercado y un activo. Después tocá “Analizar ahora”.</p>
-      <div class="voice-controls"><button id="alerts-toggle" type="button">🔕 ACTIVAR ALERTAS</button><button id="voice-toggle" type="button">🔇 ACTIVAR VOZ</button><button id="voice-test" type="button">▶ PROBAR VOZ</button></div>
-      <div id="signal-level" class="signal-level">🟠 A LA ESPERA DEL ANÁLISIS</div>
-      <div class="score-wrap"><div><span class="eyebrow">FUERZA TÉCNICA · NO ES PROBABILIDAD</span><strong id="score">—<small>/100</small></strong></div><div class="score-track"><i id="score-bar"></i></div></div>
-      <div class="signal-details">
-        <div><span>ACTIVO</span><b id="result-asset">—</b></div>
-        <div><span>VENCIMIENTO REAL</span><b id="expiry-result">—</b></div>
-        <div><span>HORA DE ENTRADA (ARG)</span><b id="entry-result">—</b><small id="entry-countdown">—</small><small id="entry-status">Esperando señal confirmada</small><small id="signal-validity">SIN SEÑAL</small></div>
-      </div>
-    </section>
-
-    <section class="chart-card">
-      <div class="section-heading"><div><span class="eyebrow">MOVIMIENTO DEL PRECIO</span><h3>Gráfico de velas</h3></div><span class="chart-tag">M1 · IQ OPTION</span></div>
-      <canvas id="price-chart" height="180" aria-label="Gráfico de precios"></canvas>
-      <div class="chart-legend"><span><i class="green-dot"></i> Alcista</span><span><i class="red-dot"></i> Bajista</span><span id="candle-count">Sin velas</span></div>
-    </section>
-
+    <header class="topbar"><div class="brand"><div class="brand-logo"><span>IQ</span><i></i></div><div><p class="eyebrow">INTELIGENCIA DE MERCADO</p><h1>IA IQ OPTION <b>PRO 3</b></h1></div></div><div class="online"><i></i><span>ROBOT ACTIVO</span></div></header>
+    <section class="hero hero-immersive"><div class="hero-copy"><span class="eyebrow">CENTRO DE TRADING · IA CORE 3.0</span><h2>Tu androide<br><em>de trading.</em></h2><p>Análisis inteligente · Señales de COMPRA y VENTA · Vos mantenés el control</p></div><div class="android-stage android-stage-full" id="android-stage" aria-label="Androide rey de cuerpo completo con corona dorada, armadura plateada y capa azul"><div class="android-backdrop"></div><div class="android-orbit orbit-one"></div><div class="android-orbit orbit-two"></div><div class="android-particles"><i></i><i></i><i></i><i></i></div><img class="android-hero" src="./android.svg?v=5" alt="Androide rey de cuerpo completo con armadura cromada plateada, corona dorada, capa azul y ojos luminosos" width="360" height="520" /><div class="android-caption"><i></i><span id="android-state">LISTO PARA ANALIZAR</span></div><div class="android-model">IA CORE <b>3.0</b></div><div class="android-actions"><button id="analyze" class="analyze-button"><span class="analyze-symbol">✦</span><strong>ANALIZAR</strong><small>AHORA</small><b>➜</b></button><button id="live-toggle" class="live-toggle" type="button" aria-pressed="false">▶ ACTIVAR LECTURA EN VIVO</button></div></div></section>
+    <section class="control-card"><div class="section-heading"><div><span class="eyebrow">CONFIGURACIÓN</span><h3>Preparar análisis</h3></div><span class="live-chip"><i></i> IQ OPTION</span></div><label for="market">Mercado</label><select id="market"><option value="turbo-options">⚡ Turbo</option><option value="binary-options">💎 Binarias clásicas</option><option value="blitz-options">🚀 Blitz</option></select><label for="asset">Activo</label><input id="asset-search" type="search" placeholder="🔎 Buscar activo en español: euro, oro, petróleo..." autocomplete="off" aria-label="Buscar activo disponible"><select id="asset"><option value="">Cargando activos de IQ Option...</option></select><div class="two-fields"><div><label for="minutes">Duración deseada</label><div class="minute-input"><input id="minutes" type="number" min="1" max="180" value="1"><span>MIN</span></div></div><div><label>Temporalidad</label><div class="fixed-field">M1 <small>ANÁLISIS</small></div></div></div><p id="live-status" class="live-status" aria-live="polite">Lectura automática desactivada · usa velas M1 cerradas.</p><p id="status" class="status">Conectando con los instrumentos disponibles de IQ Option...</p><button id="scan-markets" class="scan-button" type="button">🔎 ESCANEAR OPORTUNIDADES <small>REVISAR ACTIVOS ABIERTOS</small></button><p id="scan-status" class="scan-status">El escáner revisa los activos disponibles sin ejecutar operaciones.</p><div id="scan-results" class="scan-results" aria-live="polite"></div></section>
+    <section class="mode-card" aria-labelledby="mode-heading"><div class="section-heading"><div><span class="eyebrow">TU FORMA DE ANALIZAR</span><h3 id="mode-heading">Estrategias combinadas</h3></div><span class="chart-tag">4 MODOS</span></div><div class="mode-grid"><button class="mode-option active" type="button" data-analysis-mode="impulso" aria-pressed="true"><span class="mode-icon impulse">↗</span><span><b>📈 IMPULSO</b><small>Tras el movimiento</small></span><i>✓</i></button><button class="mode-option active" type="button" data-analysis-mode="reversion" aria-pressed="true"><span class="mode-icon reversal">↩</span><span><b>🔄 REVERSIÓN</b><small>Busca cambios de dirección</small></span><i>✓</i></button><button class="mode-option active" type="button" data-analysis-mode="ruptura" aria-pressed="true"><span class="mode-icon breakout">⇧</span><span><b>📉 RUPTURA</b><small>Salida de rangos y niveles</small></span><i>✓</i></button><button class="mode-option active" type="button" data-analysis-mode="auto" aria-pressed="true"><span class="mode-icon automatic">✦</span><span><b>⚛️ AUTO</b><small>Combina las estrategias</small></span><i>✓</i></button></div><p class="mode-note">Las cuatro estrategias están activas juntas. El robot combina sus lecturas para buscar coincidencias.</p></section>
+    <section id="signal-card" class="signal-card neutral"><div class="signal-top"><div><span class="eyebrow">RESULTADO DEL ROBOT</span><h3 id="signal-title">EN ESPERA</h3></div><div class="signal-lamp"><i></i><i></i><i></i></div></div><div class="mode-result"><span>MODO ACTIVO</span><b id="result-mode">📈 IMPULSO</b></div><p id="signal-message">Elegí un mercado y un activo. Después tocá “Analizar ahora”.</p><div class="voice-controls"><button id="alerts-toggle" type="button">🔕 ACTIVAR ALERTAS</button><button id="voice-toggle" type="button">🔇 ACTIVAR VOZ</button><button id="voice-test" type="button">▶ PROBAR VOZ</button></div><div id="signal-level" class="signal-level">🟠 A LA ESPERA DEL ANÁLISIS</div><div class="score-wrap"><div><span class="eyebrow">FUERZA TÉCNICA · NO ES PROBABILIDAD</span><strong id="score">—<small>/100</small></strong></div><div class="score-track"><i id="score-bar"></i></div></div><div class="signal-details"><div><span>ACTIVO</span><b id="result-asset">—</b></div><div><span>VENCIMIENTO REAL</span><b id="expiry-result">—</b></div><div><span>HORA DE ENTRADA (ARG)</span><b id="entry-result">—</b><small id="entry-countdown">—</small><small id="entry-status">Esperando señal confirmada</small><small id="signal-validity">SIN SEÑAL</small></div></div></section>
+    <section class="chart-card"><div class="section-heading"><div><span class="eyebrow">MOVIMIENTO DEL PRECIO</span><h3>Gráfico de velas</h3></div><span class="chart-tag">M1 · IQ OPTION</span></div><canvas id="price-chart" height="180" aria-label="Gráfico de precios"></canvas><div class="chart-legend"><span><i class="green-dot"></i> Alcista</span><span><i class="red-dot"></i> Bajista</span><span id="candle-count">Sin velas</span></div></section>
     <section class="candle-reading-card"><div class="section-heading"><div><span class="eyebrow">LECTURA DE VELAS JAPONESAS</span><h3>Qué significa cada vela</h3></div><span class="chart-tag">PATRONES</span></div><div id="candle-patterns" class="candle-patterns"><p>Esperando velas cerradas para reconocer patrones.</p></div></section>
-
     <section class="trap-card"><div class="section-heading"><div><span class="eyebrow">CENTINELA ANTIFALSAS SEÑALES</span><h3>Detector de trampas</h3></div><span class="chart-tag">ANTI-TRAMPA</span></div><div id="trap-detector" class="trap-detector"><strong class="trap-status">EN ESPERA</strong><p>Después de analizar, revisará rupturas falsas, mechas de rechazo y velas contrarias fuertes.</p></div><p class="disclaimer">Solo analiza velas cerradas. Una alerta bloquea la señal; la ausencia de alerta no garantiza el próximo movimiento.</p></section>
-
-    <section class="indicators-card">
-      <div class="section-heading"><div><span class="eyebrow">LECTURA TÉCNICA</span><h3>Indicadores</h3></div><span class="chart-tag">EMA 9 / 21 · RSI 14</span></div>
-      <div class="indicator-row"><div class="indicator-icon cyan">↗</div><div class="indicator-name"><b>EMA 9</b><small id="ema9-note">Esperando datos</small></div><strong id="ema9">—</strong></div>
-      <div class="indicator-row"><div class="indicator-icon blue">⌁</div><div class="indicator-name"><b>EMA 21</b><small id="ema21-note">Esperando datos</small></div><strong id="ema21">—</strong></div>
-      <div class="indicator-row"><div class="indicator-icon purple">◉</div><div class="indicator-name"><b>RSI 14</b><small id="rsi-note">Esperando datos</small></div><strong id="rsi">—</strong></div>
-      <p id="confirmations" class="confirmations">Las confirmaciones aparecerán después del análisis.</p>
-    </section>
-
-    <section class="stats-card intelligence-lab-card">
-      <div class="section-heading"><div><span class="eyebrow">LABORATORIO INTELIGENTE</span><h3>Estadísticas y disciplina</h3></div><span class="chart-tag">ANÁLISIS LOCAL</span></div>
-      <p id="performance-summary" class="confirmations">Todavía no hay suficientes resultados registrados.</p>
-      <p id="discipline-alert" class="discipline-alert">NORMAL · Sin racha reciente de pérdidas registrada.</p>
-      <div class="section-heading"><div><span class="eyebrow">PRUEBA SIN DINERO REAL</span><h3>Simulación histórica</h3></div><span class="chart-tag">EMA 9 / 21</span></div>
-      <button id="backtest-run" class="scan-button" type="button">▶ PROBAR CON VELAS HISTÓRICAS</button>
-      <p id="backtest-results" class="confirmations">La simulación usa velas descargadas de IQ Option y no ejecuta operaciones.</p>
-      <p class="disclaimer">El backtest es una prueba simplificada, sin payout, spread, latencia ni reglas del broker. Los resultados pasados no predicen resultados futuros. Las estadísticas dependen de los WIN/LOSS que registres manualmente.</p>
-    </section>
-
-    <section class="stats-card ultra-intelligence-card">
-      <div class="section-heading"><div><span class="eyebrow">CEREBRO CENTRAL INTEGRADO</span><h3>Inteligencia ULTRA</h3></div><span class="chart-tag">CONFLUENCIA</span></div>
-      <p id="ultra-summary" class="confirmations">Esperando velas válidas para evaluar la confluencia técnica.</p>
-      <p class="disclaimer">El índice ULTRA resume impulso, estructura, vela, volatilidad y marcos temporales. No es una probabilidad de acierto, no crea señales por sí solo y no reemplaza los controles de riesgo.</p>
-    </section>
-
-    <section class="stats-card">
-      <div class="section-heading"><div><span class="eyebrow">SEGUIMIENTO PERSONAL</span><h3>Mis resultados</h3></div><span class="chart-tag">REGISTRO MANUAL</span></div>
-      <div class="stats-grid"><div><strong id="wins">0</strong><span>WIN</span></div><div><strong id="losses">0</strong><span>LOSS</span></div><div><strong id="winrate">—</strong><span>PORCENTAJE</span></div></div>
-      <div class="stats-actions"><button id="win-btn" disabled>＋ Registrar WIN</button><button id="loss-btn" disabled>＋ Registrar LOSS</button></div>
-      <p class="disclaimer">El registro es manual y no verifica operaciones en tu cuenta.</p>
-    </section>
-
-    <section class="history-card">
-      <div class="section-heading"><div><span class="eyebrow">MEMORIA DEL ROBOT</span><h3>Historial de señales</h3></div><span class="chart-tag">ÚLTIMAS 20</span></div>
-      <div id="signal-history" class="signal-history"><p class="history-empty">Todavía no hay operaciones registradas.</p></div>
-      <button id="clear-history" class="clear-history" type="button">BORRAR HISTORIAL LOCAL</button>
-    </section>
-
+    <section class="indicators-card"><div class="section-heading"><div><span class="eyebrow">LECTURA TÉCNICA</span><h3>Indicadores</h3></div><span class="chart-tag">EMA 9 / 21 · RSI 14</span></div><div class="indicator-row"><div class="indicator-icon cyan">↗</div><div class="indicator-name"><b>EMA 9</b><small id="ema9-note">Esperando datos</small></div><strong id="ema9">—</strong></div><div class="indicator-row"><div class="indicator-icon blue">⌁</div><div class="indicator-name"><b>EMA 21</b><small id="ema21-note">Esperando datos</small></div><strong id="ema21">—</strong></div><div class="indicator-row"><div class="indicator-icon purple">◉</div><div class="indicator-name"><b>RSI 14</b><small id="rsi-note">Esperando datos</small></div><strong id="rsi">—</strong></div><p id="confirmations" class="confirmations">Las confirmaciones aparecerán después del análisis.</p></section>
+    <section class="stats-card intelligence-lab-card"><div class="section-heading"><div><span class="eyebrow">LABORATORIO INTELIGENTE</span><h3>Estadísticas y disciplina</h3></div><span class="chart-tag">ANÁLISIS LOCAL</span></div><p id="performance-summary" class="confirmations">Todavía no hay suficientes resultados registrados.</p><p id="discipline-alert" class="discipline-alert">NORMAL · Sin racha reciente de pérdidas registrada.</p><div class="section-heading"><div><span class="eyebrow">PRUEBA SIN DINERO REAL</span><h3>Simulación histórica</h3></div><span class="chart-tag">EMA 9 / 21</span></div><button id="backtest-run" class="scan-button" type="button">▶ PROBAR CON VELAS HISTÓRICAS</button><p id="backtest-results" class="confirmations">La simulación usa velas descargadas de IQ Option y no ejecuta operaciones.</p><p class="disclaimer">El backtest es una prueba simplificada, sin payout, spread, latencia ni reglas del broker. Los resultados pasados no predicen resultados futuros. Las estadísticas dependen de los WIN/LOSS que registres manualmente.</p></section>
+    <section class="stats-card ultra-intelligence-card"><div class="section-heading"><div><span class="eyebrow">CEREBRO CENTRAL INTEGRADO</span><h3>Inteligencia ULTRA</h3></div><span class="chart-tag">CONFLUENCIA</span></div><p id="ultra-summary" class="confirmations">Esperando velas válidas para evaluar la confluencia técnica.</p><p class="disclaimer">El índice ULTRA resume impulso, estructura, vela, volatilidad y marcos temporales. No es una probabilidad de acierto, no crea señales por sí solo y no reemplaza los controles de riesgo.</p></section>
+    <section class="stats-card"><div class="section-heading"><div><span class="eyebrow">SEGUIMIENTO PERSONAL</span><h3>Mis resultados</h3></div><span class="chart-tag">REGISTRO MANUAL</span></div><div class="stats-grid"><div><strong id="wins">0</strong><span>WIN</span></div><div><strong id="losses">0</strong><span>LOSS</span></div><div><strong id="winrate">—</strong><span>PORCENTAJE</span></div></div><div class="stats-actions"><button id="win-btn" disabled>＋ Registrar WIN</button><button id="loss-btn" disabled>＋ Registrar LOSS</button></div><p class="disclaimer">El registro es manual y no verifica operaciones en tu cuenta.</p></section>
+    <section class="history-card"><div class="section-heading"><div><span class="eyebrow">MEMORIA DEL ROBOT</span><h3>Historial de señales</h3></div><span class="chart-tag">ÚLTIMAS 20</span></div><div id="signal-history" class="signal-history"><p class="history-empty">Todavía no hay operaciones registradas.</p></div><button id="clear-history" class="clear-history" type="button">BORRAR HISTORIAL LOCAL</button></section>
     <footer><span>✦ IA IQ OPTION PRO 3</span><span>Solo análisis · No ejecuta operaciones · Sin garantías de resultados</span></footer>
   </div>
   <script>
-    // Permite mover el androide con el dedo o el mouse sin interferir con los controles.
-    (() => {
-      const robot = document.querySelector(".android-hero");
-      const stage = document.getElementById("android-stage");
-      if (!robot || !stage) return;
-      let dragging = false;
-      let startX = 0, startY = 0, offsetX = 0, offsetY = 0;
-      robot.style.touchAction = "none";
-      robot.style.cursor = "grab";
-      robot.style.userSelect = "none";
-      robot.draggable = false;
-      robot.addEventListener("pointerdown", (event) => {
-        if (event.pointerType === "mouse" && event.button !== 0) return;
-        dragging = true;
-        startX = event.clientX - offsetX;
-        startY = event.clientY - offsetY;
-        robot.classList.add("is-dragging");
-        robot.style.cursor = "grabbing";
-        robot.setPointerCapture(event.pointerId);
-        event.preventDefault();
-      });
-      robot.addEventListener("pointermove", (event) => {
-        if (!dragging) return;
-        offsetX = Math.max(-58, Math.min(58, event.clientX - startX));
-        offsetY = Math.max(-42, Math.min(42, event.clientY - startY));
-        robot.style.translate = offsetX + "px " + offsetY + "px";
-      });
-      const stopDrag = () => {
-        dragging = false;
-        robot.classList.remove("is-dragging");
-        robot.style.cursor = "grab";
-      };
-      robot.addEventListener("pointerup", stopDrag);
-      robot.addEventListener("pointercancel", stopDrag);
-      robot.addEventListener("lostpointercapture", stopDrag);
-      robot.setAttribute("aria-label", "Androide interactivo: arrastrá para moverlo dentro de la pantalla");
-      robot.setAttribute("title", "Arrastrá para mover el androide");
-    })();
+    (() => { const robot=document.querySelector('.android-hero'),stage=document.getElementById('android-stage'); if(!robot||!stage)return; let dragging=false,startX=0,startY=0,offsetX=0,offsetY=0; robot.style.touchAction='none';robot.style.cursor='grab';robot.style.userSelect='none';robot.draggable=false; robot.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;dragging=true;startX=e.clientX-offsetX;startY=e.clientY-offsetY;robot.classList.add('is-dragging');robot.style.cursor='grabbing';robot.setPointerCapture(e.pointerId);e.preventDefault()});robot.addEventListener('pointermove',e=>{if(!dragging)return;offsetX=Math.max(-58,Math.min(58,e.clientX-startX));offsetY=Math.max(-42,Math.min(42,e.clientY-startY));robot.style.translate=offsetX+'px '+offsetY+'px'});const stop=()=>{dragging=false;robot.classList.remove('is-dragging');robot.style.cursor='grab'};robot.addEventListener('pointerup',stop);robot.addEventListener('pointercancel',stop);robot.addEventListener('lostpointercapture',stop);robot.setAttribute('aria-label','Androide interactivo: arrastrá para moverlo dentro de la pantalla');robot.title='Arrastrá para mover el androide' })();
   </script>
-  <script>
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js").catch(() => {}));
-    }
-  </script>
-  <script type="module" src="./app.js"></script>
-  <script type="module" src="./live-monitor.js"></script>
+  <script>if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}));</script>
+  <script type="module" src="./app.js"></script><script type="module" src="./live-monitor.js"></script>
 </body>
 </html>
