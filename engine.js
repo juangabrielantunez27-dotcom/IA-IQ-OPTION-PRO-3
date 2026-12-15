@@ -45,7 +45,7 @@ function splitCSVLine(line) {
 
 export function parseCandlesCSV(csv) {
   const lines = String(csv).replace(/^\uFEFF/, "").split(/\r?\n/).filter(line => line.trim());
-  if (lines.length < 23) throw new Error("Necesitamos al menos 22 velas para calcular EMA 21 y RSI 14.");
+  if (lines.length < 23) throw new Error("Necesitamos al menos 22 velas para calcular EMA 20 y RSI 14.");
   if (lines.length > 5001) throw new Error("El archivo supera el límite de 5.000 velas.");
   const headers = splitCSVLine(lines[0]).map(v => v.toLowerCase());
   const closeIndex = headers.indexOf("close");
@@ -73,19 +73,19 @@ export function parseCandlesCSV(csv) {
 }
 
 export function analyze(closes) {
-  if (!Array.isArray(closes) || closes.length < 21) throw new Error("Se necesitan al menos 21 cierres para calcular EMA 21 y RSI 14.");
+  if (!Array.isArray(closes) || closes.length < 20) throw new Error("Se necesitan al menos 20 cierres para calcular EMA 20 y RSI 14.");
   const prices = closes.map(Number);
   if (prices.some(value => !Number.isFinite(value) || value <= 0)) throw new Error("Los cierres deben ser números finitos mayores que cero.");
   closes = prices;
-  const ema9 = calculateEMA(closes, 9);
-  const ema21 = calculateEMA(closes, 21);
+  const ema10 = calculateEMA(closes, 10);
+  const ema20 = calculateEMA(closes, 20);
   const rsi = calculateRSI(closes, 14);
-  if ([ema9, ema21, rsi].some(v => v === null)) throw new Error("Faltan velas para completar los indicadores.");
+  if ([ema10, ema20, rsi].some(v => v === null)) throw new Error("Faltan velas para completar los indicadores.");
   const last = closes.at(-1);
-  const bullish = ema9 > ema21 && rsi > 50;
-  const bearish = ema9 < ema21 && rsi < 50;
-  const alignment = bullish ? (last > ema9 ? 100 : 80) : bearish ? (last < ema9 ? 100 : 80) : 0;
-  return { ema9, ema21, rsi, last, bullish, bearish, alignment };
+  const bullish = ema10 > ema20 && rsi > 50;
+  const bearish = ema10 < ema20 && rsi < 50;
+  const alignment = bullish ? (last > ema10 ? 100 : 80) : bearish ? (last < ema10 ? 100 : 80) : 0;
+  return { ema10, ema20, rsi, last, bullish, bearish, alignment };
 }
 
 
@@ -97,8 +97,8 @@ function evaluateImpulse(closes, analysis) {
   const direction = candidate === "CALL" ? 1 : candidate === "PUT" ? -1 : 0;
   const alignedMoves = direction ? moves.filter(move => move * direction > 0).length : 0;
   const momentumRatio = alignedMoves / Math.max(moves.length, 1);
-  const emaGapRatio = averageMove > 0 ? Math.abs(analysis.ema9 - analysis.ema21) / averageMove : 0;
-  const priceDistance = direction ? (analysis.last - analysis.ema9) * direction : 0;
+  const emaGapRatio = averageMove > 0 ? Math.abs(analysis.ema10 - analysis.ema20) / averageMove : 0;
+  const priceDistance = direction ? (analysis.last - analysis.ema10) * direction : 0;
   const rsiDistance = candidate === "CALL" ? analysis.rsi - 50 : candidate === "PUT" ? 50 - analysis.rsi : 0;
   const emaScore = Math.min(1, emaGapRatio / 0.5) * 25;
   const rsiScore = Math.max(0, Math.min(1, rsiDistance / 15)) * 25;
@@ -111,9 +111,9 @@ function evaluateImpulse(closes, analysis) {
   if (candidate === "PUT" && analysis.rsi > 46) reasons.push("RSI sin fuerza bajista suficiente");
   if (candidate === "CALL" && analysis.rsi >= 70) reasons.push("RSI muy alto: posible sobrecompra");
   if (candidate === "PUT" && analysis.rsi <= 30) reasons.push("RSI muy bajo: posible sobreventa");
-  if (direction && priceDistance <= 0) reasons.push("El cierre no confirma la dirección frente a EMA 9");
+  if (direction && priceDistance <= 0) reasons.push("El cierre no confirma la dirección frente a EMA 10");
   if (direction && alignedMoves < 3) reasons.push("Momentum reciente poco consistente");
-  if (direction && emaGapRatio < 0.08) reasons.push("EMA 9 y EMA 21 demasiado juntas");
+  if (direction && emaGapRatio < 0.08) reasons.push("EMA 10 y EMA 20 demasiado juntas");
   if (direction && technicalStrength < 65) reasons.push("Puntaje técnico inferior al mínimo de 65/100");
   const signal = candidate && reasons.length === 0 ? candidate : null;
   // Oportunidad temprana: permite avisar antes del consenso completo,
@@ -122,9 +122,9 @@ function evaluateImpulse(closes, analysis) {
     alignedMoves >= 2 && (candidate === "CALL" ? analysis.rsi < 70 : analysis.rsi > 30)
       ? candidate : null;
   const confirmations = signal
-    ? ["EMA 9/21 alineadas", "RSI " + analysis.rsi.toFixed(1), alignedMoves + " de " + moves.length + " movimientos a favor", "Precio del lado correcto de EMA 9"]
+    ? ["EMA 10/21 alineadas", "RSI " + analysis.rsi.toFixed(1), alignedMoves + " de " + moves.length + " movimientos a favor", "Precio del lado correcto de EMA 10"]
     : opportunity
-      ? ["Preparación temprana: EMA 9/21 y RSI apuntan a " + opportunity, alignedMoves + " de " + moves.length + " movimientos recientes acompañan", "Fuerza técnica " + technicalStrength + "/100; falta completar confirmaciones"]
+      ? ["Preparación temprana: EMA 10/21 y RSI apuntan a " + opportunity, alignedMoves + " de " + moves.length + " movimientos recientes acompañan", "Fuerza técnica " + technicalStrength + "/100; falta completar confirmaciones"]
       : reasons;
   return { ...analysis, signal, opportunity, technicalStrength, confirmations, alignedMoves, totalMoves: moves.length, mode: "impulso" };
 }
@@ -184,7 +184,7 @@ function evaluateBreakout(closes, analysis, candles = []) {
 }
 
 export function evaluateSignal(closes, mode = "impulso", candles = []) {
-  if (!Array.isArray(closes) || closes.length < 21) throw new Error("Se necesitan al menos 21 cierres para analizar.");
+  if (!Array.isArray(closes) || closes.length < 20) throw new Error("Se necesitan al menos 20 cierres para analizar.");
   if (closes.some(value => !Number.isFinite(Number(value)) || Number(value) <= 0)) throw new Error("Los cierres recibidos no son válidos.");
   closes = closes.map(Number);
   if (Array.isArray(mode)) {
