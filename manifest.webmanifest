@@ -11,12 +11,5 @@
   "orientation": "portrait",
   "theme_color": "#080d19",
   "background_color": "#080d19",
-  "icons": [
-    {
-      "src": "/icon.svg?v=4",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    }
-  ]
+  "icons": [{ "src": "/icon.svg?v=5", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
 }
