@@ -21,6 +21,7 @@ jobs:
           node --check app.js
           node --check engine.js
           node --check intelligence.js
+          node --check intelligence-lab.js
           node --check iqoption.js
           node --check api/candles.js
           node --check api/assets.js
