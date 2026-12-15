@@ -164,11 +164,7 @@ function renderSignal(result, payload){
   $("result-mode").textContent = selectedModes.length === 4 ? "LAS 4 ESTRATEGIAS" : selectedModes.map(mode => analysisModes[mode].name).join(" + ");
   setRobotMood(direction==="CALL"?"call":direction==="PUT"?"put":"neutral", opportunityOnly ? "OPORTUNIDAD DETECTADA" : undefined);
   card.classList.add(direction==="CALL"?"call":direction==="PUT"?"put":"neutral");
-  $("signal-level").textContent=signal
-    ? "🟢 ENTRADA HABILITADA · "+result.tradeScore+"/6"
-    : Number.isInteger(result.tradeScore)
-      ? "🟠 SIN ENTRADA · CONTROLES ACTIVOS"
-      : "🟠 SIN DIRECCIÓN CLARA";
+  $("signal-level").textContent=(result.marketLight||"AMARILLO · ESPERAR CONFIRMACIÓN")+" · "+(signal?"PUNTAJE "+result.tradeScore+"/6":Number.isInteger(result.tradeScore)?"COMPRA "+(result.tradeScores?.CALL??0)+"/6 · VENTA "+(result.tradeScores?.PUT??0)+"/6":"SIN DIRECCIÓN CLARA");
   $("signal-title").textContent=signal?(signal==="CALL"?"COMPRA ↑ CONFIRMADA":"VENTA ↓ CONFIRMADA"):opportunityOnly?("OPORTUNIDAD "+(direction==="CALL"?"COMPRA ↑":"VENTA ↓")):"SIN ENTRADA";
   $("signal-message").textContent=signal
     ? (signal==="CALL"?"🟢 COMPRA ↑ habilitada: ":"🔴 VENTA ↓ habilitada: ")+"la dirección final confirmó "+result.tradeScore+"/6 condiciones sobre velas cerradas. Revisá el vencimiento y el riesgo."
@@ -564,6 +560,7 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
   result.trapGuard=trapGuard;
   result.advancedContext=advanced;
   result.preAlert=candidate?{direction:candidate,status:quality.blockers.length?'EN FORMACIÓN · BLOQUEADA':'CANDIDATA · FALTA CONFIRMACIÓN FINAL'}:null;
+  result.marketLight=winner?"VERDE · CONDICIONES CONFIRMADAS":candidate&&quality.blockers.length?"ROJO · RIESGO / ENTRADA BLOQUEADA":"AMARILLO · ESPERAR CONFIRMACIÓN";
   result.candlePatterns=readCandlePatterns(candles);
   result.tradeDirection=winner;
   result.candleAudit=[
