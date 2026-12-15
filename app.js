@@ -464,6 +464,8 @@ function analyzeAdvancedContext(candles, closes, rsiValue) {
   const structure=risingHighs&&risingLows?"ALCISTA":fallingHighs&&fallingLows?"BAJISTA":"MIXTA / TRANSICIÓN";
   const swingHigh=highs.at(-1)?.value??Math.max(...prior.map(c=>c.high));
   const swingLow=lows.at(-1)?.value??Math.min(...prior.map(c=>c.low));
+  const structureBreak=last.close>swingHigh?"RUPTURA ALCISTA DE ESTRUCTURA":last.close<swingLow?"RUPTURA BAJISTA DE ESTRUCTURA":"SIN RUPTURA CONFIRMADA";
+  if(structureBreak!=="SIN RUPTURA CONFIRMADA")notes.push(structureBreak+" en cierre confirmado; vigilar posible retesteo.");
   const sweepHigh=last.high>swingHigh&&last.close<swingHigh;
   const sweepLow=last.low<swingLow&&last.close>swingLow;
   const liquidity=sweepHigh?"BARRIDA DE MÁXIMOS":sweepLow?"BARRIDA DE MÍNIMOS":"SIN BARRIDA CLARA";
@@ -493,7 +495,7 @@ function analyzeAdvancedContext(candles, closes, rsiValue) {
   const hour=Number(new Intl.DateTimeFormat("en-GB",{timeZone:"America/Argentina/Buenos_Aires",hour:"2-digit",hourCycle:"h23"}).format(new Date()));
   const session=hour>=3&&hour<8?"APERTURA EUROPEA APROX.":hour>=8&&hour<13?"EUROPA / SOLAPAMIENTO APROX.":hour>=13&&hour<18?"SESIÓN AMERICANA APROX.":"HORARIO DE MENOR ACTIVIDAD / OTC";
   notes.push("Estructura "+structure+" · sesión horaria estimada: "+session+". Los horarios no garantizan liquidez ni disponibilidad.");
-  return {ready:true,structure,liquidity,fvg,orderBlock,exhaustion,expansion,session,swingHigh,swingLow,alerts,notes};
+  return {ready:true,structure,structureBreak,liquidity,fvg,orderBlock,exhaustion,expansion,session,swingHigh,swingLow,alerts,notes};
 }
 
 function summarizeLocalLearning(history, symbol, direction) {
@@ -545,6 +547,7 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
       const opposite=candidate==="CALL"?"BAJISTA":"ALCISTA";
       if(multiTimeframe.M5!==expected)quality.blockers.push("M5 no acompaña la dirección "+expected+".");
       if(multiTimeframe.M15===opposite)quality.blockers.push("M15 muestra una tendencia contraria fuerte; evitar perseguir la señal.");
+      if(multiTimeframe.M30===opposite)quality.notes.push("M30 aporta contexto contrario: extremar cautela y esperar nueva confirmación.");
     }
   }
   if(candidate&&quality.ready){
