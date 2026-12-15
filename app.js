@@ -57,7 +57,7 @@ function renderHistory(){
   const root=$("signal-history"); if(!root)return;
   root.innerHTML="";
   if(!signalHistory.length){root.innerHTML='<p class="history-empty">Todavía no hay resultados registrados. Analizá un activo y marcá WIN o LOSS al finalizar.</p>';return;}
-  signalHistory.forEach(item=>{
+  signalHistory.slice(0,20).forEach(item=>{
     const row=document.createElement("div");row.className="history-row";
     const main=document.createElement("div");main.className="history-main";
     const symbol=document.createElement("b");symbol.textContent=item.symbol||"Activo";
@@ -165,7 +165,10 @@ function renderSignal(result, payload){
   $("result-mode").textContent = selectedModes.length === 4 ? "LAS 4 ESTRATEGIAS" : selectedModes.map(mode => analysisModes[mode].name).join(" + ");
   setRobotMood(direction==="CALL"?"call":direction==="PUT"?"put":"neutral", opportunityOnly ? "OPORTUNIDAD DETECTADA" : undefined);
   card.classList.add(direction==="CALL"?"call":direction==="PUT"?"put":"neutral");
-  $("signal-level").textContent=(result.marketLight||"AMARILLO · ESPERAR CONFIRMACIÓN")+" · "+(signal?"PUNTAJE "+result.tradeScore+"/6":Number.isInteger(result.tradeScore)?"COMPRA "+(result.tradeScores?.CALL??0)+"/6 · VENTA "+(result.tradeScores?.PUT??0)+"/6":"SIN DIRECCIÓN CLARA");
+  const signalLevel=$("signal-level");
+  signalLevel.classList.remove("light-green","light-yellow","light-red");
+  signalLevel.classList.add((result.marketLight||"").startsWith("VERDE")?"light-green":(result.marketLight||"").startsWith("ROJO")?"light-red":"light-yellow");
+  signalLevel.textContent=(result.marketLight||"AMARILLO · ESPERAR CONFIRMACIÓN")+" · "+(signal?"PUNTAJE "+result.tradeScore+"/6":Number.isInteger(result.tradeScore)?"COMPRA "+(result.tradeScores?.CALL??0)+"/6 · VENTA "+(result.tradeScores?.PUT??0)+"/6":"SIN DIRECCIÓN CLARA");
   $("signal-title").textContent=signal?(signal==="CALL"?"COMPRA ↑ CONFIRMADA":"VENTA ↓ CONFIRMADA"):opportunityOnly?("OPORTUNIDAD "+(direction==="CALL"?"COMPRA ↑":"VENTA ↓")):"SIN ENTRADA";
   $("signal-message").textContent=signal
     ? (signal==="CALL"?"🟢 COMPRA ↑ habilitada: ":"🔴 VENTA ↓ habilitada: ")+"la dirección final confirmó "+result.tradeScore+"/6 condiciones sobre velas cerradas. Revisá el vencimiento y el riesgo."
