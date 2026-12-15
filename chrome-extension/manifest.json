@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "IA IQ OPTION PRO 3 – Panel flotante",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "description": "Panel flotante con escáner visual de velas.",
   "permissions": [
     "activeTab",
