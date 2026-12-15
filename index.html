@@ -77,13 +77,13 @@
       <div class="signal-top"><div><span class="eyebrow">RESULTADO DEL ROBOT</span><h3 id="signal-title">EN ESPERA</h3></div><div class="signal-lamp"><i></i><i></i><i></i></div></div>
       <div class="mode-result"><span>MODO ACTIVO</span><b id="result-mode">📈 IMPULSO</b></div>
       <p id="signal-message">Elegí un mercado y un activo. Después tocá “Analizar ahora”.</p>
-      <div class="voice-controls"><button id="voice-toggle" type="button">🔇 ACTIVAR VOZ</button><button id="voice-test" type="button">▶ PROBAR VOZ</button></div>
+      <div class="voice-controls"><button id="alerts-toggle" type="button">🔕 ACTIVAR ALERTAS</button><button id="voice-toggle" type="button">🔇 ACTIVAR VOZ</button><button id="voice-test" type="button">▶ PROBAR VOZ</button></div>
       <div id="signal-level" class="signal-level">🟠 A LA ESPERA DEL ANÁLISIS</div>
       <div class="score-wrap"><div><span class="eyebrow">FUERZA TÉCNICA · NO ES PROBABILIDAD</span><strong id="score">—<small>/100</small></strong></div><div class="score-track"><i id="score-bar"></i></div></div>
       <div class="signal-details">
         <div><span>ACTIVO</span><b id="result-asset">—</b></div>
         <div><span>VENCIMIENTO REAL</span><b id="expiry-result">—</b></div>
-        <div><span>HORA DE ENTRADA (ARG)</span><b id="entry-result">—</b><small id="entry-countdown">—</small><small id="entry-status">Esperando señal confirmada</small></div>
+        <div><span>HORA DE ENTRADA (ARG)</span><b id="entry-result">—</b><small id="entry-countdown">—</small><small id="entry-status">Esperando señal confirmada</small><small id="signal-validity">SIN SEÑAL</small></div>
       </div>
     </section>
 
@@ -103,6 +103,17 @@
       <div class="indicator-row"><div class="indicator-icon blue">⌁</div><div class="indicator-name"><b>EMA 21</b><small id="ema21-note">Esperando datos</small></div><strong id="ema21">—</strong></div>
       <div class="indicator-row"><div class="indicator-icon purple">◉</div><div class="indicator-name"><b>RSI 14</b><small id="rsi-note">Esperando datos</small></div><strong id="rsi">—</strong></div>
       <p id="confirmations" class="confirmations">Las confirmaciones aparecerán después del análisis.</p>
+    </section>
+
+
+    <section class="stats-card intelligence-lab-card">
+      <div class="section-heading"><div><span class="eyebrow">LABORATORIO INTELIGENTE</span><h3>Estadísticas y disciplina</h3></div><span class="chart-tag">ANÁLISIS LOCAL</span></div>
+      <p id="performance-summary" class="confirmations">Todavía no hay suficientes resultados registrados.</p>
+      <p id="discipline-alert" class="discipline-alert">NORMAL · Sin racha reciente de pérdidas registrada.</p>
+      <div class="section-heading"><div><span class="eyebrow">PRUEBA SIN DINERO REAL</span><h3>Simulación histórica</h3></div><span class="chart-tag">EMA 9 / 21</span></div>
+      <button id="backtest-run" class="scan-button" type="button">▶ PROBAR CON VELAS HISTÓRICAS</button>
+      <p id="backtest-results" class="confirmations">La simulación usa velas descargadas de IQ Option y no ejecuta operaciones.</p>
+      <p class="disclaimer">El backtest es una prueba simplificada, sin payout, spread, latencia ni reglas del broker. Los resultados pasados no predicen resultados futuros. Las estadísticas dependen de los WIN/LOSS que registres manualmente.</p>
     </section>
 
     <section class="stats-card">

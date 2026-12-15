@@ -151,3 +151,33 @@ test("la inteligencia adicional detecta un posible giro contra la compra", () =>
   assert.equal(result.trendShift, "POSIBLE GIRO BAJISTA");
   assert.ok(result.blockers.some(message => message.includes("giro bajista")));
 });
+
+
+import { summarizePerformance, assessLossStreak, getSignalExpiry, backtestEmaCross } from "../intelligence-lab.js";
+
+test("estadísticas separan resultados por activo y dirección", () => {
+  const report = summarizePerformance([
+    { symbol: "EUR/USD", direction: "CALL", outcome: "WIN" },
+    { symbol: "EUR/USD", direction: "PUT", outcome: "LOSS" },
+    { symbol: "GBP/USD", direction: "CALL", outcome: "WIN" }
+  ]);
+  assert.equal(report.overall.samples, 3);
+  assert.equal(report.byAsset["EUR/USD"].samples, 2);
+  assert.equal(report.byDirection.CALL.winRate, 100);
+  assert.equal(report.byDirection.PUT.winRate, 0);
+});
+
+test("la disciplina detecta rachas de pérdidas recientes", () => {
+  assert.equal(assessLossStreak([{outcome:"LOSS"},{outcome:"LOSS"},{outcome:"LOSS"}]).level, "PAUSA RECOMENDADA");
+  assert.equal(assessLossStreak([{outcome:"WIN"},{outcome:"LOSS"}]).consecutiveLosses, 0);
+});
+
+test("la vigencia de señal vence al cierre de la siguiente vela M1", () => {
+  const lastClose = 120000;
+  assert.equal(getSignalExpiry(lastClose, 121000), 240000);
+  assert.equal(getSignalExpiry(lastClose, 250000), null);
+});
+
+test("backtest requiere suficientes velas OHLC válidas", () => {
+  assert.equal(backtestEmaCross(Array(30).fill({open:1,high:1,low:1,close:1})).ready, false);
+});
