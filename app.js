@@ -215,7 +215,7 @@ function renderSignal(result, payload){
       : Number.isInteger(result.tradeScore)
         ? "🟠 COMPRA "+(result.tradeScores?.CALL??0)+"/6 · VENTA "+(result.tradeScores?.PUT??0)+"/6. "+(result.qualityGate?.blockers?.length ? "Control de calidad: "+result.qualityGate.blockers[0]+" " : "Se necesita dirección clara, al menos 3/6 y ventaja mínima de un punto. ")+"Sin entrada por ahora."
         : "🟠 El mercado está mezclado o sin una dirección clara. No se fuerza una señal.";
-  $("score").innerHTML=result.technicalStrength+'<small>/100</small>';
+  $("score").innerHTML=result.technicalStrength+'<small>%</small>';
   $("score-bar").style.width=result.technicalStrength+"%";
   $("result-asset").textContent=getAssetLabel(payload.symbol||$("asset").value);
   const requested=Math.min(180,Math.max(1,Number($("minutes").value)||1));
