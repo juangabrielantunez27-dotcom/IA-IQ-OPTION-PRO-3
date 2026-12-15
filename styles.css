@@ -192,3 +192,17 @@ body{background:radial-gradient(ellipse at 78% 4%,#174c60 0,transparent 32%),rad
 @media(max-width:430px){.hero{padding:19px 12px;min-height:206px;gap:0}.android-stage{width:153px;height:190px;margin-right:-4px}.android-hero{width:145px;height:165px}.android-orbit{width:137px;height:137px}.orbit-two{width:116px;height:116px}.hero h2{font-size:29px}.hero p{font-size:10px;max-width:170px}}
 @media(max-width:350px){.android-stage{width:130px;transform:scale(.9);transform-origin:right center;margin-left:-13px}.hero h2{font-size:26px}}
 @media(prefers-reduced-motion:reduce){.android-hero,.android-orbit,.android-particles i,.analyze-button,.analyze-button:before{animation:none!important}}
+
+
+/* Androide coronado de cuerpo completo: escala vertical y conserva proporciones */
+.android-stage{height:258px;min-height:258px}
+.android-hero{width:150px;height:217px;object-fit:contain}
+@media(max-width:430px){
+  .hero{min-height:260px}
+  .android-stage{height:238px;min-height:238px;width:153px}
+  .android-hero{width:136px;height:197px}
+}
+@media(max-width:350px){
+  .android-stage{height:220px;min-height:220px}
+  .android-hero{width:124px;height:180px}
+}
