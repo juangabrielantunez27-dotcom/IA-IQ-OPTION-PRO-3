@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "IA IQ OPTION PRO 3 – Panel flotante",
-  "version": "1.2.4",
-  "description": "Panel flotante con escáner visual de velas.",
+  "version": "1.2.5",
+  "description": "Panel flotante del robot IA IQ OPTION PRO 3.",
   "permissions": [
     "activeTab",
     "tabs"
