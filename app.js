@@ -106,7 +106,7 @@ function saveHistory(){try{localStorage.setItem("iqpro3-signal-history",JSON.str
 function recordOutcome(outcome){
   if(!latest?.signal)return;
   const symbol=$("asset").value;
-  signalHistory.unshift({symbol,direction:latest.signal,strength:latest.technicalStrength,outcome,at:Date.now(),market:$("market").value});
+  signalHistory.unshift({symbol,direction:latest.signal,strength:latest.technicalStrength,outcome,at:Date.now(),market:$("market").value,chartMode:selectedChartMode});
   signalHistory=signalHistory.slice(0,200);
   stats[outcome==="WIN"?"wins":"losses"]++;
   saveHistory();renderStats();$("win-btn").disabled=true;$("loss-btn").disabled=true;
@@ -854,6 +854,22 @@ function renderSmartPro(result){
   const reasons=(report.notes||[]).slice(0,3);
   const notes=(quality.notes||[]).slice(0,2);
   put("smart-pro-explanation",[...reasons,...notes].join(" ")||"La lectura se basa en velas cerradas e indicadores disponibles.");
+  put("smart-pro-reversal",extra.trendShift||advanced.exhaustion||"Sin datos suficientes");
+  put("smart-pro-breakout",[trap.status||"Sin datos",advanced.liquidity||"",advanced.structureBreak||""].filter(Boolean).join(" · "));
+  const momentum=Number.isFinite(Number(report.momentum))?Math.round(Number(report.momentum)*100)+"% de cierres recientes alineados":"NO DISPONIBLE";
+  put("smart-pro-strength",momentum+" · "+(advanced.expansion||extra.volatility||"volatilidad sin datos"));
+  put("smart-pro-mtf",["M5 "+(mtf.M5||"—"),"M15 "+(mtf.M15||"—"),"M30 "+(mtf.M30||"—")].join(" · "));
+  const eventRisk=advanced.expansion==="EXPANSIÓN DE VOLATILIDAD"||extra.volatility==="CHOQUE DE VOLATILIDAD"
+    ?"ALERTA DE MOVIMIENTO BRUSCO · evitar perseguir la vela y revisar el calendario económico."
+    :"Sin expansión brusca detectada · calendario económico en vivo NO conectado.";
+  put("smart-pro-news",eventRisk);
+  const symbol=$("asset")?.value||"";
+  const methodHistory=signalHistory.filter(item=>item.chartMode===selectedChartMode&&(!symbol||item.symbol===symbol));
+  const wins=methodHistory.filter(item=>item.outcome==="WIN").length;
+  const losses=methodHistory.filter(item=>item.outcome==="LOSS").length;
+  put("smart-pro-learning",methodHistory.length
+    ? methodHistory.length+" resultados de "+(selectedChartMode==="line"?"LÍNEAS":"VELAS")+": "+wins+" WIN · "+losses+" LOSS · "+Math.round(wins/methodHistory.length*100)+"% WIN."
+    : "Todavía no hay resultados guardados para este activo y método. Marcá WIN o LOSS para aprender de tu historial.");
 }
 async function renderMarketTrend(candles){
   const value=$("trend-value"),tag=$("trend-tag"),detail=$("trend-detail"),card=$("trend-card");
