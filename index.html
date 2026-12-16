@@ -26,6 +26,20 @@
     <section id="signal-card" class="signal-card neutral"><div class="signal-top"><div><span class="eyebrow">RESULTADO DEL ROBOT</span><h3 id="signal-title">EN ESPERA</h3></div><div class="signal-lamp"><i></i><i></i><i></i></div></div><div class="mode-result"><span>MODO ACTIVO</span><b id="result-mode">📈 IMPULSO</b></div><p id="signal-message">Elegí un mercado y un activo. Después tocá “Analizar ahora”.</p><div class="voice-controls"><button id="alerts-toggle" type="button">🔕 ACTIVAR ALERTAS</button><button id="voice-toggle" type="button">🔇 ACTIVAR VOZ</button><button id="voice-test" type="button">▶ PROBAR VOZ</button></div><div id="signal-level" class="signal-level">🟠 A LA ESPERA DEL ANÁLISIS</div><div class="score-wrap"><div><span class="eyebrow">FUERZA DE SEÑAL · NO ES PROBABILIDAD DE GANAR</span><strong id="score">—<small>%</small></strong></div><div class="score-track"><i id="score-bar"></i></div></div><div class="signal-details"><div><span>ACTIVO</span><b id="result-asset">—</b></div><div><span>VENCIMIENTO REAL</span><b id="expiry-result">—</b></div><div><span>HORA DE ENTRADA (ARG)</span><b id="entry-result">—</b><small id="entry-countdown">—</small><small id="entry-status">Esperando señal confirmada</small><small id="signal-validity">SIN SEÑAL</small></div></div></section>
     <section class="chart-card"><div class="section-heading"><div><span class="eyebrow">MOVIMIENTO DEL PRECIO</span><h3 id="chart-title">Gráfico de velas</h3></div><span id="chart-mode-tag" class="chart-tag">VELAS · M1</span></div><canvas id="price-chart" height="180" aria-label="Gráfico de precios"></canvas><div class="chart-legend"><span><i class="green-dot"></i> Alcista</span><span><i class="red-dot"></i> Bajista</span><span id="candle-count">Sin velas</span></div></section>
     <section id="trend-card" class="trend-card" aria-live="polite"><div class="trend-heading"><div><span class="eyebrow">DIRECCIÓN DEL MERCADO</span><h3>Tendencia actual</h3></div><span id="trend-tag" class="trend-tag">ESPERANDO DATOS</span></div><div id="trend-value" class="trend-value">—</div><p id="trend-detail" class="trend-detail">Tocá ANALIZAR para identificar si el precio está alcista, bajista o lateral.</p></section>
+    <section id="market-snapshot-card" class="market-snapshot-card" aria-live="polite">
+      <div class="section-heading"><div><span class="eyebrow">RADAR DE MERCADO · DATOS TÉCNICOS</span><h3>Lectura rápida del mercado</h3></div><span class="chart-tag">M1 + H1</span></div>
+      <div class="market-snapshot-grid">
+        <div><span>📊 TENDENCIA · 1H</span><strong id="snapshot-trend">SIN DATOS</strong></div>
+        <div><span>⚡ IMPULSO</span><strong id="snapshot-impulse">SIN DATOS</strong></div>
+        <div><span>⏳ MOVIMIENTO ÚLTIMO MINUTO</span><strong id="snapshot-movement">SIN DATOS</strong></div>
+        <div><span>🕐 SESIÓN</span><strong id="snapshot-session">SIN DATOS</strong></div>
+        <div><span>📈 EMA 50 / 200 · M1</span><strong id="snapshot-ema">SIN DATOS</strong></div>
+        <div><span>📊 RSI 14 · M1</span><strong id="snapshot-rsi">SIN DATOS</strong></div>
+        <div><span>📍 NIVEL INFERIOR · SOPORTE</span><strong id="snapshot-support">SIN DATOS</strong></div>
+        <div class="snapshot-summary"><span>✅ RESUMEN · ÚLTIMO MINUTO</span><strong id="snapshot-summary">Analizá un activo para ver el resumen.</strong></div>
+      </div>
+      <p class="snapshot-note">El movimiento de 1 minuto describe el último tramo cerrado; no predice la próxima vela. EMA y RSI se calculan con velas M1. La tendencia 1H usa velas H1.</p>
+    </section>
     <section id="smart-pro-card" class="smart-pro-card" aria-live="polite">
       <div class="section-heading"><div><span class="eyebrow">CEREBRO CENTRAL · MODO INTELIGENTE PRO</span><h3>Panel de confluencia</h3></div><span id="smart-pro-status" class="chart-tag">ESPERANDO ANÁLISIS</span></div>
       <div class="smart-pro-score"><div><span>ÍNDICE DE CONFLUENCIA TÉCNICA</span><strong id="smart-pro-score">—<small>/100</small></strong></div><p id="smart-pro-label">Todavía no hay datos suficientes.</p></div>
