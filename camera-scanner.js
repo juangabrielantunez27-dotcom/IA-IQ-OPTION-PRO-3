@@ -97,13 +97,88 @@ if (root) {
       slope: Math.round(delta), confidence };
   }
 
+  // Detecta cuerpos aproximados de velas a partir de columnas de píxeles.
+  // La cámara no aporta OHLC: los patrones se muestran como candidatos visuales.
+  function detectCandlePatterns(pixels, w, h, x0, x1, y0, y1) {
+    const columns = [];
+    for (let x = x0; x < x1; x += 1) {
+      let green = 0, red = 0, minY = y1, maxY = y0;
+      const rows = new Array(y1 - y0).fill(0);
+      for (let y = y0; y < y1; y += 1) {
+        const i = (y * w + x) * 4, r = pixels[i], g = pixels[i+1], b = pixels[i+2];
+        if (isCandlePixel(r,g,b)) {
+          if (g > r * 1.18 && g > b * 1.05) green++;
+          else if (r > g * 1.18 && r > b * 1.08) red++;
+          else continue;
+          rows[y-y0]++; minY = Math.min(minY,y); maxY = Math.max(maxY,y);
+        }
+      }
+      const color = green > red ? "green" : red > green ? "red" : null;
+      if (color && green + red >= 5 && maxY - minY >= 5) {
+        let peak = 0;
+        for (let y=minY; y<=maxY; y++) peak = Math.max(peak, rows[y-y0]);
+        const bodyRows = [];
+        const threshold = Math.max(2, Math.ceil(peak * .42));
+        for (let y=minY; y<=maxY; y++) if (rows[y-y0] >= threshold) bodyRows.push(y);
+        if (bodyRows.length) columns.push({x,color,low:minY,high:maxY,bodyTop:Math.min(...bodyRows),bodyBottom:Math.max(...bodyRows)});
+      } else columns.push(null);
+    }
+    const groups=[];
+    for (let i=0;i<columns.length;i++) {
+      const c=columns[i];
+      if (!c) continue;
+      let g=groups[groups.length-1];
+      if (!g || g.color!==c.color || c.x-g.endX>3) {
+        g={color:c.color,startX:c.x,endX:c.x,low:c.low,high:c.high,bodyTop:c.bodyTop,bodyBottom:c.bodyBottom,width:1};
+        groups.push(g);
+      } else {
+        g.endX=c.x; g.low=Math.min(g.low,c.low); g.high=Math.max(g.high,c.high);
+        g.bodyTop=Math.min(g.bodyTop,c.bodyTop); g.bodyBottom=Math.max(g.bodyBottom,c.bodyBottom); g.width++;
+      }
+    }
+    const candles=groups.filter(g=>g.width>=1 && g.high-g.low>=7).slice(-8);
+    if (candles.length<2) return {candles, pattern:"No se distinguen suficientes velas", bias:"INDEFINIDA"};
+    const shape=c=>{
+      const range=Math.max(1,c.high-c.low), body=Math.max(1,c.bodyBottom-c.bodyTop);
+      return {range,body,upper:Math.max(0,c.bodyTop-c.low),lower:Math.max(0,c.high-c.bodyBottom),bodyRatio:body/range};
+    };
+    const last=candles[candles.length-1], prev=candles[candles.length-2];
+    const a=shape(last), b=shape(prev);
+    let pattern="Sin patrón claro", bias="INDEFINIDA";
+    if (a.bodyRatio<=.18) pattern="Posible DOJI · indecisión";
+    else if (a.lower>=a.body*2 && a.upper<=a.body*1.2) { pattern="Posible MARTILLO"; bias=last.color==="green"?"ALCISTA":"INDEFINIDA"; }
+    else if (a.upper>=a.body*2 && a.lower<=a.body*1.2) { pattern="Posible ESTRELLA FUGAZ"; bias=last.color==="red"?"BAJISTA":"INDEFINIDA"; }
+    const prevTop=Math.min(prev.bodyTop,prev.bodyBottom), prevBottom=Math.max(prev.bodyTop,prev.bodyBottom);
+    const lastTop=Math.min(last.bodyTop,last.bodyBottom), lastBottom=Math.max(last.bodyTop,last.bodyBottom);
+    const engulf=lastTop<=prevTop && lastBottom>=prevBottom && last.color!==prev.color && a.body>b.body*1.05;
+    if (engulf) {
+      pattern=last.color==="green"?"Posible ENVOLVENTE ALCISTA":"Posible ENVOLVENTE BAJISTA";
+      bias=last.color==="green"?"ALCISTA":"BAJISTA";
+    }
+    if (pattern==="Sin patrón claro" && candles.length>=3) {
+      const recent=candles.slice(-3);
+      if (recent.every(c=>c.color==="green")) bias="ALCISTA";
+      else if (recent.every(c=>c.color==="red")) bias="BAJISTA";
+    }
+    return {candles,pattern,bias};
+  }
+
   function scanFrame(now) {
     if (!stream || video.readyState < 2 || busy) { raf = requestAnimationFrame(scanFrame); return; }
     if (now - lastFrame < 300) { raf = requestAnimationFrame(scanFrame); return; }
     lastFrame = now; busy = true;
     try {
       const reading = measure(mode.value);
+      const w=640,h=360,x0=Math.floor(w*.13),x1=Math.floor(w*.91),y0=Math.floor(h*.12),y1=Math.floor(h*.88);
+      const framePixels=ctx.getImageData(0,0,w,h).data;
+      const patternReading=(mode.value==="line")?null:detectCandlePatterns(framePixels,w,h,x0,x1,y0,y1);
       if (timedScan && reading.valid) timedScan.samples.push(reading.direction);
+      if (patternReading && patternReading.candles.length>=2) {
+        const patternText=patternReading.pattern+" · "+patternReading.candles.length+" velas aproximadas";
+        const patternEl=document.getElementById("camera-pattern-reading");
+        if(patternEl) patternEl.textContent=patternText;
+        if(timedScan) timedScan.patterns.push(patternReading.pattern);
+      }
       frameCount++;
       if (!fpsAt) fpsAt = now;
       if (now - fpsAt >= 1000) {
@@ -172,6 +247,7 @@ if (root) {
   function finishTimedScan() {
     if (!timedScan) return;
     const samples = timedScan.samples.slice();
+    const patterns = timedScan.patterns.slice();
     timedScan = null;
     scanBtn.disabled = false;
     scanBtn.textContent = "⏱ ESCANEAR 10 SEGUNDOS";
@@ -185,7 +261,8 @@ if (root) {
       scanResult.textContent = "LECTURA INSUFICIENTE · ESPERAR. No hubo suficientes muestras consistentes en los 10 segundos.";
       bias.textContent = "ESPERAR";
     } else {
-      scanResult.textContent = "TENDENCIA VISUAL " + dominant + " · CONSENSO " + Math.round(share * 100) + "% (" + total + " muestras). No predice la próxima vela; confirmá con el gráfico y una vela cerrada.";
+      const commonPattern=patterns.filter(p=>p!=="Sin patrón claro").slice(-1)[0];
+      scanResult.textContent = "TENDENCIA VISUAL " + dominant + " · CONSENSO " + Math.round(share * 100) + "% (" + total + " muestras)." + (commonPattern ? " · "+commonPattern : "") + " No predice la próxima vela; confirmá con el gráfico y una vela cerrada.";
       bias.textContent = "TENDENCIA " + dominant;
     }
     setStatus("Escaneo de 10 segundos finalizado · podés volver a escanear.");
@@ -193,7 +270,7 @@ if (root) {
   function beginTimedScan() {
     if (!stream) { setStatus("Primero activá la cámara y permití el acceso."); return; }
     if (timedScan) return;
-    timedScan = { samples: [], timer: null };
+    timedScan = { samples: [], patterns: [], timer: null };
     scanBtn.disabled = true;
     scanBtn.textContent = "🔎 ANALIZANDO… 10 S";
     scanResult.textContent = "Analizando el movimiento visual durante 10 segundos… mantené el celular quieto.";
