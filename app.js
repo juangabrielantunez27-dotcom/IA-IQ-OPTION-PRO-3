@@ -884,6 +884,46 @@ function renderSmartPro(result){
     ? methodHistory.length+" resultados de "+(selectedChartMode==="line"?"LÍNEAS":"VELAS")+": "+wins+" WIN · "+losses+" LOSS · "+Math.round(wins/methodHistory.length*100)+"% WIN."
     : "Todavía no hay resultados guardados para este activo y método. Marcá WIN o LOSS para aprender de tu historial.");
 }
+function calculateLocalRSI(values,period=14){
+  if(!Array.isArray(values)||values.length<=period)return null;
+  let gains=0,losses=0;
+  for(let i=1;i<=period;i++){const change=values[i]-values[i-1];if(change>0)gains+=change;else losses-=change;}
+  let avgGain=gains/period,avgLoss=losses/period;
+  for(let i=period+1;i<values.length;i++){const change=values[i]-values[i-1];avgGain=(avgGain*(period-1)+Math.max(0,change))/period;avgLoss=(avgLoss*(period-1)+Math.max(0,-change))/period;}
+  if(avgLoss===0)return 100;
+  return 100-(100/(1+avgGain/avgLoss));
+}
+function marketSessionLabel(now=new Date()){
+  const hour=now.getUTCHours(),active=[];
+  if(hour>=0&&hour<9)active.push("ASIA");
+  if(hour>=7&&hour<16)active.push("LONDRES");
+  if(hour>=12&&hour<21)active.push("NUEVA YORK");
+  return active.length?active.join(" + ")+" · UTC":"TRANSICIÓN / BAJA ACTIVIDAD · UTC";
+}
+function renderMarketSnapshot(m1Candles,h1Candles){
+  const put=(id,value)=>{const el=$(id);if(el)el.textContent=value??"SIN DATOS";};
+  const valid=(m1Candles||[]).filter(c=>[c.open,c.high,c.low,c.close].every(v=>Number.isFinite(Number(v))));
+  const closes=valid.map(c=>Number(c.close)),fmt=v=>Number.isFinite(v)?v.toFixed(5):"SIN DATOS";
+  put("snapshot-session",marketSessionLabel());
+  if(closes.length<20){["snapshot-trend","snapshot-impulse","snapshot-movement","snapshot-ema","snapshot-rsi","snapshot-support"].forEach(id=>put(id,"DATOS INSUFICIENTES"));put("snapshot-summary","No hay suficientes velas M1 cerradas.");return;}
+  const last=closes.at(-1),prev=closes.at(-2),delta=last-prev,pct=prev?delta/prev*100:0;
+  const movement=delta>0?"SUBIÓ ↑":delta<0?"BAJÓ ↓":"SIN CAMBIO";
+  put("snapshot-movement",movement+" · "+(pct>=0?"+":"")+pct.toFixed(3)+"%");
+  const impulseBase=closes.at(-6),impulsePct=impulseBase?(last-impulseBase)/impulseBase*100:0;
+  const impulse=impulsePct>0.015?"ALCISTA":impulsePct< -0.015?"BAJISTA":"DÉBIL / LATERAL";
+  put("snapshot-impulse",impulse+" · "+(impulsePct>=0?"+":"")+impulsePct.toFixed(3)+"% / 5 min");
+  const ema50=calculateLocalEMA(closes,50),ema200=calculateLocalEMA(closes,200);
+  put("snapshot-ema",ema50!==null&&ema200!==null?(ema50>ema200?"EMA50 > EMA200 · ALCISTA":ema50<ema200?"EMA50 < EMA200":"EMAS CRUZADAS / NEUTRAL")+" · "+fmt(ema50)+" / "+fmt(ema200):"SE NECESITAN 200 VELAS M1");
+  const rsi=calculateLocalRSI(closes,14);
+  put("snapshot-rsi",rsi===null?"NO DISPONIBLE":rsi.toFixed(1)+(rsi>=70?" · SOBRECOMPRA":rsi<=30?" · SOBREVENTA":rsi>=50?" · SESGO ALCISTA":" · SESGO BAJISTA"));
+  const supportBars=valid.slice(-30),support=supportBars.length?Math.min(...supportBars.map(c=>Number(c.low))):null;
+  put("snapshot-support",support===null?"NO DISPONIBLE":fmt(support)+" · mínimo de 30 velas M1");
+  const h1=(h1Candles||[]).filter(c=>Number.isFinite(Number(c.close)));
+  if(h1.length>=20){const hCloses=h1.map(c=>Number(c.close)),hLast=hCloses.at(-1),hEma20=calculateLocalEMA(hCloses,20),hEma50=calculateLocalEMA(hCloses,50);const hTrend=hEma20!==null&&hEma50!==null?(hLast>hEma20&&hEma20>hEma50?"ALCISTA":hLast<hEma20&&hEma20<hEma50?"BAJISTA":"MIXTA / LATERAL"):"DATOS H1 INSUFICIENTES";put("snapshot-trend",hTrend+" · H1");}
+  else put("snapshot-trend","H1 NO DISPONIBLE");
+  const emaText=ema50!==null&&ema200!==null?(ema50>ema200?"EMA50 arriba de EMA200":ema50<ema200?"EMA50 debajo de EMA200":"EMAs neutrales"):"EMA200 pendiente por falta de historial";
+  put("snapshot-summary",movement+" "+(pct>=0?"+":"")+pct.toFixed(3)+"%; impulso 5 min "+impulse.toLowerCase()+". "+emaText+". RSI "+(rsi===null?"sin datos":rsi.toFixed(1))+".");
+}
 async function renderMarketTrend(candles){
   const value=$("trend-value"),tag=$("trend-tag"),detail=$("trend-detail"),card=$("trend-card");
   if(!value||!tag||!detail||!card)return;
@@ -912,7 +952,9 @@ async function analyzeNow(){
     const closes=payload.candles.map(c=>Number(c.close));if(closes.some(x=>!Number.isFinite(x)||x<=0))throw new Error("Los datos recibidos no son válidos.");
     const lastAt=Date.parse(payload.lastCandleAt||payload.candles.at(-1).to);if(!Number.isFinite(lastAt)||Date.now()-lastAt>90000||lastAt>Date.now())throw new Error("Las velas de IQ Option están demoradas o no cerraron.");
     const multiTimeframe=await getMultiTimeframeConfirmation(symbol,market);
-    const result=applyTradeGate(evaluateSignal(closes,selectedModes,payload.candles),closes,payload.candles,multiTimeframe);latest=result;renderSignal(result,payload);renderSmartPro(result);renderMarketTrend(payload.candles);drawChart(payload.candles,selectedChartMode);
+    let h1Candles=[];
+    try{const h1Response=await fetch("/api/candles?"+new URLSearchParams({symbol,timeframe:"H1",market}),{cache:"no-store"});const h1Payload=await h1Response.json();if(h1Response.ok&&Array.isArray(h1Payload.candles)){const h1At=Date.parse(h1Payload.lastCandleAt||h1Payload.candles.at(-1)?.to);if(Number.isFinite(h1At)&&h1At<=Date.now()&&Date.now()-h1At<7200000)h1Candles=h1Payload.candles;}}catch{}
+    const result=applyTradeGate(evaluateSignal(closes,selectedModes,payload.candles),closes,payload.candles,multiTimeframe);latest=result;renderSignal(result,payload);renderSmartPro(result);renderMarketTrend(payload.candles);renderMarketSnapshot(payload.candles,h1Candles);drawChart(payload.candles,selectedChartMode);
     setStatus("✓ Análisis actualizado · "+payload.source+" · última vela cerrada "+new Date(lastAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"}));
     $("win-btn").disabled=!result.signal;$("loss-btn").disabled=!result.signal;
   }catch(error){setRobotMood("neutral","ANÁLISIS INTERRUMPIDO");latest=null;updateEntryCountdown(null);$("signal-card").classList.remove("call","put");$("signal-card").classList.add("neutral");$("analyze").classList.remove("call","put");$("analyze").classList.add("neutral");$("signal-title").textContent="ESPERAR";$("signal-message").textContent="No se generó señal: "+error.message;$("score").innerHTML="—<small>/100</small>";$("score-bar").style.width="0";$("confirmations").textContent="No se inventan datos ni señales.";setStatus("⚠ "+error.message);$("win-btn").disabled=true;$("loss-btn").disabled=true;}
