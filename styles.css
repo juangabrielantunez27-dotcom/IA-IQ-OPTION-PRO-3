@@ -373,3 +373,8 @@ footer span:first-child{color:#e8c16f}
 .smart-pro-details p{margin:7px 0;color:#aab8cc;font-size:10px;line-height:1.55}
 .smart-pro-details b{color:#e5edf9}
 @media(max-width:390px){.smart-pro-score{align-items:flex-start;flex-direction:column}.smart-pro-score p{max-width:none;text-align:left}.smart-pro-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Seis módulos visibles del cerebro Smart Pro */
+.smart-pro-details p{overflow-wrap:anywhere}
+#smart-pro-reversal,#smart-pro-breakout,#smart-pro-strength,#smart-pro-mtf,#smart-pro-news,#smart-pro-learning{color:#e5c77f}
+#smart-pro-news{color:#f1bd72}
