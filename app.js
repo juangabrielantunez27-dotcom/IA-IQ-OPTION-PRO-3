@@ -694,6 +694,7 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
   }
   const winner=candidate&&quality.ready&&quality.blockers.length===0?candidate:null;
   const bestScore=Math.max(callScore,putScore);
+  result.multiTimeframe=multiTimeframe||null;
   result.tradeScore=bestScore;
   result.tradeScores={CALL:callScore,PUT:putScore};
   result.scoreThresholds={CALL:callThreshold,PUT:putThreshold};
@@ -821,6 +822,38 @@ async function getMultiTimeframeConfirmation(symbol,market){
   return {ready:values.M5!=="NO DISPONIBLE",...values};
 }
 
+function renderSmartPro(result){
+  const put=(id,value)=>{const el=$(id);if(el)el.textContent=value??"—";};
+  const report=result?.ultraIntelligence||{};
+  const extra=result?.extraIntelligence||{};
+  const mtf=result?.multiTimeframe||{};
+  const quality=result?.qualityGate||{};
+  const trap=result?.trapGuard||{};
+  const advanced=result?.advancedContext||{};
+  const score=Number.isFinite(Number(report.score))?Number(report.score):null;
+  put("smart-pro-status",report.ready?"ANÁLISIS ACTUALIZADO":"DATOS INSUFICIENTES");
+  put("smart-pro-score",score===null?"—/100":score+"/100");
+  put("smart-pro-label",report.label||"No hay suficientes velas válidas para calcular la confluencia.");
+  put("smart-pro-method",selectedChartMode==="line"?"LÍNEAS":"VELAS JAPONESAS");
+  put("smart-pro-m5",mtf.M5||"NO DISPONIBLE");
+  put("smart-pro-m15",mtf.M15||"NO DISPONIBLE");
+  put("smart-pro-m30",mtf.M30||"NO DISPONIBLE");
+  const fmt=v=>Number.isFinite(Number(v))?Number(v).toFixed(5):"NO DISPONIBLE";
+  put("smart-pro-support",extra.ready?fmt(extra.support):"NO DISPONIBLE");
+  put("smart-pro-resistance",extra.ready?fmt(extra.resistance):"NO DISPONIBLE");
+  const patterns=Array.isArray(result.candlePatterns)?result.candlePatterns.join(" · "):String(result.candlePatterns||"Sin patrón claro identificado.");
+  put("smart-pro-pattern",patterns+" · "+(advanced.structure||"estructura no disponible"));
+  put("smart-pro-context",[
+    extra.regime||"Régimen no disponible",
+    extra.zones||"",
+    extra.retest||"",
+    extra.trendShift||""
+  ].filter(Boolean).join(" · "));
+  put("smart-pro-protection",trap.blocked?"BLOQUEO ACTIVO · "+(trap.blockers||[]).join(" "):quality.blockers?.length?"REVISAR · "+quality.blockers.join(" "):"Sin bloqueos detectados en los filtros disponibles; no garantiza seguridad.");
+  const reasons=(report.notes||[]).slice(0,3);
+  const notes=(quality.notes||[]).slice(0,2);
+  put("smart-pro-explanation",[...reasons,...notes].join(" ")||"La lectura se basa en velas cerradas e indicadores disponibles.");
+}
 async function renderMarketTrend(candles){
   const value=$("trend-value"),tag=$("trend-tag"),detail=$("trend-detail"),card=$("trend-card");
   if(!value||!tag||!detail||!card)return;
@@ -849,7 +882,7 @@ async function analyzeNow(){
     const closes=payload.candles.map(c=>Number(c.close));if(closes.some(x=>!Number.isFinite(x)||x<=0))throw new Error("Los datos recibidos no son válidos.");
     const lastAt=Date.parse(payload.lastCandleAt||payload.candles.at(-1).to);if(!Number.isFinite(lastAt)||Date.now()-lastAt>90000||lastAt>Date.now())throw new Error("Las velas de IQ Option están demoradas o no cerraron.");
     const multiTimeframe=await getMultiTimeframeConfirmation(symbol,market);
-    const result=applyTradeGate(evaluateSignal(closes,selectedModes,payload.candles),closes,payload.candles,multiTimeframe);latest=result;renderSignal(result,payload);renderMarketTrend(payload.candles);drawChart(payload.candles,selectedChartMode);
+    const result=applyTradeGate(evaluateSignal(closes,selectedModes,payload.candles),closes,payload.candles,multiTimeframe);latest=result;renderSignal(result,payload);renderSmartPro(result);renderMarketTrend(payload.candles);drawChart(payload.candles,selectedChartMode);
     setStatus("✓ Análisis actualizado · "+payload.source+" · última vela cerrada "+new Date(lastAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"}));
     $("win-btn").disabled=!result.signal;$("loss-btn").disabled=!result.signal;
   }catch(error){setRobotMood("neutral","ANÁLISIS INTERRUMPIDO");latest=null;updateEntryCountdown(null);$("signal-card").classList.remove("call","put");$("signal-card").classList.add("neutral");$("analyze").classList.remove("call","put");$("analyze").classList.add("neutral");$("signal-title").textContent="ESPERAR";$("signal-message").textContent="No se generó señal: "+error.message;$("score").innerHTML="—<small>/100</small>";$("score-bar").style.width="0";$("confirmations").textContent="No se inventan datos ni señales.";setStatus("⚠ "+error.message);$("win-btn").disabled=true;$("loss-btn").disabled=true;}
