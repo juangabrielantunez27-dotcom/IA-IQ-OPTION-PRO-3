@@ -859,6 +859,19 @@ function renderSmartPro(result){
   const momentum=Number.isFinite(Number(report.momentum))?Math.round(Number(report.momentum)*100)+"% de cierres recientes alineados":"NO DISPONIBLE";
   put("smart-pro-strength",momentum+" · "+(advanced.expansion||extra.volatility||"volatilidad sin datos"));
   put("smart-pro-mtf",["M5 "+(mtf.M5||"—"),"M15 "+(mtf.M15||"—"),"M30 "+(mtf.M30||"—")].join(" · "));
+  // Súper confirmación informativa: muestra el grado de alineación sin ocultar
+  // ni reemplazar la tendencia de mercado ni alterar la señal principal.
+  const direction=result.signal||result.preAlert?.direction||null;
+  const expected=direction==="CALL"?"ALCISTA":direction==="PUT"?"BAJISTA":null;
+  const aligned=expected?["M5","M15","M30"].filter(key=>mtf[key]===expected).length:0;
+  const scoreForDirection=direction?(result.tradeScores?.[direction]??0):0;
+  const blocked=!!result.qualityGate?.blockers?.length||!!result.trapGuard?.blocked;
+  const superStatus=!direction?"SIN CANDIDATA · REVISAR ANÁLISIS"
+    :!blocked&&scoreForDirection>=5&&aligned>=2?"SÚPER CONFIRMACIÓN FUERTE · "+aligned+"/3 TIEMPOS ALINEADOS"
+    :!blocked&&scoreForDirection>=4&&aligned>=1?"CONFIRMACIÓN PARCIAL · "+aligned+"/3 TIEMPOS ALINEADOS"
+    :"CONFIRMACIÓN INSUFICIENTE · NO FORZAR ENTRADA";
+  put("smart-pro-super",superStatus);
+  put("smart-pro-super-note","Este filtro es informativo y no modifica la señal principal. La tendencia ALCISTA/BAJISTA/LATERAL permanece visible en su panel independiente.");
   const eventRisk=advanced.expansion==="EXPANSIÓN DE VOLATILIDAD"||extra.volatility==="CHOQUE DE VOLATILIDAD"
     ?"ALERTA DE MOVIMIENTO BRUSCO · evitar perseguir la vela y revisar el calendario económico."
     :"Sin expansión brusca detectada · calendario económico en vivo NO conectado.";
