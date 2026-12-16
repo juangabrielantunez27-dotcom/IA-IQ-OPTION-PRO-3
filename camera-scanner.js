@@ -6,6 +6,9 @@ if (root) {
   const canvas = document.getElementById("camera-frame");
   const startBtn = document.getElementById("camera-start");
   const stopBtn = document.getElementById("camera-stop");
+  const scanBtn = document.getElementById("camera-scan-now");
+  const scanResult = document.getElementById("camera-scan-result");
+  let timedScan = null;
   const mode = document.getElementById("camera-mode");
   const status = document.getElementById("camera-status");
   const quality = document.getElementById("camera-quality");
@@ -19,6 +22,7 @@ if (root) {
   const setStatus = value => { status.textContent = value; };
   const resetReadings = () => {
     history = []; quality.textContent = "—"; bias.textContent = "ESPERANDO";
+    if (scanResult) scanResult.textContent = "Todavía no hay resultado.";
     detail.textContent = "Encuadrá el área del gráfico completa, sin menús ni reflejos.";
   };
   function stop() {
@@ -26,6 +30,8 @@ if (root) {
     raf = 0;
     if (stream) stream.getTracks().forEach(track => track.stop());
     stream = null; video.srcObject = null; busy = false;
+    if (timedScan) { clearTimeout(timedScan.timer); timedScan = null; }
+    if (scanBtn) { scanBtn.disabled = true; scanBtn.textContent = "⏱ ESCANEAR 10 SEGUNDOS"; }
     startBtn.disabled = false; stopBtn.disabled = true;
     setStatus("Cámara apagada · lectura detenida.");
     fps.textContent = "—"; resetReadings();
@@ -97,6 +103,7 @@ if (root) {
     lastFrame = now; busy = true;
     try {
       const reading = measure(mode.value);
+      if (timedScan && reading.valid) timedScan.samples.push(reading.direction);
       frameCount++;
       if (!fpsAt) fpsAt = now;
       if (now - fpsAt >= 1000) {
@@ -150,6 +157,7 @@ if (root) {
       video.srcObject = stream;
       await video.play();
       startBtn.disabled = true; stopBtn.disabled = false;
+      if (scanBtn) scanBtn.disabled = false;
       resetReadings();
       setStatus("Cámara activa · mantené el gráfico completo dentro del recuadro.");
       raf = requestAnimationFrame(scanFrame);
@@ -161,9 +169,42 @@ if (root) {
         : "No se pudo iniciar la cámara: " + error.message);
     }
   }
+  function finishTimedScan() {
+    if (!timedScan) return;
+    const samples = timedScan.samples.slice();
+    timedScan = null;
+    scanBtn.disabled = false;
+    scanBtn.textContent = "⏱ ESCANEAR 10 SEGUNDOS";
+    const usable = samples.filter(x => x === "ALCISTA" || x === "BAJISTA");
+    const up = usable.filter(x => x === "ALCISTA").length;
+    const down = usable.filter(x => x === "BAJISTA").length;
+    const total = usable.length;
+    const dominant = up > down ? "ALCISTA" : down > up ? "BAJISTA" : "INDEFINIDA";
+    const share = total ? Math.max(up, down) / total : 0;
+    if (total < 10 || share < 0.65 || dominant === "INDEFINIDA") {
+      scanResult.textContent = "LECTURA INSUFICIENTE · ESPERAR. No hubo suficientes muestras consistentes en los 10 segundos.";
+      bias.textContent = "ESPERAR";
+    } else {
+      scanResult.textContent = "TENDENCIA VISUAL " + dominant + " · CONSENSO " + Math.round(share * 100) + "% (" + total + " muestras). No predice la próxima vela; confirmá con el gráfico y una vela cerrada.";
+      bias.textContent = "TENDENCIA " + dominant;
+    }
+    setStatus("Escaneo de 10 segundos finalizado · podés volver a escanear.");
+  }
+  function beginTimedScan() {
+    if (!stream) { setStatus("Primero activá la cámara y permití el acceso."); return; }
+    if (timedScan) return;
+    timedScan = { samples: [], timer: null };
+    scanBtn.disabled = true;
+    scanBtn.textContent = "🔎 ANALIZANDO… 10 S";
+    scanResult.textContent = "Analizando el movimiento visual durante 10 segundos… mantené el celular quieto.";
+    setStatus("Escaneo en curso · mantené el gráfico completo encuadrado.");
+    timedScan.timer = setTimeout(finishTimedScan, 10000);
+  }
   mode.addEventListener("change", () => { resetReadings(); setStatus("Modo actualizado · esperando una nueva lectura."); });
+  if (scanBtn) scanBtn.addEventListener("click", beginTimedScan);
   startBtn.addEventListener("click", start);
   stopBtn.addEventListener("click", stop);
   window.addEventListener("pagehide", stop);
   stopBtn.disabled = true;
+  if (scanBtn) scanBtn.disabled = true;
 }
