@@ -44,8 +44,14 @@ if (root) {
       ((g > r * 1.18 && g > b * 1.05) || (r > g * 1.18 && r > b * 1.08));
   }
   function isLinePixel(r, g, b) {
+    // En modo líneas buscamos trazos cromáticos sobre el fondo oscuro.
+    // No contamos píxeles casi blancos/grises (fondo, reflejos o cuadrícula)
+    // ni los verdes/rojos reservados para las velas japonesas.
     const max = Math.max(r, g, b), min = Math.min(r, g, b);
-    return max > 145 && (max - min > 24 || min > 125);
+    const spread = max - min;
+    const candleGreen = g > r * 1.18 && g > b * 1.05;
+    const candleRed = r > g * 1.18 && r > b * 1.08;
+    return max > 125 && spread > 48 && !candleGreen && !candleRed;
   }
   function measure(modeValue) {
     const w = 640, h = 360;
@@ -171,13 +177,21 @@ if (root) {
       const reading = measure(mode.value);
       const w=640,h=360,x0=Math.floor(w*.13),x1=Math.floor(w*.91),y0=Math.floor(h*.12),y1=Math.floor(h*.88);
       const framePixels=ctx.getImageData(0,0,w,h).data;
-      const patternReading=(mode.value==="line")?null:detectCandlePatterns(framePixels,w,h,x0,x1,y0,y1);
+      // Los patrones se procesan exclusivamente en modo velas:
+      // el gráfico de líneas nunca se interpreta como cuerpos o mechas.
+      const patternReading=(mode.value==="candles")?detectCandlePatterns(framePixels,w,h,x0,x1,y0,y1):null;
       if (timedScan && reading.valid) timedScan.samples.push(reading.direction);
-      if (patternReading && patternReading.candles.length>=2) {
+      const patternEl=document.getElementById("camera-pattern-reading");
+      if (mode.value==="line") {
+        if(patternEl) patternEl.textContent="Modo líneas · reconocimiento de patrones de velas desactivado.";
+      } else if (mode.value==="double") {
+        if(patternEl) patternEl.textContent="Elegí Velas japonesas para reconocer patrones; el modo doble no clasifica figuras.";
+      } else if (patternReading && patternReading.candles.length>=2) {
         const patternText=patternReading.pattern+" · "+patternReading.candles.length+" velas aproximadas";
-        const patternEl=document.getElementById("camera-pattern-reading");
         if(patternEl) patternEl.textContent=patternText;
-        if(timedScan) timedScan.patterns.push(patternReading.pattern);
+        if(timedScan && patternReading.pattern!=="Sin patrón claro") timedScan.patterns.push(patternReading.pattern);
+      } else if(patternEl) {
+        patternEl.textContent="No se distinguen suficientes velas. Mejorá el encuadre.";
       }
       frameCount++;
       if (!fpsAt) fpsAt = now;
@@ -277,7 +291,16 @@ if (root) {
     setStatus("Escaneo en curso · mantené el gráfico completo encuadrado.");
     timedScan.timer = setTimeout(finishTimedScan, 10000);
   }
-  mode.addEventListener("change", () => { resetReadings(); setStatus("Modo actualizado · esperando una nueva lectura."); });
+  mode.addEventListener("change", () => {
+    resetReadings();
+    const patternEl=document.getElementById("camera-pattern-reading");
+    if(patternEl) patternEl.textContent=mode.value==="line"
+      ? "Modo líneas · se analiza el recorrido, sin colores de velas ni patrones."
+      : mode.value==="double"
+        ? "Modo doble · para patrones detallados, elegí Velas japonesas."
+        : "Esperando imagen de velas verdes y rojas…";
+    setStatus("Modo actualizado · esperando una nueva lectura.");
+  });
   if (scanBtn) scanBtn.addEventListener("click", beginTimedScan);
   startBtn.addEventListener("click", start);
   stopBtn.addEventListener("click", stop);
