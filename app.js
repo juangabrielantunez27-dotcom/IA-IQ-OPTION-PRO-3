@@ -841,7 +841,8 @@ function renderSmartPro(result){
   const fmt=v=>Number.isFinite(Number(v))?Number(v).toFixed(5):"NO DISPONIBLE";
   put("smart-pro-support",extra.ready?fmt(extra.support):"NO DISPONIBLE");
   put("smart-pro-resistance",extra.ready?fmt(extra.resistance):"NO DISPONIBLE");
-  const patterns=Array.isArray(result.candlePatterns)?result.candlePatterns.join(" · "):String(result.candlePatterns||"Sin patrón claro identificado.");
+  const patternReport=result.candlePatterns||{};
+  const patterns=[patternReport.bias,...(patternReport.items||[])].filter(Boolean).join(" · ")||"Sin patrón claro identificado.";
   put("smart-pro-pattern",patterns+" · "+(advanced.structure||"estructura no disponible"));
   put("smart-pro-context",[
     extra.regime||"Régimen no disponible",
