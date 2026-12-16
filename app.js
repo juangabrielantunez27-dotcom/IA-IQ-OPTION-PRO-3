@@ -833,7 +833,7 @@ async function renderMarketTrend(candles){
   tag.textContent="M1 · VELAS CERRADAS";
   detail.textContent=label==="ALCISTA"?"El análisis de las velas cerradas muestra predominio de movimiento ascendente.":label==="BAJISTA"?"El análisis de las velas cerradas muestra predominio de movimiento descendente.":"El precio no muestra una dirección dominante clara; se considera lateral.";
 }
-function analyzeNow(){
+async function analyzeNow(){
   const market=$("market").value, symbol=$("asset").value, minutes=Number($("minutes").value);
   if(!symbol){setStatus("Primero elegí un activo disponible.");return;}
   if(!Number.isInteger(minutes)||minutes<1||minutes>180){setStatus("La duración debe ser un número entero entre 1 y 180 minutos.");$("minutes").focus();return;}
