@@ -937,11 +937,37 @@ async function renderMarketTrend(candles){
   tag.textContent="M1 · VELAS CERRADAS";
   detail.textContent=label==="ALCISTA"?"El análisis de las velas cerradas muestra predominio de movimiento ascendente.":label==="BAJISTA"?"El análisis de las velas cerradas muestra predominio de movimiento descendente.":"El precio no muestra una dirección dominante clara; se considera lateral.";
 }
+
+let analyzeAudioContext = null;
+function playAnalyzeSound(kind="start"){
+  try{
+    const AudioCtx=window.AudioContext||window.webkitAudioContext;
+    if(!AudioCtx)return;
+    if(!analyzeAudioContext)analyzeAudioContext=new AudioCtx();
+    const ctx=analyzeAudioContext;
+    if(ctx.state==="suspended")ctx.resume().catch(()=>{});
+    const notes=kind==="start"?[{f:620,t:0,d:.12},{f:820,t:.13,d:.16}]
+      :kind==="done"?[{f:740,t:0,d:.13},{f:980,t:.14,d:.16},{f:1240,t:.30,d:.20}]
+      :[{f:330,t:0,d:.22},{f:260,t:.24,d:.24}];
+    const now=ctx.currentTime;
+    for(const note of notes){
+      const osc=ctx.createOscillator(),gain=ctx.createGain();
+      osc.type="sine";osc.frequency.setValueAtTime(note.f,now+note.t);
+      gain.gain.setValueAtTime(0.0001,now+note.t);
+      gain.gain.exponentialRampToValueAtTime(.12,now+note.t+.025);
+      gain.gain.exponentialRampToValueAtTime(.0001,now+note.t+note.d);
+      osc.connect(gain);gain.connect(ctx.destination);
+      osc.start(now+note.t);osc.stop(now+note.t+note.d+.02);
+    }
+  }catch{}
+}
+
 async function analyzeNow(){
   const market=$("market").value, symbol=$("asset").value, minutes=Number($("minutes").value);
   if(!symbol){setStatus("Primero elegí un activo disponible.");return;}
   if(!Number.isInteger(minutes)||minutes<1||minutes>180){setStatus("La duración debe ser un número entero entre 1 y 180 minutos.");$("minutes").focus();return;}
   setRobotMood("analyzing");
+  playAnalyzeSound("start");
   latest=null;updateEntryCountdown(null);
   const button=$("analyze");button.classList.remove("call","put");button.classList.add("neutral");button.disabled=true;button.innerHTML='<span class="analyze-symbol">✦</span><strong>ANALIZANDO</strong><small>IQ OPTION...</small>';
   setStatus("Consultando velas cerradas de "+symbol+" en "+marketLabels[market]+"...");
@@ -960,6 +986,7 @@ async function analyzeNow(){
     $("win-btn").disabled=!result.signal;$("loss-btn").disabled=!result.signal;
   }catch(error){setRobotMood("neutral","ANÁLISIS INTERRUMPIDO");latest=null;updateEntryCountdown(null);$("signal-card").classList.remove("call","put");$("signal-card").classList.add("neutral");$("analyze").classList.remove("call","put");$("analyze").classList.add("neutral");$("signal-title").textContent="ESPERAR";$("signal-message").textContent="No se generó señal: "+error.message;$("score").innerHTML="—<small>/100</small>";$("score-bar").style.width="0";$("confirmations").textContent="No se inventan datos ni señales.";setStatus("⚠ "+error.message);$("win-btn").disabled=true;$("loss-btn").disabled=true;}
   finally{
+    playAnalyzeSound(latest?"done":"error");
     button.disabled=false;
     const direction=latest?.signal||latest?.preAlert?.direction||null;
     const confirmed=!!latest?.signal;
