@@ -109,11 +109,11 @@ export async function getIqAssets(market = "turbo-options") {
 }
 
 export async function getIqCandles(market, assetId, timeframe = "M1") {
-  const sizes = { M1: 60, M5: 300, M15: 900, M30: 1800 };
+  const sizes = { M1: 60, M5: 300, M15: 900, M30: 1800, H1: 3600 };
   const size = sizes[timeframe];
   if (!size) throw new Error("Temporalidad no permitida.");
   return withMcp(market, async (callReadTool) => {
-    const data = await callReadTool("get_candles", { asset_id: assetId, size, count: 100 });
+    const data = await callReadTool("get_candles", { asset_id: assetId, size, count: timeframe === "M1" ? 250 : 100 });
     if (!Array.isArray(data.candles)) throw new Error("IQ Option no devolvió velas.");
     const now = Date.now();
     const byCloseTime = new Map();
