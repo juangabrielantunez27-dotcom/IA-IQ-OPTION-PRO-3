@@ -1,3 +1,5 @@
+/* Escáner visual experimental: estima trayectoria del precio en el área encuadrada.
+   No interpreta píxeles como órdenes ni sustituye datos OHLC del broker. */
 const root = document.getElementById("camera-scanner");
 if (root) {
   const video = document.getElementById("camera-video");
@@ -11,83 +13,155 @@ if (root) {
   const bias = document.getElementById("camera-bias");
   const detail = document.getElementById("camera-detail");
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  let stream = null, raf = 0, lastFrame = 0, frameCount = 0, fpsAt = 0, stable = [], lastReport = 0;
+  let stream = null, raf = 0, lastFrame = 0, frameCount = 0, fpsAt = 0;
+  let history = [], lastReport = 0, busy = false;
 
-  function setStatus(text) { status.textContent = text; }
+  const setStatus = value => { status.textContent = value; };
+  const resetReadings = () => {
+    history = []; quality.textContent = "—"; bias.textContent = "ESPERANDO";
+    detail.textContent = "Encuadrá el área del gráfico completa, sin menús ni reflejos.";
+  };
   function stop() {
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
     if (stream) stream.getTracks().forEach(track => track.stop());
-    stream = null; video.srcObject = null;
+    stream = null; video.srcObject = null; busy = false;
     startBtn.disabled = false; stopBtn.disabled = true;
-    setStatus("Cámara apagada · el escáner no está leyendo la pantalla.");
-    fps.textContent = "—"; quality.textContent = "—"; bias.textContent = "ESPERANDO";
+    setStatus("Cámara apagada · lectura detenida.");
+    fps.textContent = "—"; resetReadings();
   }
-  function classify(r,g,b) {
-    if (g > 85 && g > r * 1.28 && g > b * 1.08) return "up";
-    if (r > 100 && r > g * 1.28 && r > b * 1.12) return "down";
-    return null;
+
+  // Identifica trazos cromáticos (velas) y trazos claros/de color (línea).
+  function isCandlePixel(r, g, b) {
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    return max > 82 && max - min > 32 &&
+      ((g > r * 1.18 && g > b * 1.05) || (r > g * 1.18 && r > b * 1.08));
   }
-  function scanFrame(now) {
-    if (!stream || video.readyState < 2) { raf = requestAnimationFrame(scanFrame); return; }
-    if (now - lastFrame < 220) { raf = requestAnimationFrame(scanFrame); return; }
-    lastFrame = now;
-    const w = 480, h = 270;
+  function isLinePixel(r, g, b) {
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    return max > 145 && (max - min > 24 || min > 125);
+  }
+  function measure(modeValue) {
+    const w = 640, h = 360;
     canvas.width = w; canvas.height = h;
     ctx.drawImage(video, 0, 0, w, h);
-    const image = ctx.getImageData(0, 0, w, h).data;
-    let up = 0, down = 0, colored = 0, columns = new Set();
-    // Excluye los bordes de la pantalla y analiza la zona central del gráfico.
-    const x0 = Math.floor(w * .12), x1 = Math.floor(w * .88);
-    const y0 = Math.floor(h * .12), y1 = Math.floor(h * .86);
+    const pixels = ctx.getImageData(0, 0, w, h).data;
+    // Zona central: evita marcos y gran parte de los controles de la plataforma.
+    const x0 = Math.floor(w * .13), x1 = Math.floor(w * .91);
+    const y0 = Math.floor(h * .12), y1 = Math.floor(h * .88);
+    const bins = new Array(48).fill(0).map(() => ({ y: 0, n: 0, up: 0, down: 0 }));
+    let found = 0, green = 0, red = 0;
+    const useCandles = modeValue !== "line";
+    const useLine = modeValue !== "candles";
     for (let y = y0; y < y1; y += 2) {
       for (let x = x0; x < x1; x += 2) {
-        const i = (y * w + x) * 4;
-        const c = classify(image[i], image[i+1], image[i+2]);
-        if (c === "up") { up++; colored++; columns.add(Math.floor(x / 8)); }
-        else if (c === "down") { down++; colored++; columns.add(Math.floor(x / 8)); }
+        const i = (y * w + x) * 4, r = pixels[i], g = pixels[i+1], b = pixels[i+2];
+        const candle = useCandles && isCandlePixel(r,g,b);
+        const line = useLine && isLinePixel(r,g,b);
+        if (!candle && !line) continue;
+        // En modo doble prioriza trazos cromáticos para evitar contar el fondo claro.
+        if (modeValue === "double" && !candle) continue;
+        const k = Math.min(47, Math.floor((x - x0) / (x1 - x0) * 48));
+        bins[k].y += y; bins[k].n++; found++;
+        if (g > r * 1.18 && g > b * 1.05) { bins[k].up++; green++; }
+        if (r > g * 1.18 && r > b * 1.08) { bins[k].down++; red++; }
       }
     }
-    frameCount++;
-    if (!fpsAt) fpsAt = now;
-    if (now - fpsAt >= 1000) { fps.textContent = String(frameCount); frameCount = 0; fpsAt = now; }
-    const total = up + down;
-    const confidence = Math.min(100, Math.round((total / 140) * 100));
-    quality.textContent = confidence + "%";
-    if (total < 35 || columns.size < 3) {
-      bias.textContent = "GRÁFICO NO RECONOCIDO";
-      detail.textContent = "Ajustá el encuadre: acercá el gráfico, evitá reflejos y dejá visibles las velas o la línea.";
-      stable = [];
-    } else {
-      const direction = up > down * 1.18 ? "ALCISTA" : down > up * 1.18 ? "BAJISTA" : "MIXTO";
-      const balance = Math.round((Math.max(up,down) / total) * 100);
-      stable.push(direction); if (stable.length > 5) stable.shift();
-      const same = stable.filter(x => x === direction).length;
-      bias.textContent = direction === "MIXTO" ? "SIN DIRECCIÓN CLARA" : direction + " · LECTURA VISUAL";
-      detail.textContent = "Píxeles verdes: " + up + " · rojos: " + down + " · predominio visual: " + balance + "%. " + (same >= 4 ? "Lectura estable en varios fotogramas." : "Esperando estabilidad entre fotogramas.");
-      if (now - lastReport > 2500) {
-        lastReport = now;
-        const event = new CustomEvent("iqpro-camera-reading", { detail: { mode: mode.value, direction, quality: confidence, stable: same >= 4, up, down, timestamp: Date.now() } });
-        window.dispatchEvent(event);
-      }
+    const points = bins.map((bin, index) => bin.n >= 2
+      ? { x: index, y: bin.y / bin.n, n: bin.n } : null).filter(Boolean);
+    const coverage = points.length / bins.length;
+    if (points.length < 8 || coverage < .17 || found < 55) {
+      return { valid: false, found, coverage, green, red, points };
     }
-    raf = requestAnimationFrame(scanFrame);
+    // Compara la posición vertical del trazo al principio y al final del recorrido.
+    // En pantalla, menor coordenada Y significa precio visual más alto.
+    const first = points.filter(p => p.x < 16);
+    const last = points.filter(p => p.x >= 32);
+    if (first.length < 3 || last.length < 3) {
+      return { valid: false, found, coverage, green, red, points };
+    }
+    const mean = arr => arr.reduce((sum,p) => sum + p.y, 0) / arr.length;
+    const startY = mean(first), endY = mean(last);
+    const delta = startY - endY;
+    const range = y1 - y0;
+    const threshold = Math.max(5, range * .035);
+    const direction = delta > threshold ? "ALCISTA" : delta < -threshold ? "BAJISTA" : "LATERAL";
+    const confidence = Math.min(100, Math.round(coverage * 100 * Math.min(1, found / 260)));
+    return { valid: true, found, coverage, green, red, points, direction,
+      slope: Math.round(delta), confidence };
   }
+
+  function scanFrame(now) {
+    if (!stream || video.readyState < 2 || busy) { raf = requestAnimationFrame(scanFrame); return; }
+    if (now - lastFrame < 300) { raf = requestAnimationFrame(scanFrame); return; }
+    lastFrame = now; busy = true;
+    try {
+      const reading = measure(mode.value);
+      frameCount++;
+      if (!fpsAt) fpsAt = now;
+      if (now - fpsAt >= 1000) {
+        fps.textContent = String(frameCount); frameCount = 0; fpsAt = now;
+      }
+      if (!reading.valid) {
+        quality.textContent = "BAJA";
+        bias.textContent = "GRÁFICO NO RECONOCIDO";
+        detail.textContent = "No se detecta un trazo continuo suficiente. Acercá la cámara, evitá reflejos y encuadrá solo el gráfico.";
+        history = [];
+      } else {
+        quality.textContent = reading.confidence + "%";
+        history.push(reading.direction);
+        if (history.length > 6) history.shift();
+        const stableCount = history.filter(x => x === reading.direction).length;
+        const stable = stableCount >= 5;
+        bias.textContent = reading.direction === "LATERAL"
+          ? "MOVIMIENTO LATERAL" : reading.direction + (stable ? " · ESTABLE" : " · EN OBSERVACIÓN");
+        detail.textContent = "Trayectoria visual: " + (reading.slope > 0 ? "sube" : reading.slope < 0 ? "baja" : "sin cambio claro") +
+          " · cobertura " + Math.round(reading.coverage * 100) + "% · muestras " + reading.found +
+          ". " + (stable ? "Dirección repetida en varios fotogramas; todavía requiere confirmación." : "Esperando lecturas consistentes.");
+        if (now - lastReport > 1800) {
+          lastReport = now;
+          window.dispatchEvent(new CustomEvent("iqpro-camera-reading", { detail: {
+            mode: mode.value, direction: reading.direction, quality: reading.confidence,
+            stable, samples: reading.found, coverage: reading.coverage,
+            green: reading.green, red: reading.red, timestamp: Date.now(),
+            source: "camera-visual-estimate"
+          }}));
+        }
+      }
+    } catch (error) {
+      detail.textContent = "No se pudo procesar este fotograma. Reencuadrá el gráfico e intentá nuevamente.";
+    } finally {
+      busy = false;
+      raf = requestAnimationFrame(scanFrame);
+    }
+  }
+
   async function start() {
-    if (!navigator.mediaDevices?.getUserMedia) { setStatus("La cámara requiere HTTPS y un navegador compatible."); return; }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setStatus("La cámara requiere HTTPS y un navegador compatible."); return;
+    }
     try {
       setStatus("Solicitando permiso para usar la cámara…");
-      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: "environment" },
+          width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30, max: 30 } }
+      });
       video.srcObject = stream;
       await video.play();
       startBtn.disabled = true; stopBtn.disabled = false;
-      setStatus("Cámara activa · apuntá al área del gráfico en tu computadora.");
+      resetReadings();
+      setStatus("Cámara activa · mantené el gráfico completo dentro del recuadro.");
       raf = requestAnimationFrame(scanFrame);
     } catch (error) {
+      if (stream) stream.getTracks().forEach(track => track.stop());
       stream = null;
-      setStatus(error.name === "NotAllowedError" ? "Permiso denegado. Habilitá la cámara para este sitio desde el navegador." : "No se pudo iniciar la cámara: " + error.message);
+      setStatus(error.name === "NotAllowedError"
+        ? "Permiso denegado. Habilitá la cámara para este sitio desde el navegador."
+        : "No se pudo iniciar la cámara: " + error.message);
     }
   }
+  mode.addEventListener("change", () => { resetReadings(); setStatus("Modo actualizado · esperando una nueva lectura."); });
   startBtn.addEventListener("click", start);
   stopBtn.addEventListener("click", stop);
   window.addEventListener("pagehide", stop);
