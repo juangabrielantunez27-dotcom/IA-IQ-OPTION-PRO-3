@@ -474,3 +474,35 @@ footer span:first-child{color:#e8c16f}
 @media(prefers-reduced-motion:reduce){
   .android-actions .analyze-button,.android-actions .analyze-button:before,.android-actions .analyze-button:disabled:after,.android-actions .analyze-button:disabled .analyze-symbol{animation:none!important}
 }
+
+
+/* Todos los botones secundarios con colores más vivos y luminosos */
+button:not(.analyze-button){
+  filter:saturate(1.28) brightness(1.13);
+  border-color:rgba(112,205,255,.58);
+  box-shadow:0 0 12px rgba(57,190,255,.16),inset 0 1px 0 rgba(255,255,255,.14);
+  transition:filter .18s ease,box-shadow .18s ease,border-color .18s ease,transform .18s ease;
+}
+button:not(.analyze-button):not(:disabled):hover,
+button:not(.analyze-button):not(:disabled):focus-visible{
+  filter:saturate(1.55) brightness(1.28);
+  border-color:#83eaff;
+  box-shadow:0 0 0 2px rgba(72,220,255,.14),0 0 18px rgba(63,196,255,.34),0 0 30px rgba(151,94,255,.16),inset 0 1px 0 rgba(255,255,255,.24);
+  outline:none;
+}
+button:not(.analyze-button):not(:disabled):active{
+  transform:translateY(1px) scale(.985);
+  filter:saturate(1.65) brightness(1.34);
+}
+button:not(.analyze-button):disabled{
+  filter:saturate(1.08) brightness(.88);
+  box-shadow:none;
+}
+/* Colores destacados para controles de selección y modos */
+.mode-option{filter:saturate(1.35) brightness(1.12);box-shadow:0 0 13px rgba(74,178,255,.12),inset 0 1px 0 rgba(255,255,255,.1)}
+.mode-option.active{filter:saturate(1.65) brightness(1.2);border-color:#e8c16f!important;box-shadow:0 0 0 1px rgba(232,193,111,.18),0 0 20px rgba(232,193,111,.28),0 0 28px rgba(75,170,255,.16)!important}
+.android-actions .live-toggle{border-color:#55dfff;background:linear-gradient(110deg,#103b57,#174d65 55%,#263c72);color:#e2faff;box-shadow:0 0 14px rgba(45,201,255,.28),0 0 25px rgba(125,91,255,.16),inset 0 1px 0 rgba(255,255,255,.2)}
+.stats-actions button:last-child{box-shadow:0 0 14px rgba(255,82,116,.2),inset 0 1px 0 rgba(255,255,255,.12)}
+.stats-actions button:first-child{box-shadow:0 0 14px rgba(47,255,170,.2),inset 0 1px 0 rgba(255,255,255,.12)}
+.voice-controls button.voice-on{box-shadow:0 0 0 1px rgba(32,185,130,.2),0 0 20px rgba(41,243,154,.32)!important;filter:saturate(1.6) brightness(1.22)}
+@media(prefers-reduced-motion:reduce){button:not(.analyze-button){transition:none}}
