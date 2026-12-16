@@ -893,7 +893,8 @@ function calculateLocalRSI(values,period=14){
   if(avgLoss===0)return 100;
   return 100-(100/(1+avgGain/avgLoss));
 }
-function marketSessionLabel(now=new Date()){
+function marketSessionLabel(now=new Date(),symbol=""){
+  if(/OTC/i.test(symbol))return "MERCADO OTC · SESIÓN NO APLICABLE";
   const hour=now.getUTCHours(),active=[];
   if(hour>=0&&hour<9)active.push("ASIA");
   if(hour>=7&&hour<16)active.push("LONDRES");
@@ -904,7 +905,7 @@ function renderMarketSnapshot(m1Candles,h1Candles){
   const put=(id,value)=>{const el=$(id);if(el)el.textContent=value??"SIN DATOS";};
   const valid=(m1Candles||[]).filter(c=>[c.open,c.high,c.low,c.close].every(v=>Number.isFinite(Number(v))));
   const closes=valid.map(c=>Number(c.close)),fmt=v=>Number.isFinite(v)?v.toFixed(5):"SIN DATOS";
-  put("snapshot-session",marketSessionLabel());
+  put("snapshot-session",marketSessionLabel(new Date(),$("asset")?.value||""));
   if(closes.length<20){["snapshot-trend","snapshot-impulse","snapshot-movement","snapshot-ema","snapshot-rsi","snapshot-support"].forEach(id=>put(id,"DATOS INSUFICIENTES"));put("snapshot-summary","No hay suficientes velas M1 cerradas.");return;}
   const last=closes.at(-1),prev=closes.at(-2),delta=last-prev,pct=prev?delta/prev*100:0;
   const movement=delta>0?"SUBIÓ ↑":delta<0?"BAJÓ ↓":"SIN CAMBIO";
