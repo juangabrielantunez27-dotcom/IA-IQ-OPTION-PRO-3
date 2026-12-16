@@ -946,15 +946,20 @@ function playAnalyzeSound(kind="start"){
     if(!analyzeAudioContext)analyzeAudioContext=new AudioCtx();
     const ctx=analyzeAudioContext;
     if(ctx.state==="suspended")ctx.resume().catch(()=>{});
-    const notes=kind==="start"?[{f:620,t:0,d:.12},{f:820,t:.13,d:.16}]
-      :kind==="done"?[{f:740,t:0,d:.13},{f:980,t:.14,d:.16},{f:1240,t:.30,d:.20}]
-      :[{f:330,t:0,d:.22},{f:260,t:.24,d:.24}];
+    const notes=kind==="start"
+      ?[{f:620,t:0,d:.12},{f:820,t:.13,d:.16}]
+      :kind==="bullish"
+        ?[{f:660,t:0,d:.16,type:"triangle",vol:.18},{f:880,t:.12,d:.19,type:"sine",vol:.2},{f:1175,t:.25,d:.22,type:"triangle",vol:.2},{f:1568,t:.40,d:.30,type:"sine",vol:.16}]
+        :kind==="bearish"
+          ?[{f:520,t:0,d:.16,type:"sawtooth",vol:.13},{f:390,t:.13,d:.20,type:"square",vol:.15},{f:294,t:.29,d:.24,type:"sawtooth",vol:.17},{f:220,t:.46,d:.32,type:"triangle",vol:.19}]
+          :kind==="done"?[{f:740,t:0,d:.13},{f:980,t:.14,d:.16},{f:1240,t:.30,d:.20}]
+          :[{f:330,t:0,d:.22},{f:260,t:.24,d:.24}];
     const now=ctx.currentTime;
     for(const note of notes){
       const osc=ctx.createOscillator(),gain=ctx.createGain();
-      osc.type="sine";osc.frequency.setValueAtTime(note.f,now+note.t);
+      osc.type=note.type||"sine";osc.frequency.setValueAtTime(note.f,now+note.t);
       gain.gain.setValueAtTime(0.0001,now+note.t);
-      gain.gain.exponentialRampToValueAtTime(.12,now+note.t+.025);
+      gain.gain.exponentialRampToValueAtTime(note.vol||.12,now+note.t+.025);
       gain.gain.exponentialRampToValueAtTime(.0001,now+note.t+note.d);
       osc.connect(gain);gain.connect(ctx.destination);
       osc.start(now+note.t);osc.stop(now+note.t+note.d+.02);
@@ -986,7 +991,7 @@ async function analyzeNow(){
     $("win-btn").disabled=!result.signal;$("loss-btn").disabled=!result.signal;
   }catch(error){setRobotMood("neutral","ANÁLISIS INTERRUMPIDO");latest=null;updateEntryCountdown(null);$("signal-card").classList.remove("call","put");$("signal-card").classList.add("neutral");$("analyze").classList.remove("call","put");$("analyze").classList.add("neutral");$("signal-title").textContent="ESPERAR";$("signal-message").textContent="No se generó señal: "+error.message;$("score").innerHTML="—<small>/100</small>";$("score-bar").style.width="0";$("confirmations").textContent="No se inventan datos ni señales.";setStatus("⚠ "+error.message);$("win-btn").disabled=true;$("loss-btn").disabled=true;}
   finally{
-    playAnalyzeSound(latest?"done":"error");
+    playAnalyzeSound(latest?.signal==="CALL"?"bullish":latest?.signal==="PUT"?"bearish":latest?"done":"error");
     button.disabled=false;
     const direction=latest?.signal||latest?.preAlert?.direction||null;
     const confirmed=!!latest?.signal;
