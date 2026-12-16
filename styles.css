@@ -413,3 +413,64 @@ footer span:first-child{color:#e8c16f}
  .android-stage-full .android-orbit{width:125px;height:125px}
  .android-stage-full .orbit-two{width:105px;height:105px}
 }
+
+
+/* Botón ANALIZAR: luces premium y aro multicolor giratorio durante la consulta */
+.android-actions .analyze-button{
+  position:relative;
+  isolation:isolate;
+  overflow:visible;
+  border:2px solid #fff0bd;
+  box-shadow:0 0 0 5px rgba(232,193,111,.18),0 0 22px rgba(255,204,91,.62),0 0 42px rgba(55,190,255,.42),0 0 68px rgba(168,92,255,.24),inset 0 2px 12px rgba(255,255,255,.62);
+  animation:analyze-premium-pulse 1.8s ease-in-out infinite;
+}
+.android-actions .analyze-button:before{
+  content:"";
+  position:absolute;
+  inset:-9px;
+  border:2px solid transparent;
+  border-radius:50%;
+  background:conic-gradient(from 0deg,#ffe58b,#ff8b45,#ff4d8d,#a66bff,#42cfff,#54ffc1,#ffe58b) border-box;
+  -webkit-mask:linear-gradient(#000 0 0) padding-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask-composite:exclude;
+  opacity:.9;
+  z-index:-1;
+  animation:analyze-rainbow-idle 4s linear infinite;
+}
+.android-actions .analyze-button:after{
+  content:"";
+  position:absolute;
+  inset:-14px;
+  border-radius:50%;
+  padding:5px;
+  background:conic-gradient(from 0deg,#ff386d,#ffb52e,#f7f64b,#42f59b,#35d9ff,#6375ff,#c45cff,#ff386d);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));
+  mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));
+  opacity:0;
+  pointer-events:none;
+  z-index:2;
+}
+.android-actions .analyze-button:disabled{
+  opacity:1;
+  cursor:wait;
+  animation:none;
+  filter:saturate(1.25) brightness(1.08);
+  box-shadow:0 0 0 6px rgba(90,220,255,.2),0 0 28px rgba(255,204,91,.7),0 0 58px rgba(71,150,255,.6),inset 0 2px 14px rgba(255,255,255,.72);
+}
+.android-actions .analyze-button:disabled:before{animation:none;opacity:.3}
+.android-actions .analyze-button:disabled:after{
+  opacity:1;
+  animation:analyze-rainbow-spin 1s linear infinite;
+}
+.android-actions .analyze-button:disabled .analyze-symbol{animation:analyze-symbol-pulse .8s ease-in-out infinite alternate}
+@keyframes analyze-premium-pulse{
+  0%,100%{filter:brightness(1);box-shadow:0 0 0 5px rgba(232,193,111,.16),0 0 22px rgba(255,204,91,.55),0 0 42px rgba(55,190,255,.36),0 0 65px rgba(168,92,255,.2),inset 0 2px 12px rgba(255,255,255,.58)}
+  50%{filter:brightness(1.16);box-shadow:0 0 0 8px rgba(232,193,111,.22),0 0 32px rgba(255,204,91,.85),0 0 58px rgba(55,190,255,.58),0 0 82px rgba(168,92,255,.34),inset 0 2px 16px rgba(255,255,255,.78)}
+}
+@keyframes analyze-rainbow-idle{to{transform:rotate(360deg)}}
+@keyframes analyze-rainbow-spin{to{transform:rotate(360deg)}}
+@keyframes analyze-symbol-pulse{to{transform:scale(1.18);filter:drop-shadow(0 0 8px #fff)}}
+@media(prefers-reduced-motion:reduce){
+  .android-actions .analyze-button,.android-actions .analyze-button:before,.android-actions .analyze-button:disabled:after,.android-actions .analyze-button:disabled .analyze-symbol{animation:none!important}
+}
