@@ -510,3 +510,92 @@ button:not(.analyze-button):disabled{
 /* Selector de temporalidad para el análisis de velas */
 .timeframe-select{width:100%;min-height:48px;padding:0 12px;border:1px solid rgba(75,190,255,.38);border-radius:12px;background:#0b1424;color:#f4f8ff;font:inherit;font-weight:700;outline:none;}
 .timeframe-select:focus{border-color:#32c7ff;box-shadow:0 0 0 3px rgba(50,199,255,.16);}
+
+/* Restaurar el botón ANALIZAR a su diseño circular original, conservando
+   la paleta brillante y el aro multicolor de la versión actual. */
+.android-actions .analyze-button{
+  width:154px;
+  height:154px;
+  min-width:154px;
+  flex:none;
+  margin:0;
+  padding:12px;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:3px;
+  border:3px solid #8afbea;
+  border-radius:50%;
+  background:
+    radial-gradient(circle at 32% 24%,#ffffff99 0 3%,transparent 25%),
+    linear-gradient(145deg,#24e5c4 0%,#248dff 48%,#8b5cff 100%);
+  color:#061523;
+  font:900 14px Inter,system-ui;
+  letter-spacing:.1em;
+  box-shadow:
+    0 0 0 7px #39d9d344,
+    0 0 30px #31d9cbcc,
+    0 0 62px #4b91ff88,
+    0 0 82px #8b5cff55,
+    inset 0 3px 14px #ffffff88;
+  animation:analyze-glow 2.2s ease-in-out infinite;
+}
+.android-actions .analyze-button .analyze-symbol{
+  display:block;
+  font-size:30px;
+  line-height:1;
+  margin:0;
+  color:#071827;
+  text-shadow:0 0 12px #fff,0 0 22px #fff;
+}
+.android-actions .analyze-button strong{
+  display:block;
+  max-width:100%;
+  font-size:15px;
+  line-height:1.15;
+  letter-spacing:.13em;
+  text-align:center;
+}
+.android-actions .analyze-button small{
+  display:block;
+  font-size:9px;
+  line-height:1.2;
+  letter-spacing:.24em;
+  text-align:center;
+  opacity:.9;
+}
+.android-actions .analyze-button b{
+  display:block;
+  font-size:20px;
+  line-height:1;
+  margin-top:2px;
+}
+.android-actions .analyze-button:before{
+  inset:-10px;
+  border:2px solid transparent;
+  border-radius:50%;
+  background:conic-gradient(from 0deg,#ffe58b,#ff8b45,#ff4d8d,#a66bff,#42cfff,#54ffc1,#ffe58b) border-box;
+  -webkit-mask:linear-gradient(#000 0 0) padding-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask-composite:exclude;
+  opacity:1;
+  animation:analyze-rainbow-idle 4s linear infinite;
+}
+.android-actions .analyze-button:after{
+  inset:-14px;
+  border-radius:50%;
+}
+.android-actions .analyze-button:active{transform:scale(.95);filter:brightness(1.16)}
+.android-actions .analyze-button:disabled{
+  width:154px;
+  height:154px;
+  opacity:1;
+  border-color:#bafff4;
+  background:
+    radial-gradient(circle at 32% 24%,#ffffffbb 0 3%,transparent 25%),
+    linear-gradient(145deg,#24e5c4 0%,#248dff 48%,#8b5cff 100%);
+}
+@media(max-width:390px){
+  .android-actions .analyze-button{width:138px;height:138px;min-width:138px}
+  .android-actions .analyze-button:disabled{width:138px;height:138px}
+}
