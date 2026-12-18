@@ -940,7 +940,7 @@ function renderMarketSnapshot(m1Candles,h1Candles){
   const impulse=impulsePct>0.015?"ALCISTA":impulsePct< -0.015?"BAJISTA":"DÉBIL / LATERAL";
   put("snapshot-impulse",impulse+" · "+(impulsePct>=0?"+":"")+impulsePct.toFixed(3)+"% / 5 min");
   const ema50=calculateLocalEMA(closes,50),ema200=calculateLocalEMA(closes,200);
-  put("snapshot-ema",ema50!==null&&ema200!==null?(ema50>ema200?"EMA50 > EMA200 · ALCISTA":ema50<ema200?"EMA50 < EMA200":"EMAS CRUZADAS / NEUTRAL")+" · "+fmt(ema50)+" / "+fmt(ema200):"SE NECESITAN 200 VELAS "+selectedTimeframe");
+  put("snapshot-ema",ema50!==null&&ema200!==null?(ema50>ema200?"EMA50 > EMA200 · ALCISTA":ema50<ema200?"EMA50 < EMA200":"EMAS CRUZADAS / NEUTRAL")+" · "+fmt(ema50)+" / "+fmt(ema200):"SE NECESITAN 200 VELAS "+selectedTimeframe);
   const rsi=calculateLocalRSI(closes,14);
   put("snapshot-rsi",rsi===null?"NO DISPONIBLE":rsi.toFixed(1)+(rsi>=70?" · SOBRECOMPRA":rsi<=30?" · SOBREVENTA":rsi>=50?" · SESGO ALCISTA":" · SESGO BAJISTA"));
   const supportBars=valid.slice(-30),support=supportBars.length?Math.min(...supportBars.map(c=>Number(c.low))):null;
