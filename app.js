@@ -1053,7 +1053,7 @@ function renderIntrabarPrediction(payload, baseResult = latest){
   if(estimate){estimate.textContent=projectedDirection==="INDECISA"?"INDECISO · "+fmt(projected):projectedDirection+" · "+fmt(projected);estimate.className=projectedDirection==="ALCISTA"?"up":projectedDirection==="BAJISTA"?"down":"wait";}
   if(progress)progress.textContent="Transcurrió "+Math.round(elapsed*100)+"% · restan "+Math.ceil(remaining)+" s · fuerza de lectura "+strength+"/100";
   const nextDirection=baseResult?.signal||baseResult?.preAlert?.direction||null;
-  if(next){next.textContent=nextDirection==="CALL"?"ALCISTA ↑":nextDirection==="PUT"?"BAJISTA ↓":"ESPERAR";next.className=nextDirection==="CALL"?"up":nextDirection==="PUT"?"down":"wait";}
+  if(next){next.textContent=nextDirection==="CALL"?"ALCISTA":nextDirection==="PUT"?"BAJISTA":"ESPERAR";next.className=nextDirection==="CALL"?"up":nextDirection==="PUT"?"down":"wait";next.setAttribute("aria-label",nextDirection==="CALL"?"Próxima vela estimada alcista":nextDirection==="PUT"?"Próxima vela estimada bajista":"Esperar: sin dirección confirmada");}
   if(nextReason)nextReason.textContent=baseResult?.signal?"Sesgo técnico confirmado por filtros sobre velas cerradas.":baseResult?.preAlert?"Candidata temprana; todavía falta confirmación.":"Sin consenso técnico suficiente en las velas cerradas.";
   if(note)note.textContent="Estimación provisional del cierre actual, extrapolada con el último movimiento recibido. Puede cambiar rápidamente; fuerza de lectura no significa probabilidad de ganar. La próxima vela se evalúa por separado.";
 }
