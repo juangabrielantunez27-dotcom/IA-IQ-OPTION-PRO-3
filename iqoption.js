@@ -108,7 +108,7 @@ export async function getIqAssets(market = "turbo-options") {
   return assets.map(asset => ({...asset}));
 }
 
-export async function getIqCandles(market, assetId, timeframe = "M1") {
+async function getIqCandleData(market, assetId, timeframe = "M1") {
   const sizes = { S15: 15, S30: 30, M1: 60, M2: 120, M5: 300, M15: 900, M30: 1800, H1: 3600 };
   const size = sizes[timeframe];
   if (!size) throw new Error("Temporalidad no permitida.");
@@ -117,6 +117,7 @@ export async function getIqCandles(market, assetId, timeframe = "M1") {
     if (!Array.isArray(data.candles)) throw new Error("IQ Option no devolvió velas.");
     const now = Date.now();
     const byCloseTime = new Map();
+    let liveCandle = null;
     for (const candle of data.candles) {
       const fromAt = Date.parse(candle.from);
       const closeAt = Date.parse(candle.to);
@@ -124,10 +125,8 @@ export async function getIqCandles(market, assetId, timeframe = "M1") {
       const close = Number(candle.close);
       const high = Number(candle.max);
       const low = Number(candle.min);
-      // Usar únicamente velas completas, recientes y con OHLC coherente.
       if (!Number.isFinite(fromAt) || !Number.isFinite(closeAt) ||
-          closeAt <= fromAt || closeAt > now - 1500 ||
-          ![open, close, high, low].every(Number.isFinite) ||
+          closeAt <= fromAt || ![open, close, high, low].every(Number.isFinite) ||
           open <= 0 || close <= 0 || low <= 0 ||
           high < Math.max(open, close) || low > Math.min(open, close)) continue;
       const normalized = {
@@ -138,13 +137,29 @@ export async function getIqCandles(market, assetId, timeframe = "M1") {
         _fromAt: fromAt,
         _closeAt: closeAt
       };
-      // Si IQ Option repite una vela, conservar una sola por hora de cierre.
-      byCloseTime.set(closeAt, normalized);
+      // Separa la vela que está formándose de las velas ya cerradas.
+      if (fromAt <= now + 1000 && closeAt > now - 1500) {
+        if (!liveCandle || fromAt > liveCandle._fromAt) liveCandle = normalized;
+        continue;
+      }
+      if (closeAt <= now - 1500) byCloseTime.set(closeAt, normalized);
     }
     const closed = [...byCloseTime.values()].sort((a, b) => a._closeAt - b._closeAt);
     if (closed.length < 22) throw new Error("IQ Option no devolvió 22 velas cerradas, válidas y ordenables.");
-    return closed.map(({ _fromAt, _closeAt, ...candle }) => candle);
+    const candles = closed.map(({ _fromAt, _closeAt, ...candle }) => candle);
+    if (liveCandle) {
+      const { _fromAt, _closeAt, ...cleanLive } = liveCandle;
+      liveCandle = cleanLive;
+    }
+    return { candles, liveCandle };
   });
 }
 
+export async function getIqCandles(market, assetId, timeframe = "M1") {
+  return (await getIqCandleData(market, assetId, timeframe)).candles;
+}
+
+export async function getIqCandlesWithLive(market, assetId, timeframe = "M1") {
+  return getIqCandleData(market, assetId, timeframe);
+}
 export const IQ_OPTION_MARKETS = Object.keys(SERVER_URLS);
