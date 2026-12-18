@@ -599,3 +599,27 @@ button:not(.analyze-button):disabled{
   .android-actions .analyze-button{width:138px;height:138px;min-width:138px}
   .android-actions .analyze-button:disabled{width:138px;height:138px}
 }
+
+
+/* Corrección: botón ANALIZAR cuadrado con flechas y efectos conservados. */
+.android-actions .analyze-button{
+  width:154px;
+  height:154px;
+  min-width:154px;
+  border-radius:24px;
+}
+.android-actions .analyze-button:before{
+  border-radius:30px;
+}
+.android-actions .analyze-button:after{
+  border-radius:30px;
+}
+.android-actions .analyze-button b{
+  display:block;
+  visibility:visible;
+  opacity:1;
+}
+@media(max-width:390px){
+  .android-actions .analyze-button{width:138px;height:138px;min-width:138px}
+  .android-actions .analyze-button:disabled{width:138px;height:138px}
+}
