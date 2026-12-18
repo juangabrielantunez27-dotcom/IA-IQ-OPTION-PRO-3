@@ -109,7 +109,7 @@ export async function getIqAssets(market = "turbo-options") {
 }
 
 export async function getIqCandles(market, assetId, timeframe = "M1") {
-  const sizes = { M1: 60, M5: 300, M15: 900, M30: 1800, H1: 3600 };
+  const sizes = { S15: 15, S30: 30, M1: 60, M2: 120, M5: 300, M15: 900, M30: 1800, H1: 3600 };
   const size = sizes[timeframe];
   if (!size) throw new Error("Temporalidad no permitida.");
   return withMcp(market, async (callReadTool) => {
