@@ -128,7 +128,7 @@ function renderDiscipline(){
   const accountHistory=getAccountHistory();
   const report=summarizePerformance(accountHistory), streak=assessLossStreak(accountHistory);
   const rows=Object.entries(report.byAsset).sort((a,b)=>b[1].samples-a[1].samples).slice(0,5);
-  summary.textContent="GENERAL: "+report.overall.samples+" resultados · "+(report.overall.winRate===null?"sin tasa":report.overall.winRate+"% WIN")+
+  summary.textContent=accountMode+" · GENERAL: "+report.overall.samples+" resultados · "+(report.overall.winRate===null?"sin tasa":report.overall.winRate+"% WIN")+
     " · COMPRA "+(report.byDirection.CALL.winRate===null?"—":report.byDirection.CALL.winRate+"%")+
     " · VENTA "+(report.byDirection.PUT.winRate===null?"—":report.byDirection.PUT.winRate+"%");
   if(rows.length)summary.textContent+=" · ACTIVOS: "+rows.map(([name,data])=>name+" "+data.samples+" ("+(data.winRate===null?"—":data.winRate+"%")+")").join(" | ");
