@@ -753,7 +753,7 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
     ...(ultraIntelligence.notes||[]),
     "PREALERTA: "+(candidate?(quality.blockers.length?"candidata "+candidate+" bloqueada por controles":"candidata "+candidate+"; verificar vigencia antes de cualquier decisión"):"sin candidata temprana."),
     multiTimeframe?.ready
-      ?"CONTEXTO MULTITEMPORAL: M1 define la próxima vela · M5 ("+multiTimeframe.M5+") · M15 ("+multiTimeframe.M15+") · M30 ("+(multiTimeframe.M30||"NO DISPONIBLE")+")."
+      ?"CONTEXTO MULTITEMPORAL: la ventana elegida evalúa la próxima vela M1 · M5 ("+multiTimeframe.M5+") · M15 ("+multiTimeframe.M15+") · M30 ("+(multiTimeframe.M30||"NO DISPONIBLE")+")."
       :"CONFIRMACIÓN MULTITEMPORAL: M5 "+(multiTimeframe?.M5||"NO DISPONIBLE")+" · M15 "+(multiTimeframe?.M15||"NO DISPONIBLE")+" · M30 "+(multiTimeframe?.M30||"NO DISPONIBLE")+".",
     ...(quality.blockers.length?quality.blockers.map(x=>"CONTROL DE RIESGO: "+x):[]),
     winner
@@ -940,11 +940,11 @@ function renderMarketSnapshot(m1Candles,h1Candles){
   const impulse=impulsePct>0.015?"ALCISTA":impulsePct< -0.015?"BAJISTA":"DÉBIL / LATERAL";
   put("snapshot-impulse",impulse+" · "+(impulsePct>=0?"+":"")+impulsePct.toFixed(3)+"% / últimas 5 velas");
   const ema50=calculateLocalEMA(closes,50),ema200=calculateLocalEMA(closes,200);
-  put("snapshot-ema",ema50!==null&&ema200!==null?(ema50>ema200?"EMA50 > EMA200 · ALCISTA":ema50<ema200?"EMA50 < EMA200":"EMAS CRUZADAS / NEUTRAL")+" · "+fmt(ema50)+" / "+fmt(ema200):"SE NECESITAN 200 VELAS "+selectedTimeframe);
+  put("snapshot-ema",ema50!==null&&ema200!==null?(ema50>ema200?"EMA50 > EMA200 · ALCISTA":ema50<ema200?"EMA50 < EMA200":"EMAS CRUZADAS / NEUTRAL")+" · "+fmt(ema50)+" / "+fmt(ema200):"SE NECESITAN 200 VELAS M1");
   const rsi=calculateLocalRSI(closes,14);
   put("snapshot-rsi",rsi===null?"NO DISPONIBLE":rsi.toFixed(1)+(rsi>=70?" · SOBRECOMPRA":rsi<=30?" · SOBREVENTA":rsi>=50?" · SESGO ALCISTA":" · SESGO BAJISTA"));
   const supportBars=valid.slice(-30),support=supportBars.length?Math.min(...supportBars.map(c=>Number(c.low))):null;
-  put("snapshot-support",support===null?"NO DISPONIBLE":fmt(support)+" · mínimo de 30 velas "+selectedTimeframe);
+  put("snapshot-support",support===null?"NO DISPONIBLE":fmt(support)+" · mínimo de 30 velas M1");
   const h1=(h1Candles||[]).filter(c=>Number.isFinite(Number(c.close)));
   if(h1.length>=20){const hCloses=h1.map(c=>Number(c.close)),hLast=hCloses.at(-1),hEma20=calculateLocalEMA(hCloses,20),hEma50=calculateLocalEMA(hCloses,50);const hTrend=hEma20!==null&&hEma50!==null?(hLast>hEma20&&hEma20>hEma50?"ALCISTA":hLast<hEma20&&hEma20<hEma50?"BAJISTA":"MIXTA / LATERAL"):"DATOS H1 INSUFICIENTES";put("snapshot-trend",hTrend+" · H1");}
   else put("snapshot-trend","H1 NO DISPONIBLE");
