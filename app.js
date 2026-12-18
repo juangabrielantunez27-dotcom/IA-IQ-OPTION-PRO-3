@@ -265,7 +265,7 @@ function renderSignal(result, payload){
   if(liveEntry)liveEntry.textContent=entryAt?new Date(entryAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",timeZone:"America/Argentina/Buenos_Aires"}):"ESPERANDO SEÑAL";
   if(liveStrength)liveStrength.textContent=Number.isFinite(Number(result.technicalStrength))?Math.round(result.technicalStrength)+"%":"—%";
   updateEntryCountdown(entryAt);
-  const validity=getSignalExpiry(payload.lastCandleAt||payload.candles?.at(-1)?.to);
+  const validity=getSignalExpiry(payload.lastCandleAt||payload.candles?.at(-1)?.to,Date.now(),getTimeframeSeconds());
   const validityNode=$("signal-validity");
   if(validityNode)validityNode.textContent=signal?(validity?"VÁLIDA HASTA "+new Date(validity).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"America/Argentina/Buenos_Aires"})+" · REANALIZAR DESPUÉS":"LECTURA VENCIDA · REANALIZAR"):"SIN SEÑAL";
   if(signal&&browserAlertsEnabled&&"Notification" in window&&Notification.permission==="granted")new Notification("IA IQ OPTION PRO 3 · "+(signal==="CALL"?"COMPRA ↑":"VENTA ↓"),{body:getAssetLabel(payload.symbol||$("asset").value)+" · Revisá la señal y su vigencia."});
@@ -932,7 +932,7 @@ function renderMarketSnapshot(m1Candles,h1Candles){
   const valid=(m1Candles||[]).filter(c=>[c.open,c.high,c.low,c.close].every(v=>Number.isFinite(Number(v))));
   const closes=valid.map(c=>Number(c.close)),fmt=v=>Number.isFinite(v)?v.toFixed(5):"SIN DATOS";
   put("snapshot-session",marketSessionLabel(new Date(),$("asset")?.value||""));
-  if(closes.length<20){["snapshot-trend","snapshot-impulse","snapshot-movement","snapshot-ema","snapshot-rsi","snapshot-support"].forEach(id=>put(id,"DATOS INSUFICIENTES"));put("snapshot-summary","No hay suficientes velas M1 cerradas.");return;}
+  if(closes.length<20){["snapshot-trend","snapshot-impulse","snapshot-movement","snapshot-ema","snapshot-rsi","snapshot-support"].forEach(id=>put(id,"DATOS INSUFICIENTES"));put("snapshot-summary","No hay suficientes velas "+getTimeframeLabel()+" cerradas.");return;}
   const last=closes.at(-1),prev=closes.at(-2),delta=last-prev,pct=prev?delta/prev*100:0;
   const movement=delta>0?"SUBIÓ ↑":delta<0?"BAJÓ ↓":"SIN CAMBIO";
   put("snapshot-movement",movement+" · "+(pct>=0?"+":"")+pct.toFixed(3)+"%");
@@ -940,16 +940,16 @@ function renderMarketSnapshot(m1Candles,h1Candles){
   const impulse=impulsePct>0.015?"ALCISTA":impulsePct< -0.015?"BAJISTA":"DÉBIL / LATERAL";
   put("snapshot-impulse",impulse+" · "+(impulsePct>=0?"+":"")+impulsePct.toFixed(3)+"% / 5 min");
   const ema50=calculateLocalEMA(closes,50),ema200=calculateLocalEMA(closes,200);
-  put("snapshot-ema",ema50!==null&&ema200!==null?(ema50>ema200?"EMA50 > EMA200 · ALCISTA":ema50<ema200?"EMA50 < EMA200":"EMAS CRUZADAS / NEUTRAL")+" · "+fmt(ema50)+" / "+fmt(ema200):"SE NECESITAN 200 VELAS M1");
+  put("snapshot-ema",ema50!==null&&ema200!==null?(ema50>ema200?"EMA50 > EMA200 · ALCISTA":ema50<ema200?"EMA50 < EMA200":"EMAS CRUZADAS / NEUTRAL")+" · "+fmt(ema50)+" / "+fmt(ema200):"SE NECESITAN 200 VELAS "+selectedTimeframe");
   const rsi=calculateLocalRSI(closes,14);
   put("snapshot-rsi",rsi===null?"NO DISPONIBLE":rsi.toFixed(1)+(rsi>=70?" · SOBRECOMPRA":rsi<=30?" · SOBREVENTA":rsi>=50?" · SESGO ALCISTA":" · SESGO BAJISTA"));
   const supportBars=valid.slice(-30),support=supportBars.length?Math.min(...supportBars.map(c=>Number(c.low))):null;
-  put("snapshot-support",support===null?"NO DISPONIBLE":fmt(support)+" · mínimo de 30 velas M1");
+  put("snapshot-support",support===null?"NO DISPONIBLE":fmt(support)+" · mínimo de 30 velas "+selectedTimeframe");
   const h1=(h1Candles||[]).filter(c=>Number.isFinite(Number(c.close)));
   if(h1.length>=20){const hCloses=h1.map(c=>Number(c.close)),hLast=hCloses.at(-1),hEma20=calculateLocalEMA(hCloses,20),hEma50=calculateLocalEMA(hCloses,50);const hTrend=hEma20!==null&&hEma50!==null?(hLast>hEma20&&hEma20>hEma50?"ALCISTA":hLast<hEma20&&hEma20<hEma50?"BAJISTA":"MIXTA / LATERAL"):"DATOS H1 INSUFICIENTES";put("snapshot-trend",hTrend+" · H1");}
   else put("snapshot-trend","H1 NO DISPONIBLE");
   const emaText=ema50!==null&&ema200!==null?(ema50>ema200?"EMA50 arriba de EMA200":ema50<ema200?"EMA50 debajo de EMA200":"EMAs neutrales"):"EMA200 pendiente por falta de historial";
-  put("snapshot-summary",movement+" "+(pct>=0?"+":"")+pct.toFixed(3)+"%; impulso 5 min "+impulse.toLowerCase()+". "+emaText+". RSI "+(rsi===null?"sin datos":rsi.toFixed(1))+".");
+  put("snapshot-summary",movement+" "+(pct>=0?"+":"")+pct.toFixed(3)+"%; impulso de las últimas 5 velas "+impulse.toLowerCase()+". "+emaText+". RSI "+(rsi===null?"sin datos":rsi.toFixed(1))+".");
 }
 async function renderMarketTrend(candles){
   const value=$("trend-value"),tag=$("trend-tag"),detail=$("trend-detail"),card=$("trend-card");
