@@ -26,8 +26,8 @@ Bot de Telegram para análisis técnico a pedido con datos directos de IQ Option
 - `/senales`: revisar una selección de activos en M1.
 
 ## Análisis
-- Temporalidades seleccionables: 15 segundos, 30 segundos, 1, 2, 5, 15 y 30 minutos.
-- La temporalidad elegida se usa en la descarga, el análisis, el gráfico, el escáner y la vigencia de la señal.
+- Ventanas de análisis seleccionables: 15 segundos, 30 segundos, 1 minuto y 2 minutos.
+- El gráfico y la vela objetivo permanecen en M1; la ventana elegida controla los datos usados para estimar la próxima vela M1.
 - Indicadores: EMA 9, EMA 21, RSI 14 y momentum reciente.
 - El puntaje técnico 0–100 mide alineación de indicadores; no es una probabilidad de ganar.
 - Solo se analizan velas cerradas y recientes. Si los datos faltan, están demorados o el activo no está habilitado, el bot no inventa una señal.
