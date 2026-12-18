@@ -679,7 +679,7 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
   const callScore=scoreFor("CALL"),putScore=scoreFor("PUT");
   const symbol=$("asset")?.value||"";
   const extra=analyzeAdditionalIntelligence(candles,closes,rsi,signalHistory,symbol,null);
-  // Perfil M1 ágil: baja un punto el umbral base (4/6 -> 3/6),
+  // Perfil ágil: el umbral acompaña la lectura de la temporalidad elegida (4/6 -> 3/6),
   // pero conserva los filtros direccionales esenciales y el ajuste por historial.
   const callThreshold=Math.max(3,extra.calibration.CALL.threshold-1);
   const putThreshold=Math.max(3,extra.calibration.PUT.threshold-1);
@@ -703,13 +703,13 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
   if(candidate){
     const expected=candidate==="CALL"?"ALCISTA":"BAJISTA";
     const opposite=candidate==="CALL"?"BAJISTA":"ALCISTA";
-    // M1 detecta; M5 debe confirmar para habilitar la entrada; M15 filtra el contexto.
-    if(!multiTimeframe?.ready)quality.notes.push("M5 no disponible: se mantiene la lectura M1; confirmación secundaria pendiente.");
+    // La temporalidad elegida detecta; M5/M15/M30 se muestran como contexto complementario.
+    if(!multiTimeframe?.ready)quality.notes.push("Contexto M5/M15/M30 no disponible: se conserva la lectura de "+getTimeframeLabel()+".");
     else if(multiTimeframe.M5!==expected)quality.notes.push(multiTimeframe.M5==="LATERAL"
-      ?"M5 lateral: contexto sin tendencia clara; revisar con cautela la entrada M1."
-      :"M5 contradice la dirección M1: advertencia de contexto, no bloqueo automático.");
-    if(multiTimeframe?.M15===opposite)quality.notes.push("FILTRO M15: tendencia general contraria a M1/M5; señal de mayor riesgo, esperar una alineación más clara o reducir exposición.");
-    else if(multiTimeframe?.M15===expected)quality.notes.push("FILTRO M15: tendencia general alineada con la señal M1/M5.");
+      ?"M5 lateral: contexto adicional sin tendencia clara; revisar con cautela."
+      :"M5 contradice la dirección del análisis principal: advertencia de contexto, no bloqueo automático.");
+    if(multiTimeframe?.M15===opposite)quality.notes.push("CONTEXTO M15: tendencia contraria al análisis principal; señal de mayor riesgo, esperar una alineación más clara o reducir exposición.");
+    else if(multiTimeframe?.M15===expected)quality.notes.push("CONTEXTO M15: tendencia alineada con la señal del análisis principal.");
     if(multiTimeframe?.M30===opposite)quality.notes.push("M30 aporta contexto contrario: extremar cautela.");
   }
   if(candidate&&quality.ready){
@@ -742,7 +742,7 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
   result.opportunity=null;
   result.confirmations=[
     ...(result.confirmations||[]).filter(item=>!/FILTRO DIRECCIONAL:|DIRECCIÓN TEMPRANA:|DIRECCIÓN ÚNICA + CALIDAD/i.test(item)),
-    "SISTEMA M1 PARA LA PRÓXIMA VELA: análisis continuo de velas M1 cerradas; COMPRA "+callScore+"/6, VENTA "+putScore+"/6; mínimo "+Math.min(callThreshold,putThreshold)+"/6. M5/M15 aportan contexto y advertencias, sin frenar automáticamente una señal M1 válida. EMA10/20, precio y RSI deben coincidir.",
+    "SISTEMA "+selectedTimeframe+" PARA LA PRÓXIMA VELA: análisis de velas cerradas de "+getTimeframeLabel()+"; COMPRA "+callScore+"/6, VENTA "+putScore+"/6; mínimo "+Math.min(callThreshold,putThreshold)+"/6. M5/M15/M30 aportan contexto adicional. EMA10/20, precio y RSI deben coincidir.",
     "DESGLOSE COMPRA: "+(ema10>ema20?"✓":"✗")+" EMA10/20 · "+(last>ema10?"✓":"✗")+" precio/EMA10 · "+(rsi>50?"✓":"✗")+" RSI>50 · "+(rsi>=52?"✓":"✗")+" RSI>=52 · "+(alignedUp>=2?"✓":"✗")+" impulso · "+(candleUp?"✓":"✗")+" vela cerrada.",
     "DESGLOSE VENTA: "+(ema10<ema20?"✓":"✗")+" EMA10/20 · "+(last<ema10?"✓":"✗")+" precio/EMA10 · "+(rsi<50?"✓":"✗")+" RSI<50 · "+(rsi<=48?"✓":"✗")+" RSI<=48 · "+(alignedDown>=2?"✓":"✗")+" impulso · "+(candleDown?"✓":"✗")+" vela cerrada.",
     ...quality.notes,
@@ -1001,7 +1001,7 @@ async function analyzeNow(){
   playAnalyzeSound("start");
   latest=null;updateEntryCountdown(null);
   const button=$("analyze");button.classList.remove("call","put");button.classList.add("neutral");button.disabled=true;button.innerHTML='<span class="analyze-symbol">✦</span><strong>ANALIZANDO</strong><small>IQ OPTION...</small>';
-  setStatus("Consultando velas cerradas de "+symbol+" en "+marketLabels[market]+"...");
+  setStatus("Consultando velas de "+getTimeframeLabel()+" para "+symbol+" en "+marketLabels[market]+"...");
   try{
     const url="/api/candles?"+new URLSearchParams({symbol,timeframe,market});
     const response=await fetch(url,{cache:"no-store"});const payload=await response.json();
