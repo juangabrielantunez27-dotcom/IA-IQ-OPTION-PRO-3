@@ -623,3 +623,23 @@ button:not(.analyze-button):disabled{
   .android-actions .analyze-button{width:138px;height:138px;min-width:138px}
   .android-actions .analyze-button:disabled{width:138px;height:138px}
 }
+
+
+/* Reducir solamente el tamaño del botón ANALIZAR, manteniendo su forma y efectos. */
+.android-actions .analyze-button,
+.android-actions .analyze-button:disabled{
+  width:120px;
+  height:120px;
+  min-width:120px;
+}
+.android-actions .analyze-button .analyze-symbol{font-size:25px}
+.android-actions .analyze-button strong{font-size:13px}
+.android-actions .analyze-button b{font-size:17px}
+@media(max-width:390px){
+  .android-actions .analyze-button,
+  .android-actions .analyze-button:disabled{
+    width:112px;
+    height:112px;
+    min-width:112px;
+  }
+}
