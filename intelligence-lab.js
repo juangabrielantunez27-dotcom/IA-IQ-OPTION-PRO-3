@@ -48,7 +48,7 @@ export function assessLossStreak(history = []) {
 export function getSignalExpiry(lastCandleAt, now = Date.now(), candleSeconds = 60) {
   const timestamp = typeof lastCandleAt === "number" ? lastCandleAt : Date.parse(lastCandleAt);
   const interval = Number.isFinite(candleSeconds) && candleSeconds > 0 ? candleSeconds * 1000 : 60000;
-  if (!Number.isFinite(timestamp) || timestamp > now || now - timestamp > Math.max(120000, interval * 3)) return null;
+  if (!Number.isFinite(timestamp) || timestamp > now || now - timestamp > 120000) return null;
   // La vigencia se adapta a la temporalidad seleccionada.
   return Math.floor(timestamp / interval) * interval + interval * 2;
 }
