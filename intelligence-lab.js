@@ -45,11 +45,12 @@ export function assessLossStreak(history = []) {
   };
 }
 
-export function getSignalExpiry(lastCandleAt, now = Date.now()) {
+export function getSignalExpiry(lastCandleAt, now = Date.now(), candleSeconds = 60) {
   const timestamp = typeof lastCandleAt === "number" ? lastCandleAt : Date.parse(lastCandleAt);
-  if (!Number.isFinite(timestamp) || timestamp > now || now - timestamp > 120000) return null;
-  // Una lectura basada en una vela cerrada deja de ser vigente al cerrar la siguiente vela M1.
-  return Math.floor(timestamp / 60000) * 60000 + 120000;
+  const interval = Number.isFinite(candleSeconds) && candleSeconds > 0 ? candleSeconds * 1000 : 60000;
+  if (!Number.isFinite(timestamp) || timestamp > now || now - timestamp > Math.max(120000, interval * 3)) return null;
+  // La vigencia se adapta a la temporalidad seleccionada.
+  return Math.floor(timestamp / interval) * interval + interval * 2;
 }
 
 // Backtest causal de cruce EMA 10/20: la señal se conoce al cierre de una vela
