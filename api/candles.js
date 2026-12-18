@@ -1,4 +1,4 @@
-import { getIqAssets, getIqCandles, IQ_OPTION_MARKETS } from "../iqoption.js";
+import { getIqAssets, getIqCandlesWithLive, IQ_OPTION_MARKETS } from "../iqoption.js";
 
 function canonicalAssetInput(value) {
   let name = String(value || "").trim();
@@ -52,7 +52,7 @@ export default async function handler(req, res) {
       });
     }
 
-    const candles = await getIqCandles(selectedMarket, asset.asset_id, timeframe);
+    const { candles, liveCandle } = await getIqCandlesWithLive(selectedMarket, asset.asset_id, timeframe);
     if (candles.length < 22) {
       return res.status(503).json({ error: "No hay suficientes velas cerradas para analizar.", market: selectedMarket, symbol: asset.name });
     }
@@ -65,6 +65,7 @@ export default async function handler(req, res) {
       assetId: asset.asset_id,
       timeframe,
       candles,
+      liveCandle,
       lastCandleAt: candles.at(-1).to,
       expirations: Array.isArray(asset.expirations) ? asset.expirations : [],
       expirationSizesSeconds: Array.isArray(asset.expiration_sizes_seconds) ? asset.expiration_sizes_seconds : []
