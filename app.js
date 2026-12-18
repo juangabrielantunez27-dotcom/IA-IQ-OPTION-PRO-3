@@ -21,13 +21,15 @@ let lastSpokenSignal = "";
 let currentVoiceAudio = null;
 let stats = {wins:0,losses:0};
 let signalHistory = [];
+let accountMode = "DEMO";
+try { const savedAccountMode = localStorage.getItem("iqpro3-account-mode"); if (["DEMO","REAL"].includes(savedAccountMode)) accountMode = savedAccountMode; } catch {}
 let autoRadarInterval = null;
 let lastRadarAlert = "";
 try {
   const savedStats = JSON.parse(localStorage.getItem("iqpro3-mini-stats"));
   if (savedStats && Number.isFinite(savedStats.wins) && Number.isFinite(savedStats.losses)) stats = {wins:Math.max(0,savedStats.wins),losses:Math.max(0,savedStats.losses)};
   const savedHistory = JSON.parse(localStorage.getItem("iqpro3-signal-history"));
-  if (Array.isArray(savedHistory)) signalHistory = savedHistory.slice(0,200);
+  if (Array.isArray(savedHistory)) signalHistory = savedHistory.slice(0,200).map(item => ({...item, accountMode: item.accountMode === "REAL" ? "REAL" : "DEMO"}));
 } catch {}
 const analysisModes = {
   impulso: {label:"📈 IMPULSO", name:"IMPULSO"},
@@ -92,12 +94,14 @@ function candlesForSelectedChart(candles){
     return { open, high: Math.max(open, close), low: Math.min(open, close), close, to: c.to };
   });
 }
-function renderStats(){ $("wins").textContent=stats.wins; $("losses").textContent=stats.losses; const total=stats.wins+stats.losses; $("winrate").textContent=total?Math.round(stats.wins/total*100)+"%":"—"; try{localStorage.setItem("iqpro3-mini-stats",JSON.stringify(stats));}catch{} }
+function getAccountHistory(){ return signalHistory.filter(item => (item.accountMode || "DEMO") === accountMode); }
+function renderStats(){ const rows=getAccountHistory(); stats={wins:rows.filter(x=>x.outcome==="WIN").length,losses:rows.filter(x=>x.outcome==="LOSS").length}; $("wins").textContent=stats.wins; $("losses").textContent=stats.losses; const total=stats.wins+stats.losses; $("winrate").textContent=total?Math.round(stats.wins/total*100)+"%":"—"; const tag=$("stats-account-label"); if(tag)tag.textContent="REGISTRO "+accountMode; }
 function renderHistory(){
   const root=$("signal-history"); if(!root)return;
   root.innerHTML="";
-  if(!signalHistory.length){root.innerHTML='<p class="history-empty">Todavía no hay resultados registrados. Analizá un activo y marcá WIN o LOSS al finalizar.</p>';return;}
-  signalHistory.slice(0,20).forEach(item=>{
+  const visibleHistory=getAccountHistory();
+  if(!visibleHistory.length){root.innerHTML='<p class="history-empty">Todavía no hay resultados registrados en '+accountMode+'. Analizá un activo y marcá WIN o LOSS al finalizar.</p>';return;}
+  visibleHistory.slice(0,20).forEach(item=>{
     const row=document.createElement("div");row.className="history-row";
     const main=document.createElement("div");main.className="history-main";
     const symbol=document.createElement("b");symbol.textContent=getAssetLabel(item.symbol||"Activo");
@@ -111,9 +115,8 @@ function saveHistory(){try{localStorage.setItem("iqpro3-signal-history",JSON.str
 function recordOutcome(outcome){
   if(!latest?.signal)return;
   const symbol=$("asset").value;
-  signalHistory.unshift({symbol,direction:latest.signal,strength:latest.technicalStrength,outcome,at:Date.now(),market:$("market").value,chartMode:selectedChartMode});
+  signalHistory.unshift({symbol,direction:latest.signal,strength:latest.technicalStrength,outcome,at:Date.now(),market:$("market").value,chartMode:selectedChartMode,accountMode});
   signalHistory=signalHistory.slice(0,200);
-  stats[outcome==="WIN"?"wins":"losses"]++;
   saveHistory();renderStats();$("win-btn").disabled=true;$("loss-btn").disabled=true;
   renderDiscipline();
   setStatus(outcome+" registrado. El historial quedó guardado en este dispositivo.");
@@ -122,7 +125,8 @@ function recordOutcome(outcome){
 function renderDiscipline(){
   const summary=$("performance-summary"), alert=$("discipline-alert");
   if(!summary||!alert)return;
-  const report=summarizePerformance(signalHistory), streak=assessLossStreak(signalHistory);
+  const accountHistory=getAccountHistory();
+  const report=summarizePerformance(accountHistory), streak=assessLossStreak(accountHistory);
   const rows=Object.entries(report.byAsset).sort((a,b)=>b[1].samples-a[1].samples).slice(0,5);
   summary.textContent="GENERAL: "+report.overall.samples+" resultados · "+(report.overall.winRate===null?"sin tasa":report.overall.winRate+"% WIN")+
     " · COMPRA "+(report.byDirection.CALL.winRate===null?"—":report.byDirection.CALL.winRate+"%")+
@@ -678,7 +682,8 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
   };
   const callScore=scoreFor("CALL"),putScore=scoreFor("PUT");
   const symbol=$("asset")?.value||"";
-  const extra=analyzeAdditionalIntelligence(candles,closes,rsi,signalHistory,symbol,null);
+  const accountHistory=getAccountHistory();
+  const extra=analyzeAdditionalIntelligence(candles,closes,rsi,accountHistory,symbol,null);
   // Perfil ágil: el umbral acompaña la lectura de la temporalidad elegida (4/6 -> 3/6),
   // pero conserva los filtros direccionales esenciales y el ajuste por historial.
   const callThreshold=Math.max(3,extra.calibration.CALL.threshold-1);
@@ -687,11 +692,11 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
   const putCore=ema10<ema20&&last<ema10&&rsi<50;
   const candidate=callCore&&callScore>=callThreshold&&callScore>=putScore+1?"CALL"
     :putCore&&putScore>=putThreshold&&putScore>=callScore+1?"PUT":null;
-  const intelligence=analyzeAdditionalIntelligence(candles,closes,rsi,signalHistory,symbol,candidate);
+  const intelligence=analyzeAdditionalIntelligence(candles,closes,rsi,accountHistory,symbol,candidate);
   const quality=assessMarketQuality(closes,candles);
   const trapGuard=detectTrapRisk(candles,candidate);
   const advanced=analyzeAdvancedContext(candles,closes,rsi);
-  const ultraIntelligence=buildUltraIntelligenceReport({candles,closes,rsi,direction:candidate,multiTimeframe,quality,trapGuard,history:signalHistory,symbol});
+  const ultraIntelligence=buildUltraIntelligenceReport({candles,closes,rsi,direction:candidate,multiTimeframe,quality,trapGuard,history:accountHistory,symbol});
   if(candidate&&intelligence.ready)quality.blockers.push(...intelligence.blockers);
   if(candidate&&advanced.ready){
     if(candidate==="CALL"&&advanced.liquidity==="BARRIDA DE MÁXIMOS")quality.blockers.push("Barrida de máximos y cierre debajo: evitar compra tardía.");
@@ -738,7 +743,7 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
     "Última vela cerrada: "+(candle.to?new Date(candle.to).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"hora no disponible")+" · "+(validCandle?(candleUp?"cuerpo alcista":candleDown?"cuerpo bajista":"cuerpo neutro"):"OHLC incompleto")+"."
   ];
   result.signal=winner;
-  result.learning=winner?summarizeLocalLearning(signalHistory,$("asset")?.value,winner):null;
+  result.learning=winner?summarizeLocalLearning(accountHistory,$("asset")?.value,winner):null;
   result.opportunity=null;
   result.confirmations=[
     ...(result.confirmations||[]).filter(item=>!/FILTRO DIRECCIONAL:|DIRECCIÓN TEMPRANA:|DIRECCIÓN ÚNICA + CALIDAD/i.test(item)),
@@ -1047,6 +1052,7 @@ document.querySelectorAll("[data-analysis-mode]").forEach(button => {
     setSelectedModes(next);
   });
 });
+$("account-mode")?.addEventListener("change",()=>{accountMode=$("account-mode").value==="REAL"?"REAL":"DEMO";try{localStorage.setItem("iqpro3-account-mode",accountMode);}catch{}renderStats();renderHistory();renderDiscipline();setStatus("Registro cambiado a "+accountMode+". El análisis sigue usando cotizaciones en vivo del mercado.");});
 $("market").addEventListener("change",()=>{$("asset-search").value="";setRobotMood("analyzing","BUSCANDO MERCADOS");loadAssets();});
 $("timeframe")?.addEventListener("change",()=>{const value=$("timeframe").value;if(!timeframeSeconds[value])return;selectedTimeframe=value;try{localStorage.setItem("iqpro3-timeframe",value);}catch{}const tag=$("chart-mode-tag");if(tag)tag.textContent=(selectedChartMode==="line"?"LÍNEAS · M1":"VELAS · M1");setStatus("Ventana de análisis elegida: "+getTimeframeLabel()+". El gráfico y la próxima vela objetivo permanecen en M1. Tocá ANALIZAR.");});
 $("asset-search").addEventListener("input",renderAssetOptions);
@@ -1066,6 +1072,7 @@ renderStats();
 renderHistory();
 renderDiscipline();
 if(latest)updateDualEngine(latest);
+if($("account-mode"))$("account-mode").value=accountMode;
 setSelectedModes(selectedModes, false);
 setChartMode(selectedChartMode, false);
 if($("timeframe"))$("timeframe").value=selectedTimeframe;
