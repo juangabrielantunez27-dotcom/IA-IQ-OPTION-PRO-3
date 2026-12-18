@@ -39,7 +39,7 @@ const allModeKeys = Object.keys(analysisModes);
 let selectedModes = [...allModeKeys];
 let selectedChartMode = "candles";
 let selectedTimeframe = "M1";
-const timeframeSeconds = { S15:15, S30:30, M1:60, M2:120, M5:300, M15:900, M30:1800 };
+const timeframeSeconds = { S15:15, S30:30, M1:60, M2:120 };
 function getTimeframeSeconds(){ return timeframeSeconds[selectedTimeframe] || 60; }
 function getTimeframeLabel(){ return ({S15:"15 segundos",S30:"30 segundos",M1:"1 minuto",M2:"2 minutos"})[selectedTimeframe] || "1 minuto"; }
 try { const saved = localStorage.getItem("iqpro3-timeframe"); if (timeframeSeconds[saved]) selectedTimeframe = saved; } catch {}
