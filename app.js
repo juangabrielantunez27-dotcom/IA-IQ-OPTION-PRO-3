@@ -245,9 +245,9 @@ function renderSignal(result, payload){
   signalLevel.classList.remove("light-green","light-yellow","light-red");
   signalLevel.classList.add((result.marketLight||"").startsWith("VERDE")?"light-green":(result.marketLight||"").startsWith("ROJO")?"light-red":"light-yellow");
   signalLevel.textContent=(result.marketLight||"AMARILLO · ESPERAR CONFIRMACIÓN")+" · "+(signal?"PUNTAJE "+result.tradeScore+"/6":opportunityOnly?"PREALERTA "+(direction==="CALL"?"COMPRA":"VENTA")+" · "+result.tradeScore+"/6":Number.isInteger(result.tradeScore)?"COMPRA "+(result.tradeScores?.CALL??0)+"/6 · VENTA "+(result.tradeScores?.PUT??0)+"/6":"SIN DIRECCIÓN CLARA");
-  $("signal-title").textContent=signal?(signal==="CALL"?"COMPRA ↑ CONFIRMADA":"VENTA ↓ CONFIRMADA"):opportunityOnly?("POSIBLE "+(direction==="CALL"?"COMPRA ↑":"VENTA ↓")):"ESPERAR · SIN ENTRADA";
+  $("signal-title").textContent=signal?(signal==="CALL"?"PRÓXIMA M1: ALCISTA ↑":"PRÓXIMA M1: BAJISTA ↓"):opportunityOnly?("POSIBLE "+(direction==="CALL"?"ALCISTA ↑":"BAJISTA ↓")+" · SIN CONFIRMAR"):"ESPERAR · SIN DIRECCIÓN CLARA";
   $("signal-message").textContent=signal
-    ? (signal==="CALL"?"🟢 COMPRA ↑ habilitada: ":"🔴 VENTA ↓ habilitada: ")+"la dirección final confirmó "+result.tradeScore+"/6 condiciones sobre velas cerradas. Revisá el vencimiento y el riesgo."
+    ? (signal==="CALL"?"🟢 PRÓXIMA VELA M1: ALCISTA ↑. ":"🔴 PRÓXIMA VELA M1: BAJISTA ↓. ")+"Dirección estimada por "+result.tradeScore+"/6 condiciones confirmadas en velas cerradas. Es una previsión, no una certeza; verificá que la señal siga vigente."
     : opportunityOnly
       ? (result.preAlert?.status||"Candidata detectada; todavía no está confirmada.")+". "+(result.qualityGate?.blockers?.length?"Protección: "+result.qualityGate.blockers[0]:"La dirección coincide con los filtros iniciales, pero falta validación final.")+" No es una orden de entrada."
       : Number.isInteger(result.tradeScore)
@@ -999,14 +999,14 @@ function playAnalyzeSound(kind="start"){
 }
 
 async function analyzeNow(){
-  const market=$("market").value, symbol=$("asset").value, minutes=Number($("minutes").value), timeframe=selectedTimeframe;
+  const market=$("market").value, symbol=$("asset").value, minutes=Number($("minutes").value), timeframe="M1";
   if(!symbol){setStatus("Primero elegí un activo disponible.");return;}
   if(!Number.isInteger(minutes)||minutes<1||minutes>180){setStatus("La duración debe ser un número entero entre 1 y 180 minutos.");$("minutes").focus();return;}
   setRobotMood("analyzing");
   playAnalyzeSound("start");
   latest=null;updateEntryCountdown(null);
   const button=$("analyze");button.classList.remove("call","put");button.classList.add("neutral");button.disabled=true;button.innerHTML='<span class="analyze-symbol">✦</span><strong>ANALIZANDO</strong><small>IQ OPTION...</small>';
-  setStatus("Analizando "+getTimeframeLabel()+" para estimar la próxima vela M1 de "+symbol+" en "+marketLabels[market]+"...");
+  setStatus("Analizando velas M1 en vivo para estimar la dirección de la próxima vela de "+symbol+" en "+marketLabels[market]+"...");
   try{
     const url="/api/candles?"+new URLSearchParams({symbol,timeframe,market});
     const response=await fetch(url,{cache:"no-store"});const payload=await response.json();
@@ -1021,7 +1021,7 @@ async function analyzeNow(){
      let chartPayload=payload;
      if(timeframe!=="M1"){try{const chartResponse=await fetch("/api/candles?"+new URLSearchParams({symbol,timeframe:"M1",market}),{cache:"no-store"});const m1=await chartResponse.json();if(chartResponse.ok&&Array.isArray(m1.candles)&&m1.candles.length>=30)chartPayload=m1;}catch{}}
      renderMarketTrend(chartPayload.candles);renderMarketSnapshot(chartPayload.candles,h1Candles);drawChart(chartPayload.candles,selectedChartMode);
-    setStatus("✓ Análisis "+getTimeframeLabel()+" · objetivo próxima vela M1 · última actualización "+new Date(lastAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",second:"2-digit"}));
+    setStatus("✓ Lectura M1 en vivo · objetivo: próxima vela de 1 minuto · última vela cerrada "+new Date(lastAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",second:"2-digit"})+".");
     $("win-btn").disabled=!result.signal;$("loss-btn").disabled=!result.signal;
   }catch(error){setRobotMood("neutral","ANÁLISIS INTERRUMPIDO");latest=null;updateEntryCountdown(null);$("signal-card").classList.remove("call","put");$("signal-card").classList.add("neutral");$("analyze").classList.remove("call","put");$("analyze").classList.add("neutral");$("signal-title").textContent="ESPERAR";$("signal-message").textContent="No se generó señal: "+error.message;$("score").innerHTML="—<small>/100</small>";$("score-bar").style.width="0";$("confirmations").textContent="No se inventan datos ni señales.";setStatus("⚠ "+error.message);$("win-btn").disabled=true;$("loss-btn").disabled=true;}
   finally{
