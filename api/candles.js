@@ -23,7 +23,7 @@ export default async function handler(req, res) {
   if (!IQ_OPTION_MARKETS.includes(requestedMarket)) {
     return res.status(400).json({ error: "Tipo de opción no permitido." });
   }
-  if (!["M1", "M5", "M15", "M30", "H1"].includes(timeframe)) {
+  if (!["S15", "S30", "M1", "M2", "M5", "M15", "M30", "H1"].includes(timeframe)) {
     return res.status(400).json({ error: "Temporalidad no permitida." });
   }
 
