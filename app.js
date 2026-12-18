@@ -38,6 +38,11 @@ const analysisModes = {
 const allModeKeys = Object.keys(analysisModes);
 let selectedModes = [...allModeKeys];
 let selectedChartMode = "candles";
+let selectedTimeframe = "M1";
+const timeframeSeconds = { S15:15, S30:30, M1:60, M2:120, M5:300, M15:900, M30:1800 };
+function getTimeframeSeconds(){ return timeframeSeconds[selectedTimeframe] || 60; }
+function getTimeframeLabel(){ return ({S15:"15 segundos",S30:"30 segundos",M1:"1 minuto",M2:"2 minutos",M5:"5 minutos",M15:"15 minutos",M30:"30 minutos"})[selectedTimeframe] || "1 minuto"; }
+try { const saved = localStorage.getItem("iqpro3-timeframe"); if (timeframeSeconds[saved]) selectedTimeframe = saved; } catch {}
 try {
   const savedChartMode = localStorage.getItem("iqpro3-chart-mode");
   if (savedChartMode === "line" || savedChartMode === "candles") selectedChartMode = savedChartMode;
@@ -76,7 +81,7 @@ function setChartMode(mode, announce = true){
   const title = $("chart-title");
   if (title) title.textContent = mode === "line" ? "Gráfico de líneas" : "Gráfico de velas";
   const tag = $("chart-mode-tag");
-  if (tag) tag.textContent = mode === "line" ? "LÍNEAS · M1" : "VELAS · M1";
+  if (tag) tag.textContent = (mode === "line" ? "LÍNEAS · " : "VELAS · ") + selectedTimeframe;
   if (announce) setStatus("Método elegido: " + label + ". El robot analizará usando ese formato.");
 }
 function candlesForSelectedChart(candles){
@@ -133,7 +138,7 @@ async function runHistoricalTest(){
   if(!symbol){output.textContent="Elegí primero un activo disponible.";return;}
   button.disabled=true;output.textContent="Descargando velas históricas para simular…";
   try{
-    const url="/api/candles?"+new URLSearchParams({symbol,timeframe:"M1",market});
+    const url="/api/candles?"+new URLSearchParams({symbol,timeframe:selectedTimeframe,market});
     const response=await fetch(url,{cache:"no-store"}),payload=await response.json();
     if(!response.ok)throw new Error(payload.error||"No se pudieron obtener velas históricas.");
     const result=backtestEmaCross(payload.candles||[],1);
@@ -162,7 +167,7 @@ function updateEntryCountdown(entryAt){
     if(remaining>0){
       const total=Math.ceil(remaining/1000),minutes=Math.floor(total/60),seconds=total%60;
       countdown.textContent=String(minutes).padStart(2,"0")+":"+String(seconds).padStart(2,"0");
-      status.textContent="Prepará la operación · apertura de la próxima vela M1";
+      status.textContent="Prepará la operación · apertura de la próxima vela " + getTimeframeLabel();
     }else if(remaining>=-10000){
       countdown.textContent="00:00";
       status.textContent="Momento previsto · verificá que la señal siga vigente";
@@ -249,7 +254,8 @@ function renderSignal(result, payload){
   $("result-asset").textContent=getAssetLabel(payload.symbol||$("asset").value);
   const requested=Math.min(180,Math.max(1,Number($("minutes").value)||1));
   const now=Date.now();
-  const entryAt=signal?Math.ceil(now/60000)*60000:null;
+  const candleMs=getTimeframeSeconds()*1000;
+  const entryAt=signal?Math.ceil(now/candleMs)*candleMs:null;
   const candidates=entryAt?[...(payload.expirations||[]).map(x=>Number(x)*1000).filter(x=>Number.isFinite(x)&&x>entryAt),...(payload.expirationSizesSeconds||[]).map(Number).filter(x=>Number.isInteger(x)&&x>0).map(x=>entryAt+x*1000)]:[];
   const unique=[...new Set(candidates)];
   const expiry=unique.sort((a,b)=>Math.abs(a-entryAt-requested*60000)-Math.abs(b-entryAt-requested*60000))[0];
@@ -775,13 +781,13 @@ async function scanMarkets(){
     for(const asset of candidates){
       $("scan-status").textContent="Revisando "+(++checked)+" de "+candidates.length+": "+getAssetLabel(asset.name);
       try{
-        const url="/api/candles?"+new URLSearchParams({symbol:asset.name,timeframe:"M1",market:$("market").value});
+        const url="/api/candles?"+new URLSearchParams({symbol:asset.name,timeframe:selectedTimeframe,market:$("market").value});
         const response=await fetch(url,{cache:"no-store"});
         if(!response.ok)continue;
         const payload=await response.json();
         if(!Array.isArray(payload.candles)||payload.candles.length<50)continue;
         const lastAt=Date.parse(payload.lastCandleAt||payload.candles.at(-1).to);
-        if(!Number.isFinite(lastAt)||Date.now()-lastAt>90000||lastAt>Date.now())continue;
+        if(!Number.isFinite(lastAt)||Date.now()-lastAt>Math.max(60000,getTimeframeSeconds()*1500)||lastAt>Date.now())continue;
         const closes=payload.candles.map(c=>Number(c.close));
         if(closes.some(v=>!Number.isFinite(v)||v<=0))continue;
         const baseResult=applyTradeGate(evaluateSignal(closes,selectedModes,candlesForSelectedChart(payload.candles)),closes,candlesForSelectedChart(payload.candles));
@@ -954,7 +960,7 @@ async function renderMarketTrend(candles){
   card.classList.remove("trend-bull","trend-bear","trend-flat");
   card.classList.add(label==="ALCISTA"?"trend-bull":label==="BAJISTA"?"trend-bear":"trend-flat");
   value.textContent=label;
-  tag.textContent="M1 · VELAS CERRADAS";
+  tag.textContent=selectedTimeframe+" · VELAS CERRADAS";
   detail.textContent=label==="ALCISTA"?"El análisis de las velas cerradas muestra predominio de movimiento ascendente.":label==="BAJISTA"?"El análisis de las velas cerradas muestra predominio de movimiento descendente.":"El precio no muestra una dirección dominante clara; se considera lateral.";
 }
 
@@ -988,7 +994,7 @@ function playAnalyzeSound(kind="start"){
 }
 
 async function analyzeNow(){
-  const market=$("market").value, symbol=$("asset").value, minutes=Number($("minutes").value);
+  const market=$("market").value, symbol=$("asset").value, minutes=Number($("minutes").value), timeframe=selectedTimeframe;
   if(!symbol){setStatus("Primero elegí un activo disponible.");return;}
   if(!Number.isInteger(minutes)||minutes<1||minutes>180){setStatus("La duración debe ser un número entero entre 1 y 180 minutos.");$("minutes").focus();return;}
   setRobotMood("analyzing");
@@ -997,17 +1003,17 @@ async function analyzeNow(){
   const button=$("analyze");button.classList.remove("call","put");button.classList.add("neutral");button.disabled=true;button.innerHTML='<span class="analyze-symbol">✦</span><strong>ANALIZANDO</strong><small>IQ OPTION...</small>';
   setStatus("Consultando velas cerradas de "+symbol+" en "+marketLabels[market]+"...");
   try{
-    const url="/api/candles?"+new URLSearchParams({symbol,timeframe:"M1",market});
+    const url="/api/candles?"+new URLSearchParams({symbol,timeframe,market});
     const response=await fetch(url,{cache:"no-store"});const payload=await response.json();
     if(!response.ok)throw new Error(payload.error||"IQ Option no devolvió cotizaciones.");
-    if(!Array.isArray(payload.candles)||payload.candles.length<50)throw new Error("Se necesitan al menos 50 velas M1 cerradas para validar la señal.");
+    if(!Array.isArray(payload.candles)||payload.candles.length<50)throw new Error("Se necesitan al menos 50 velas cerradas de "+getTimeframeLabel()+" para validar la señal.");
     const closes=payload.candles.map(c=>Number(c.close));if(closes.some(x=>!Number.isFinite(x)||x<=0))throw new Error("Los datos recibidos no son válidos.");
-    const lastAt=Date.parse(payload.lastCandleAt||payload.candles.at(-1).to);if(!Number.isFinite(lastAt)||Date.now()-lastAt>90000||lastAt>Date.now())throw new Error("Las velas de IQ Option están demoradas o no cerraron.");
+    const lastAt=Date.parse(payload.lastCandleAt||payload.candles.at(-1).to);if(!Number.isFinite(lastAt)||Date.now()-lastAt>Math.max(60000,getTimeframeSeconds()*1500)||lastAt>Date.now())throw new Error("Las velas de IQ Option están demoradas o no cerraron para la temporalidad seleccionada.");
     const multiTimeframe=await getMultiTimeframeConfirmation(symbol,market);
     let h1Candles=[];
     try{const h1Response=await fetch("/api/candles?"+new URLSearchParams({symbol,timeframe:"H1",market}),{cache:"no-store"});const h1Payload=await h1Response.json();if(h1Response.ok&&Array.isArray(h1Payload.candles)){const h1At=Date.parse(h1Payload.lastCandleAt||h1Payload.candles.at(-1)?.to);if(Number.isFinite(h1At)&&h1At<=Date.now()&&Date.now()-h1At<7200000)h1Candles=h1Payload.candles;}}catch{}
     const result=applyTradeGate(evaluateSignal(closes,selectedModes,payload.candles),closes,payload.candles,multiTimeframe);latest=result;renderSignal(result,payload);renderSmartPro(result);renderMarketTrend(payload.candles);renderMarketSnapshot(payload.candles,h1Candles);drawChart(payload.candles,selectedChartMode);
-    setStatus("✓ Análisis actualizado · "+payload.source+" · última vela cerrada "+new Date(lastAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"}));
+    setStatus("✓ Análisis actualizado · "+payload.source+" · "+getTimeframeLabel()+" · última vela cerrada "+new Date(lastAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",second:"2-digit"}));
     $("win-btn").disabled=!result.signal;$("loss-btn").disabled=!result.signal;
   }catch(error){setRobotMood("neutral","ANÁLISIS INTERRUMPIDO");latest=null;updateEntryCountdown(null);$("signal-card").classList.remove("call","put");$("signal-card").classList.add("neutral");$("analyze").classList.remove("call","put");$("analyze").classList.add("neutral");$("signal-title").textContent="ESPERAR";$("signal-message").textContent="No se generó señal: "+error.message;$("score").innerHTML="—<small>/100</small>";$("score-bar").style.width="0";$("confirmations").textContent="No se inventan datos ni señales.";setStatus("⚠ "+error.message);$("win-btn").disabled=true;$("loss-btn").disabled=true;}
   finally{
@@ -1039,6 +1045,7 @@ document.querySelectorAll("[data-analysis-mode]").forEach(button => {
   });
 });
 $("market").addEventListener("change",()=>{$("asset-search").value="";setRobotMood("analyzing","BUSCANDO MERCADOS");loadAssets();});
+$("timeframe")?.addEventListener("change",()=>{const value=$("timeframe").value;if(!timeframeSeconds[value])return;selectedTimeframe=value;try{localStorage.setItem("iqpro3-timeframe",value);}catch{}const tag=$("chart-mode-tag");if(tag)tag.textContent=(selectedChartMode==="line"?"LÍNEAS · ":"VELAS · ")+selectedTimeframe;setStatus("Temporalidad elegida: "+getTimeframeLabel()+". Tocá ANALIZAR para consultar velas de ese intervalo.");});
 $("asset-search").addEventListener("input",renderAssetOptions);
 $("asset-session")?.addEventListener("change",renderAssetOptions);
 $("voice-toggle").addEventListener("click",()=>{voiceEnabled=!voiceEnabled;$("voice-toggle").textContent=voiceEnabled?"🔊 VOZ ACTIVADA":"🔇 ACTIVAR VOZ";$("voice-toggle").classList.toggle("voice-on",voiceEnabled);if(voiceEnabled)speakRobot("¡Hola, guerrero! Soy tu compañero de análisis. ¡Energía, concentración y estrategia! ¡Vamos a por ello!");else if(currentVoiceAudio){currentVoiceAudio.pause();currentVoiceAudio=null;}});
@@ -1058,4 +1065,5 @@ renderDiscipline();
 if(latest)updateDualEngine(latest);
 setSelectedModes(selectedModes, false);
 setChartMode(selectedChartMode, false);
+if($("timeframe"))$("timeframe").value=selectedTimeframe;
 loadAssets();
