@@ -41,6 +41,7 @@ const allModeKeys = Object.keys(analysisModes);
 let selectedModes = [...allModeKeys];
 let selectedChartMode = "candles";
 let selectedTimeframe = "M1";
+let lastIntrabarSample = null;
 const timeframeSeconds = { S15:15, S30:30, M1:60, M2:120 };
 function getTimeframeSeconds(){ return timeframeSeconds[selectedTimeframe] || 60; }
 function getTimeframeLabel(){ return ({S15:"15 segundos",S30:"30 segundos",M1:"1 minuto",M2:"2 minutos"})[selectedTimeframe] || "1 minuto"; }
@@ -998,6 +999,66 @@ function playAnalyzeSound(kind="start"){
   }catch{}
 }
 
+
+function renderIntrabarPrediction(payload, baseResult = latest){
+  const live=payload?.liveCandle;
+  const tag=$("intrabar-live-tag");
+  const current=$("current-candle-direction");
+  const estimate=$("current-candle-estimate");
+  const progress=$("current-candle-progress");
+  const priceNode=$("current-candle-price");
+  const next=$("next-candle-estimate");
+  const nextReason=$("next-candle-reason");
+  const note=$("intrabar-note");
+  if(!live||![live.open,live.close,live.high,live.low].every(v=>Number.isFinite(Number(v)))){
+    if(tag)tag.textContent="SIN VELA EN FORMACIÓN";
+    if(current){current.textContent="DATO NO DISPONIBLE";current.className="wait";}
+    if(estimate)estimate.textContent="—";
+    if(progress)progress.textContent="IQ Option no entregó la vela abierta en esta consulta.";
+    if(priceNode)priceNode.textContent="Precio: —";
+    if(note)note.textContent="No se inventa una estimación: el servidor necesita recibir la vela M1 que todavía está abierta. Las señales de la próxima vela se calculan por separado.";
+    return;
+  }
+  const now=Date.now(),fromAt=Date.parse(live.from),toAt=Date.parse(live.to);
+  const duration=Math.max(1,(toAt-fromAt)/1000);
+  if(!Number.isFinite(fromAt)||!Number.isFinite(toAt)||now<fromAt-1000||now>toAt+3000){
+    if(tag)tag.textContent="VELA DESACTUALIZADA";
+    if(current){current.textContent="ESPERAR";current.className="wait";}
+    if(estimate)estimate.textContent="—";
+    if(progress)progress.textContent="La cotización recibida no corresponde a la vela actual.";
+    return;
+  }
+  const open=Number(live.open),price=Number(live.close),high=Number(live.high),low=Number(live.low);
+  const elapsed=Math.max(0.05,Math.min(1,(now-fromAt)/1000/duration));
+  const remaining=Math.max(0,(toAt-now)/1000);
+  const range=Math.max(high-low,Math.abs(price-open),Number.EPSILON);
+  const recent=(payload.candles||[]).slice(-20).map(c=>Math.max(0,Number(c.high)-Number(c.low))).filter(Number.isFinite);
+  const avgRange=recent.length?recent.reduce((a,b)=>a+b,0)/recent.length:range;
+  const previous=lastIntrabarSample;
+  const dt=previous?Math.max(.5,(now-previous.at)/1000):0;
+  const velocity=previous&&previous.symbol===payload.symbol?(price-previous.price)/dt:0;
+  lastIntrabarSample={at:now,price,symbol:payload.symbol};
+  const rawProjection=price+velocity*remaining*.22;
+  const cap=Math.max(avgRange*.65,Math.abs(price-open)*.5);
+  const projected=price+Math.max(-cap,Math.min(cap,rawProjection-price));
+  const threshold=Math.max(avgRange*.035,Math.abs(open)*0.000001);
+  const projectedDirection=projected-open>threshold?"ALCISTA":projected-open< -threshold?"BAJISTA":"INDECISA";
+  const bodyRatio=Math.abs(price-open)/Math.max(range,Number.EPSILON);
+  const locationRatio=(price-low)/Math.max(range,Number.EPSILON);
+  const agreement=(projectedDirection==="ALCISTA"&&velocity>=0)||(projectedDirection==="BAJISTA"&&velocity<=0);
+  const strength=Math.round(Math.min(95,Math.max(20,bodyRatio*45+Math.abs(locationRatio-.5)*55+(agreement?12:0))));
+  if(tag)tag.textContent="COTIZACIÓN EN VIVO";
+  if(current){current.textContent=price>open?"ALCISTA ↑":price<open?"BAJISTA ↓":"SIN CAMBIO";current.className=price>open?"up":price<open?"down":"wait";}
+  if(priceNode)priceNode.textContent="Precio actual: "+fmt(price);
+  if(estimate){estimate.textContent=projectedDirection==="INDECISA"?"INDECISO · "+fmt(projected):projectedDirection+" · "+fmt(projected);estimate.className=projectedDirection==="ALCISTA"?"up":projectedDirection==="BAJISTA"?"down":"wait";}
+  if(progress)progress.textContent="Transcurrió "+Math.round(elapsed*100)+"% · restan "+Math.ceil(remaining)+" s · fuerza de lectura "+strength+"/100";
+  const nextDirection=baseResult?.signal||baseResult?.preAlert?.direction||null;
+  if(next){next.textContent=nextDirection==="CALL"?"ALCISTA ↑":nextDirection==="PUT"?"BAJISTA ↓":"ESPERAR";next.className=nextDirection==="CALL"?"up":nextDirection==="PUT"?"down":"wait";}
+  if(nextReason)nextReason.textContent=baseResult?.signal?"Sesgo técnico confirmado por filtros sobre velas cerradas.":baseResult?.preAlert?"Candidata temprana; todavía falta confirmación.":"Sin consenso técnico suficiente en las velas cerradas.";
+  if(note)note.textContent="Estimación provisional del cierre actual, extrapolada con el último movimiento recibido. Puede cambiar rápidamente; fuerza de lectura no significa probabilidad de ganar. La próxima vela se evalúa por separado.";
+}
+window.updateIntrabarPrediction=renderIntrabarPrediction;
+
 async function analyzeNow(){
   const market=$("market").value, symbol=$("asset").value, minutes=Number($("minutes").value), timeframe="M1";
   if(!symbol){setStatus("Primero elegí un activo disponible.");return;}
@@ -1017,7 +1078,7 @@ async function analyzeNow(){
     const multiTimeframe=await getMultiTimeframeConfirmation(symbol,market);
     let h1Candles=[];
     try{const h1Response=await fetch("/api/candles?"+new URLSearchParams({symbol,timeframe:"H1",market}),{cache:"no-store"});const h1Payload=await h1Response.json();if(h1Response.ok&&Array.isArray(h1Payload.candles)){const h1At=Date.parse(h1Payload.lastCandleAt||h1Payload.candles.at(-1)?.to);if(Number.isFinite(h1At)&&h1At<=Date.now()&&Date.now()-h1At<7200000)h1Candles=h1Payload.candles;}}catch{}
-    const result=applyTradeGate(evaluateSignal(closes,selectedModes,payload.candles),closes,payload.candles,multiTimeframe);latest=result;renderSignal(result,payload);renderSmartPro(result);
+    const result=applyTradeGate(evaluateSignal(closes,selectedModes,payload.candles),closes,payload.candles,multiTimeframe);latest=result;renderSignal(result,payload);renderSmartPro(result);renderIntrabarPrediction(payload,result);window.startLiveCandleMonitor?.();
      let chartPayload=payload;
      if(timeframe!=="M1"){try{const chartResponse=await fetch("/api/candles?"+new URLSearchParams({symbol,timeframe:"M1",market}),{cache:"no-store"});const m1=await chartResponse.json();if(chartResponse.ok&&Array.isArray(m1.candles)&&m1.candles.length>=30)chartPayload=m1;}catch{}}
      renderMarketTrend(chartPayload.candles);renderMarketSnapshot(chartPayload.candles,h1Candles);drawChart(chartPayload.candles,selectedChartMode);
