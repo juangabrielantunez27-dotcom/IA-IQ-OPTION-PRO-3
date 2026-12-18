@@ -365,16 +365,33 @@ function drawChart(candles, chartMode = selectedChartMode){
     $("candle-count").textContent=values.length+" velas";
   }
 }
+function isOtcAsset(asset){
+  return /(?:\bOTC\b|\(OTC\)|-OTC)$/i.test(String(asset?.name||""));
+}
 function renderAssetOptions(){
   const select=$("asset"), query=($("asset-search").value||"").trim().toLowerCase();
-  const current=select.value;
-  const matches=allAssets.filter(a=>assetMatchesSearch(a.name,query));
+  const current=select.value, session=$("asset-session")?.value||"all";
+  const matches=allAssets.filter(a=>{
+    const otc=isOtcAsset(a);
+    const sessionMatch=session==="all"||(session==="otc"&&otc)||(session==="normal"&&!otc);
+    return sessionMatch&&assetMatchesSearch(a.name,query);
+  }).sort((a,b)=>Number(b.is_open!==false)-Number(a.is_open!==false)||String(a.name).localeCompare(String(b.name)));
   select.innerHTML="";
   if(!matches.length){
-    const option=document.createElement("option");option.value="";option.textContent=query?"No hay coincidencias":"No hay activos disponibles";select.append(option);return;
+    const option=document.createElement("option");option.value="";
+    option.textContent=session==="otc"?"No hay activos OTC disponibles":session==="normal"?"No hay activos normales disponibles":query?"No hay coincidencias":"IQ Option no informó activos";
+    select.append(option);return;
   }
-  matches.forEach(a=>{const option=document.createElement("option");option.value=a.name;option.textContent=getAssetLabel(a.name);select.append(option);});
-  select.value=matches.some(a=>a.name===current)?current:matches[0].name;
+  matches.forEach(a=>{
+    const option=document.createElement("option");
+    option.value=a.name;
+    option.textContent=getAssetLabel(a.name)+(a.is_open===false?" · CERRADO":" · ABIERTO");
+    option.disabled=a.is_open===false;
+    select.append(option);
+  });
+  const preferred=matches.find(a=>a.name===current&&a.is_open!==false)||matches.find(a=>a.is_open!==false);
+  if(preferred)select.value=preferred.name;
+  else {select.selectedIndex=0;setStatus("Los activos encontrados para este filtro están cerrados. Elegí otro mercado o esperá su apertura.");}
 }
 async function loadAssets(){
   const market=$("market").value, select=$("asset"); select.innerHTML='<option value="">Consultando IQ Option...</option>';
@@ -383,9 +400,12 @@ async function loadAssets(){
     const response=await fetch("/api/assets?market="+encodeURIComponent(market),{cache:"no-store"});
     const data=await response.json();
     if(!response.ok)throw new Error(data.error||"No se pudieron cargar los activos.");
-    allAssets=(data.assets||[]).filter(a=>a.is_open!==false);
+    allAssets=(data.assets||[]).filter(a=>a&&typeof a.name==="string");
     renderAssetOptions();
-    setStatus(allAssets.length+" activos disponibles en "+marketLabels[market]+" · Fuente IQ Option.");
+    const openCount=allAssets.filter(a=>a.is_open!==false).length;
+    const otcCount=allAssets.filter(isOtcAsset).length;
+    const normalCount=allAssets.length-otcCount;
+    setStatus(allAssets.length+" activos de IQ Option: "+normalCount+" normales y "+otcCount+" OTC · "+openCount+" abiertos · "+marketLabels[market]+".");
     if(!allAssets.length)throw new Error("IQ Option no informó activos habilitados para este mercado.");
   } catch(error){allAssets=[];select.innerHTML='<option value="">Activos no disponibles</option>';setStatus(error.message);}
 }
@@ -1020,6 +1040,7 @@ document.querySelectorAll("[data-analysis-mode]").forEach(button => {
 });
 $("market").addEventListener("change",()=>{$("asset-search").value="";setRobotMood("analyzing","BUSCANDO MERCADOS");loadAssets();});
 $("asset-search").addEventListener("input",renderAssetOptions);
+$("asset-session")?.addEventListener("change",renderAssetOptions);
 $("voice-toggle").addEventListener("click",()=>{voiceEnabled=!voiceEnabled;$("voice-toggle").textContent=voiceEnabled?"🔊 VOZ ACTIVADA":"🔇 ACTIVAR VOZ";$("voice-toggle").classList.toggle("voice-on",voiceEnabled);if(voiceEnabled)speakRobot("¡Hola, guerrero! Soy tu compañero de análisis. ¡Energía, concentración y estrategia! ¡Vamos a por ello!");else if(currentVoiceAudio){currentVoiceAudio.pause();currentVoiceAudio=null;}});
 $("alerts-toggle")?.addEventListener("click",async()=>{if(!("Notification" in window)){setStatus("Este navegador no admite notificaciones.");return;}if(Notification.permission==="denied"){setStatus("Las notificaciones están bloqueadas en los permisos del navegador.");return;}const permission=Notification.permission==="granted"?"granted":await Notification.requestPermission();browserAlertsEnabled=permission==="granted";$("alerts-toggle").textContent=browserAlertsEnabled?"🔔 ALERTAS ACTIVADAS":"🔕 ACTIVAR ALERTAS";setStatus(browserAlertsEnabled?"Alertas del navegador activadas.":"No se concedió permiso para las alertas.");});
 $("voice-test").addEventListener("click",()=>{if(!voiceEnabled){voiceEnabled=true;$("voice-toggle").textContent="🔊 VOZ ACTIVADA";$("voice-toggle").classList.add("voice-on");}speakRobot("¡Preparado para la batalla del mercado! ¡Concentración total! Recordá: la paciencia y la estrategia van primero. ¡A analizar!");});
