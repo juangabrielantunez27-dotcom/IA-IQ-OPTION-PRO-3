@@ -1,35 +1,31 @@
 const button = document.getElementById("live-toggle");
 const status = document.getElementById("live-status");
-const analyze = document.getElementById("analyze");
 const asset = document.getElementById("asset");
+const market = document.getElementById("market");
 
-if (button && status && analyze && asset) {
-  // Una revisión cada 30 segundos; no abre operaciones ni usa dinero real.
-  const REFRESH_MS = 30_000;
+if (button && status && asset && market) {
+  const REFRESH_MS = 5000;
   let interval = null;
   let active = false;
+  let inFlight = false;
 
-  function updateStatus(message) {
-    status.textContent = message;
-  }
+  function updateStatus(message) { status.textContent = message; }
 
-  function analyzeLatestClosedCandles() {
-    if (!active) return;
-    if (document.hidden) {
-      updateStatus("LECTURA EN PAUSA · volvé a esta pestaña para continuar.");
-      return;
+  async function refreshLiveCandle() {
+    if (!active || inFlight || document.hidden || !asset.value) return;
+    inFlight = true;
+    try {
+      const params = new URLSearchParams({symbol:asset.value,timeframe:"M1",market:market.value});
+      const response = await fetch("/api/candles?"+params,{cache:"no-store"});
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "No se pudo actualizar la vela.");
+      window.updateIntrabarPrediction?.(payload);
+      updateStatus("LECTURA EN VIVO · "+asset.value+" · actualización cada 5 segundos · solo análisis, sin operaciones.");
+    } catch (error) {
+      updateStatus("LECTURA EN VIVO · no se pudo actualizar: "+error.message);
+    } finally {
+      inFlight = false;
     }
-    if (!asset.value) {
-      updateStatus("Esperando que IQ Option cargue un activo...");
-      return;
-    }
-    if (analyze.disabled) {
-      updateStatus("Análisis anterior en curso · esta revisión se omitió.");
-      return;
-    }
-
-    updateStatus("LECTURA EN VIVO · revisando " + asset.value + " con velas M1 cerradas. Próxima revisión en 30 segundos.");
-    analyze.click();
   }
 
   function stop() {
@@ -44,23 +40,22 @@ if (button && status && analyze && asset) {
   }
 
   function start() {
+    if (active) return;
     active = true;
     const label = document.getElementById("live-toggle-label");
     if (label) label.textContent = "■ DETENER LECTURA EN VIVO";
     button.classList.add("live-on");
     button.setAttribute("aria-pressed", "true");
-    analyzeLatestClosedCandles();
-    interval = window.setInterval(analyzeLatestClosedCandles, REFRESH_MS);
+    refreshLiveCandle();
+    interval = window.setInterval(refreshLiveCandle, REFRESH_MS);
   }
 
+  window.startLiveCandleMonitor = start;
+  window.stopLiveCandleMonitor = stop;
   button.addEventListener("click", () => active ? stop() : start());
-
   document.addEventListener("visibilitychange", () => {
     if (!active) return;
-    if (document.hidden) {
-      updateStatus("LECTURA EN PAUSA · pestaña en segundo plano.");
-    } else {
-      analyzeLatestClosedCandles();
-    }
+    if (document.hidden) updateStatus("LECTURA EN PAUSA · pestaña en segundo plano.");
+    else refreshLiveCandle();
   });
 }
