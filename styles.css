@@ -506,3 +506,7 @@ button:not(.analyze-button):disabled{
 .stats-actions button:first-child{box-shadow:0 0 14px rgba(47,255,170,.2),inset 0 1px 0 rgba(255,255,255,.12)}
 .voice-controls button.voice-on{box-shadow:0 0 0 1px rgba(32,185,130,.2),0 0 20px rgba(41,243,154,.32)!important;filter:saturate(1.6) brightness(1.22)}
 @media(prefers-reduced-motion:reduce){button:not(.analyze-button){transition:none}}
+
+/* Selector de temporalidad para el análisis de velas */
+.timeframe-select{width:100%;min-height:48px;padding:0 12px;border:1px solid rgba(75,190,255,.38);border-radius:12px;background:#0b1424;color:#f4f8ff;font:inherit;font-weight:700;outline:none;}
+.timeframe-select:focus{border-color:#32c7ff;box-shadow:0 0 0 3px rgba(50,199,255,.16);}
