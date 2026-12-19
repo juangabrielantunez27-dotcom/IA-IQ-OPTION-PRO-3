@@ -3,6 +3,7 @@ import { analyzeNextCandleScript } from "./script-proxima-vela.js";
 import { analyzeCrtRange } from "./crt-range.js";
 import { analyzeRainbowEma } from "./arcoiris-ema.js";
 import { evaluateIntegratedSignal } from "./integrated-signal.js";
+import { analyzeBigValuePremium } from "./big-value-premium.js";
 import { analyzeAdditionalIntelligence } from "./intelligence.js";
 import { summarizePerformance, assessLossStreak, backtestEmaCross, getSignalExpiry } from "./intelligence-lab.js";
 import { buildUltraIntelligenceReport } from "./ultra-intelligence.js";
@@ -46,7 +47,7 @@ let selectedModes = [...allModeKeys];
 let selectedChartMode = "candles";
 let selectedTimeframe = "M1";
 let lastIntrabarSample = null;
-let integratedStrategyState = {script:null,rainbow:null,crt:null};
+let integratedStrategyState = {script:null,rainbow:null,crt:null,bigValue:null};
 let crtRefreshInterval = null;
 const timeframeSeconds = { S15:15, S30:30, M1:60, M2:120 };
 function getTimeframeSeconds(){ return timeframeSeconds[selectedTimeframe] || 60; }
@@ -1028,6 +1029,18 @@ function playAnalyzeSound(kind="start"){
 }
 
 
+
+function renderBigValuePremium(candles,liveCandle=null){
+  const node=$("big-value-premium-result"),detail=$("big-value-premium-detail");
+  if(!node||!detail)return null;
+  const result=analyzeBigValuePremium(candles||[],liveCandle);
+  node.textContent=result.ready?("VALOR "+result.zone+" · CIERRE "+result.values.close.toFixed(2)):"SIN DATOS";
+  node.className=result.zone==="EXTREMO ALTO"?"down":result.zone==="EXTREMO BAJO"?"up":"wait";
+  detail.textContent=result.ready?("BIG VALUE PREMIUM · O/H/L/C "+[result.values.open,result.values.high,result.values.low,result.values.close].map(v=>v.toFixed(2)).join(" / ")+" · "+result.candleDirection+". "+result.message):result.message;
+  integratedStrategyState.bigValue=result.ready?result:null;
+  return result;
+}
+
 function renderScriptNextCandle(candles){
   const node=$("script-next-candle-result");
   const detail=$("script-next-candle-detail");
@@ -1166,6 +1179,7 @@ function renderIntrabarPrediction(payload){
 }
 window.updateIntrabarPrediction=(payload)=>{
   const liveDirection=renderIntrabarPrediction(payload);
+  renderBigValuePremium(payload?.candles||[],payload?.liveCandle||null);
   const liveStrength=Math.max(Number($("buyer-pressure")?.textContent?.replace("/100","")),Number($("seller-pressure")?.textContent?.replace("/100","")));
   const integrated=evaluateIntegratedSignal({liveDirection,liveStrength,scriptDirection:integratedStrategyState.script?.direction,rainbowAlignment:integratedStrategyState.rainbow?.alignment,rainbowSignal:integratedStrategyState.rainbow?.signal,crtSignal:integratedStrategyState.crt?.signal,crtAttention:integratedStrategyState.crt?.attention,liveValid:!!liveDirection});
   const next=$("next-candle-estimate"),reason=$("next-candle-reason");
@@ -1203,6 +1217,7 @@ async function analyzeNow(){
     try{const h1Response=await fetch("/api/candles?"+new URLSearchParams({symbol,timeframe:"H1",market}),{cache:"no-store"});const h1Payload=await h1Response.json();if(h1Response.ok&&Array.isArray(h1Payload.candles)){const h1At=Date.parse(h1Payload.lastCandleAt||h1Payload.candles.at(-1)?.to);if(Number.isFinite(h1At)&&h1At<=Date.now()&&Date.now()-h1At<7200000)h1Candles=h1Payload.candles;}}catch{}
     const result=applyTradeGate(evaluateSignal(closes,selectedModes,payload.candles),closes,payload.candles,multiTimeframe);
      renderScriptNextCandle(payload.candles);
+     renderBigValuePremium(payload.candles,payload.liveCandle||null);
      await renderArcoirisIndicator(payload.candles,symbol,market,timeframe);
      await renderCrtIndicator(symbol,market);
      if(crtRefreshInterval)clearInterval(crtRefreshInterval);
