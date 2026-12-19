@@ -31,22 +31,15 @@ export function analyzeNextCandleScript(candles) {
   if(closes.length<100 || closes.some(value=>!Number.isFinite(value)||value<=0)) {
     return {direction:null,message:"Faltan velas M1 válidas: se requieren al menos 100 para EMA 100 y el cálculo de bandas."};
   }
-  const currentFast=sma(closes,1);
-  const previousFast=sma(closes.slice(0,-1),1);
-  const currentSlow=sma(closes,34);
-  const previousSlow=sma(closes.slice(0,-1),34);
-  const currentDiff=currentFast-currentSlow;
-  const previousDiff=previousFast-previousSlow;
-  const currentSignal=wma(closes.slice(-34).map((_,i)=> {
-    const end=closes.length-34+i+1;
-    return sma(closes.slice(0,end),1)-sma(closes.slice(0,end),34);
-  }).filter(Number.isFinite),5);
-  const previousDiffSeries=closes.slice(0,-1).map((_,i)=>{
-    const end=i+1;
-    if(end<34)return null;
-    return sma(closes.slice(0,end),1)-sma(closes.slice(0,end),34);
-  }).filter(Number.isFinite);
-  const previousSignal=wma(previousDiffSeries,5);
+  const diffSeries=[];
+  for(let end=34;end<=closes.length;end++){
+    const window=closes.slice(0,end);
+    diffSeries.push(sma(window,1)-sma(window,34));
+  }
+  const currentDiff=diffSeries.at(-1);
+  const previousDiff=diffSeries.at(-2);
+  const currentSignal=wma(diffSeries,5);
+  const previousSignal=wma(diffSeries.slice(0,-1),5);
   const upperMean=sma(closes,20), deviation=stdev(closes,20), baseline=ema(closes,100);
   const upper=upperMean+2.5*deviation, lower=upperMean-2.5*deviation;
   const bullish=currentDiff>currentSignal && previousDiff<=previousSignal;
