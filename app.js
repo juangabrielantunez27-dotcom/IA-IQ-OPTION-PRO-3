@@ -719,8 +719,7 @@ function applyTradeGate(result, closes, candles = [], multiTimeframe = null) {
     if(multiTimeframe?.M30===opposite)quality.notes.push("M30 aporta contexto contrario: extremar cautela.");
   }
   if(candidate&&quality.ready){
-    if(candidate==="CALL"&&quality.trend==="BAJISTA")quality.blockers.push("La tendencia EMA 20/50 está claramente bajista.");
-    if(candidate==="PUT"&&quality.trend==="ALCISTA")quality.blockers.push("La tendencia EMA 20/50 está claramente alcista.");
+    // EMA 20/50 is informational only; it must not block or determine the signal.
     if(candidate==="CALL"&&quality.minusDI>quality.plusDI*1.25)quality.blockers.push("La presión vendedora +DI/-DI contradice con fuerza la compra.");
     if(candidate==="PUT"&&quality.plusDI>quality.minusDI*1.25)quality.blockers.push("La presión compradora +DI/-DI contradice con fuerza la venta.");
   }
