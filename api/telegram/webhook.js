@@ -39,6 +39,18 @@ async function reply(token, chatId, text) {
   return telegram(token, "sendMessage", { chat_id: chatId, text });
 }
 
+// Telegram muestra un emoji aislado en tamaño grande: funciona como flecha visual
+// tipo sticker sin depender de file_id ni de un paquete de stickers externo.
+async function sendSignalReply(token, chatId, result) {
+  const arrow = result.signal === "CALL" ? "⬆️" : result.signal === "PUT" ? "⬇️" : "⏸️";
+  await reply(token, chatId, arrow);
+  await reply(token, chatId, [
+    "📊 IA IQ OPTION PRO 3 · SEÑAL A PEDIDO",
+    formatAnalysis(result),
+    "🔒 Solo análisis: no ejecuta operaciones. El puntaje técnico no es probabilidad ni garantía."
+  ].join("\n\n"));
+}
+
 function parseMarketArgs(tokens, defaultMarket = "turbo-options") {
   const values = [...tokens];
   let minutes = 1;
@@ -231,7 +243,7 @@ export default async function handler(req, res) {
         await telegram(token, "sendMessage", { chat_id: callbackChatId, text: "🔎 Analizando " + asset + " en " + MARKET_LABELS[market] + "…" });
         try {
           const result = await analyzeSymbol(asset, market, minutes);
-          await reply(token, callbackChatId, ["📊 IA IQ OPTION PRO 3 · SEÑAL A PEDIDO", formatAnalysis(result), "Solo análisis. No ejecuta operaciones ni garantiza resultados."].join("\n\n"));
+          await sendSignalReply(token, callbackChatId, result);
         } catch (error) {
           await reply(token, callbackChatId, "⚠️ No puedo analizar " + asset + " ahora.\n" + (error.message || "No hay datos disponibles.") + "\nNo voy a inventar una señal.");
         }
@@ -358,17 +370,14 @@ export default async function handler(req, res) {
       }
       const signals = results.filter((item) => item.signal);
       const unavailable = results.filter((item) => item.error);
-      const report = [
-        "🤖 IA IQ OPTION PRO 3 · RESULTADO",
-        signals.length
-          ? signals.map(formatAnalysis).join("\n\n")
-          : "No hay señales CALL/PUT suficientemente confirmadas en este momento."
-      ];
-      if (unavailable.length) {
-        report.push("⚠️ Sin datos: " + unavailable.map((item) => item.symbol).join(", "));
+      if (signals.length) {
+        for (const result of signals) await sendSignalReply(token, chatId, result);
+      } else {
+        await reply(token, chatId, "⏸️ No hay señales CALL/PUT suficientemente confirmadas en este momento.");
       }
-      report.push("Puntaje técnico no equivale a probabilidad de ganar. No se ejecutaron operaciones.");
-      await reply(token, chatId, report.join("\n\n").slice(0, 3900));
+      if (unavailable.length) {
+        await reply(token, chatId, "⚠️ Sin datos: " + unavailable.map((item) => item.symbol).join(", "));
+      }
       return res.status(200).json({ ok: true });
     }
 
@@ -377,11 +386,7 @@ export default async function handler(req, res) {
       const assetName = normalizeAssetName(symbol || "EUR/USD");
       try {
         const result = await analyzeSymbol(assetName, market, minutes);
-        await reply(token, chatId, [
-          "📊 IA IQ OPTION PRO 3 · SEÑAL A PEDIDO",
-          formatAnalysis(result),
-          "Solo análisis. No ejecuta operaciones ni garantiza resultados."
-        ].join("\n\n"));
+        await sendSignalReply(token, chatId, result);
       } catch (error) {
         await reply(token, chatId, [
           "⚠️ No puedo analizar " + (assetName || "ese activo") + " ahora.",
