@@ -1,4 +1,5 @@
 import { evaluateSignal } from "./engine.js";
+import { analyzeNextCandleScript } from "./script-proxima-vela.js";
 import { analyzeAdditionalIntelligence } from "./intelligence.js";
 import { summarizePerformance, assessLossStreak, backtestEmaCross, getSignalExpiry } from "./intelligence-lab.js";
 import { buildUltraIntelligenceReport } from "./ultra-intelligence.js";
@@ -999,6 +1000,15 @@ function playAnalyzeSound(kind="start"){
 }
 
 
+function renderScriptNextCandle(candles){
+  const node=$("script-next-candle-result");
+  const detail=$("script-next-candle-detail");
+  if(!node||!detail)return;
+  const result=analyzeNextCandleScript(candles||[]);
+  node.textContent=result.direction==="CALL"?"CALL · COMPRA ↑":result.direction==="PUT"?"PUT · VENTA ↓":"SIN CRUCE · ESPERAR";
+  node.className=result.direction==="CALL"?"up":result.direction==="PUT"?"down":"wait";
+  detail.textContent=result.message;
+}
 function renderIntrabarPrediction(payload){
   const live=payload?.liveCandle;
   const tag=$("intrabar-live-tag");
@@ -1116,7 +1126,7 @@ async function analyzeNow(){
      result.preAlert=liveDirection?{direction:liveDirection,status:"LECTURA DIRECTA DE LA VELA M1 EN MOVIMIENTO"}:null;
      result.marketLight=liveDirection?"LECTURA EN VIVO · VELA M1":"SIN VELA M1 VÁLIDA";
      result.confirmations=[...(result.confirmations||[]),"SEÑAL PRINCIPAL: "+(liveDirection?(liveDirection==="CALL"?"ALCISTA ↑ / CALL":"BAJISTA ↓ / PUT"):"sin dirección: falta vela M1 abierta válida")+". EMA y tendencia no deciden esta señal."];
-     latest=result;renderSignal(result,payload);renderSmartPro(result);window.startLiveCandleMonitor?.();
+     latest=result;renderSignal(result,payload);renderSmartPro(result);renderScriptNextCandle(payload.candles);window.startLiveCandleMonitor?.();
      let chartPayload=payload;
      if(timeframe!=="M1"){try{const chartResponse=await fetch("/api/candles?"+new URLSearchParams({symbol,timeframe:"M1",market}),{cache:"no-store"});const m1=await chartResponse.json();if(chartResponse.ok&&Array.isArray(m1.candles)&&m1.candles.length>=30)chartPayload=m1;}catch{}}
      renderMarketTrend(chartPayload.candles);renderMarketSnapshot(chartPayload.candles,h1Candles);drawChart(chartPayload.candles,selectedChartMode);
