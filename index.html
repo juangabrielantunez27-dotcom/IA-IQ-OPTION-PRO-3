@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#080d19" />
-  <meta name="description" content="Robot de análisis técnico para IQ Option." />
+  <meta name="description" content="Marcador de tendencia y mercados de IQ Option." />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="IA IQ PRO 3" />
@@ -15,13 +15,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css" />
-  <link rel="stylesheet" href="./live-monitor.css" />
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
   <div class="app-shell">
-    <header class="topbar"><div class="brand"><div class="brand-logo"><span>IQ</span><i></i></div><div><p class="eyebrow">INTELIGENCIA DE MERCADO</p><h1>IA IQ OPTION <b>PRO 3</b></h1></div></div><div class="online"><i></i><span>ROBOT ACTIVO</span></div></header>
-    <section class="hero hero-immersive"><div class="hero-copy"><span class="eyebrow">CENTRO DE TRADING · IA CORE 3.0</span><h2>Tu androide<br><em>de trading.</em></h2><p>Análisis inteligente · Señales de COMPRA y VENTA · Vos mantenés el control</p></div><div class="android-stage android-stage-full" id="android-stage" aria-label="Androide rey de cuerpo completo con corona dorada, armadura plateada y capa azul"><div class="android-backdrop"></div><div class="android-orbit orbit-one"></div><div class="android-orbit orbit-two"></div><div class="android-particles"><i></i><i></i><i></i><i></i></div><img class="android-hero" src="./android.svg?v=5" alt="Androide rey de cuerpo completo con armadura cromada plateada, corona dorada, capa azul y ojos luminosos" width="360" height="520" /><div class="android-caption"><i></i><span id="android-state">LISTO PARA ANALIZAR</span></div><div class="android-model">IA CORE <b>3.0</b></div></div><div class="android-actions"><button id="analyze" class="analyze-button"><span class="analyze-symbol">✦</span><strong>ANALIZAR</strong><small>AHORA</small><b>➜</b></button><button id="live-toggle" class="live-toggle" type="button" aria-pressed="false"><span id="live-toggle-label" class="live-toggle-label">▶ ACTIVAR LECTURA EN VIVO</span><span class="live-button-data"><span>HORA DE ENTRADA <b id="live-entry-time">—</b></span><span>FUERZA <b id="live-strength">—%</b></span></span></button></div></div></section>
+    <header class="topbar"><div class="brand"><div class="brand-logo"><span>IQ</span><i></i></div><div><p class="eyebrow">INTELIGENCIA DE MERCADO</p><h1>IA IQ OPTION <b>PRO 3</b></h1></div></div><div class="online"><i></i><span>MERCADOS IQ OPTION</span></div></header>
+    <section class="hero hero-immersive" aria-hidden="true"><div class="hero-copy"><span class="eyebrow">CENTRO DE TRADING · IA CORE 3.0</span><h2>Tu androide<br><em>de trading.</em></h2><p>Análisis inteligente · Señales de COMPRA y VENTA · Vos mantenés el control</p></div><div class="android-stage android-stage-full" id="android-stage" aria-label="Androide rey de cuerpo completo con corona dorada, armadura plateada y capa azul"><div class="android-backdrop"></div><div class="android-orbit orbit-one"></div><div class="android-orbit orbit-two"></div><div class="android-particles"><i></i><i></i><i></i><i></i></div><img class="android-hero" src="./android.svg?v=5" alt="Androide rey de cuerpo completo con armadura cromada plateada, corona dorada, capa azul y ojos luminosos" width="360" height="520" /><div class="android-caption"><i></i><span id="android-state">LISTO PARA ANALIZAR</span></div><div class="android-model">IA CORE <b>3.0</b></div></div><div class="android-actions"><button id="analyze" class="analyze-button"><span class="analyze-symbol">✦</span><strong>ANALIZAR</strong><small>AHORA</small><b>➜</b></button><button id="live-toggle" class="live-toggle" type="button" aria-pressed="false"><span id="live-toggle-label" class="live-toggle-label">▶ ACTIVAR LECTURA EN VIVO</span><span class="live-button-data"><span>HORA DE ENTRADA <b id="live-entry-time">—</b></span><span>FUERZA <b id="live-strength">—%</b></span></span></button></div></div></section>
     <section id="signal-card" class="signal-card neutral"><div class="signal-top"><div><span class="eyebrow">RESULTADO DEL ROBOT</span><h3 id="signal-title">EN ESPERA</h3></div><div class="signal-lamp"><i></i><i></i><i></i></div></div><div class="mode-result"><span>MODO ACTIVO</span><b id="result-mode">📈 IMPULSO</b></div><p id="signal-message">Elegí un mercado y un activo. Después tocá “Analizar ahora”.</p><div class="voice-controls"><button id="alerts-toggle" type="button">🔕 ACTIVAR ALERTAS</button><button id="voice-toggle" type="button">🔇 ACTIVAR VOZ</button><button id="voice-test" type="button">▶ PROBAR VOZ</button></div><div id="signal-level" class="signal-level">🟠 A LA ESPERA DEL ANÁLISIS</div><div class="score-wrap"><div><span class="eyebrow">FUERZA DE SEÑAL · NO ES PROBABILIDAD DE GANAR</span><strong id="score">—<small>%</small></strong></div><div class="score-track"><i id="score-bar"></i></div></div><div class="signal-details"><div><span>ACTIVO</span><b id="result-asset">—</b></div><div><span>VENCIMIENTO REAL</span><b id="expiry-result">—</b></div><div><span>HORA DE ENTRADA (ARG)</span><b id="entry-result">—</b><small id="entry-countdown">—</small><small id="entry-status">Esperando señal confirmada</small><small id="signal-validity">SIN SEÑAL</small></div></div></section>
     <section id="signal-tech-report" class="market-snapshot-card" aria-live="polite">
       <div class="section-heading"><div><span class="eyebrow">FICHA DE SEÑAL · PRÓXIMA VELA</span><h3 id="signal-report-heading">Análisis técnico de entrada</h3></div><span id="signal-report-timeframe" class="chart-tag">M1 · 1 MIN</span></div>
@@ -60,7 +58,7 @@
       </div>
     </section>
     <section class="chart-card"><div class="section-heading"><div><span class="eyebrow">MOVIMIENTO DEL PRECIO</span><h3 id="chart-title">Gráfico de velas</h3></div><span id="chart-mode-tag" class="chart-tag">VELAS · M1</span></div><canvas id="price-chart" height="180" aria-label="Gráfico de precios"></canvas><div class="chart-legend"><span><i class="green-dot"></i> Alcista</span><span><i class="red-dot"></i> Bajista</span><span id="candle-count">Sin velas</span></div></section>
-    <section id="trend-card" class="trend-card" aria-live="polite"><div class="trend-heading"><div><span class="eyebrow">DIRECCIÓN DEL MERCADO</span><h3>Tendencia actual</h3></div><span id="trend-tag" class="trend-tag">ESPERANDO DATOS</span></div><div id="trend-value" class="trend-value">—</div><p id="trend-detail" class="trend-detail">Tocá ANALIZAR para identificar si el precio está alcista, bajista o lateral.</p></section>
+    <section id="trend-card" class="trend-card" aria-live="polite"><div class="trend-heading"><div><span class="eyebrow">DIRECCIÓN DEL MERCADO</span><h3>Tendencia actual</h3></div><span id="trend-tag" class="trend-tag">ESPERANDO DATOS</span></div><div id="trend-value" class="trend-value">—</div><p id="trend-detail" class="trend-detail">Elegí un mercado y un activo; después actualizá el marcador para ver la tendencia actual.</p><button id="trend-refresh" class="trend-refresh" type="button">↻ ACTUALIZAR TENDENCIA</button></section>
     <section id="market-snapshot-card" class="market-snapshot-card" aria-live="polite">
       <div class="section-heading"><div><span class="eyebrow">RADAR DE MERCADO · DATOS TÉCNICOS</span><h3>Lectura rápida del mercado</h3></div><span class="chart-tag">TEMPORALIDAD ELEGIDA + H1</span></div>
       <div class="market-snapshot-grid">
@@ -102,7 +100,7 @@
       </div>
       <p class="disclaimer">El índice resume condiciones técnicas observadas; no es una probabilidad de ganar ni predice con certeza la próxima vela.</p>
     </section>
-    <section class="control-card"><div class="section-heading"><div><span class="eyebrow">CONFIGURACIÓN</span><h3>Preparar análisis</h3></div><span class="live-chip"><i></i> IQ OPTION</span></div><div class="account-mode-panel"><label for="account-mode">Cuenta para clasificar tus resultados</label><select id="account-mode"><option value="DEMO" selected>🧪 DEMO · practicar y medir</option><option value="REAL">💰 REAL · registro separado</option></select><p class="mode-note">El análisis siempre consulta cotizaciones del mercado en vivo. Este selector solo separa los resultados que registrás manualmente; no conecta ni opera tu cuenta.</p></div><label for="market">Mercado</label><select id="market"><option value="turbo-options">⚡ Turbo</option><option value="binary-options">💎 Binarias clásicas</option><option value="blitz-options">🚀 Blitz</option></select><label for="asset-session">Tipo de mercado</label><select id="asset-session"><option value="all">Todos los mercados</option><option value="normal">Normal (sin OTC)</option><option value="otc">OTC</option></select><label for="asset">Activo</label><input id="asset-search" type="search" placeholder="🔎 Buscar activo en español: euro, oro, petróleo..." autocomplete="off" aria-label="Buscar activo disponible"><select id="asset"><option value="">Cargando activos de IQ Option...</option></select><div class="two-fields"><div><label for="minutes">Duración deseada</label><div class="minute-input"><input id="minutes" type="number" min="1" max="180" value="1"><span>MIN</span></div></div><div><label for="timeframe">Ventana de análisis</label><select id="timeframe" class="timeframe-select" aria-label="Temporalidad de análisis"><option value="M1" selected>1 minuto · próxima vela M1</option></select></div></div><p id="live-status" class="live-status" aria-live="polite">Lectura automática desactivada · activa para analizar continuamente y preparar la próxima vela M1.</p><p id="status" class="status">Conectando con los instrumentos disponibles de IQ Option...</p><button id="scan-markets" class="scan-button" type="button">🔎 ESCANEAR OPORTUNIDADES <small>REVISAR ACTIVOS ABIERTOS</small></button><p id="scan-status" class="scan-status">El escáner revisa los activos disponibles sin ejecutar operaciones.</p><div id="scan-results" class="scan-results" aria-live="polite"></div></section>
+    <section class="control-card"><div class="section-heading"><div><span class="eyebrow">ACTIVOS DISPONIBLES</span><h3>Mercados de IQ Option</h3></div><span class="live-chip"><i></i> IQ OPTION</span></div><div class="account-mode-panel"><label for="account-mode">Cuenta para clasificar tus resultados</label><select id="account-mode"><option value="DEMO" selected>🧪 DEMO · practicar y medir</option><option value="REAL">💰 REAL · registro separado</option></select><p class="mode-note">El análisis siempre consulta cotizaciones del mercado en vivo. Este selector solo separa los resultados que registrás manualmente; no conecta ni opera tu cuenta.</p></div><label for="market">Mercado</label><select id="market"><option value="turbo-options">⚡ Turbo</option><option value="binary-options">💎 Binarias clásicas</option><option value="blitz-options">🚀 Blitz</option></select><label for="asset-session">Tipo de mercado</label><select id="asset-session"><option value="all">Todos los mercados</option><option value="normal">Normal (sin OTC)</option><option value="otc">OTC</option></select><label for="asset">Activo</label><input id="asset-search" type="search" placeholder="🔎 Buscar activo en español: euro, oro, petróleo..." autocomplete="off" aria-label="Buscar activo disponible"><select id="asset"><option value="">Cargando activos de IQ Option...</option></select><div class="two-fields"><div><label for="minutes">Duración deseada</label><div class="minute-input"><input id="minutes" type="number" min="1" max="180" value="1"><span>MIN</span></div></div><div><label for="timeframe">Ventana de análisis</label><select id="timeframe" class="timeframe-select" aria-label="Temporalidad de análisis"><option value="M1" selected>1 minuto · próxima vela M1</option></select></div></div><p id="live-status" class="live-status" aria-live="polite">Lectura automática desactivada · activa para analizar continuamente y preparar la próxima vela M1.</p><p id="status" class="status">Conectando con los instrumentos disponibles de IQ Option...</p><button id="scan-markets" class="scan-button" type="button">🔎 ESCANEAR OPORTUNIDADES <small>REVISAR ACTIVOS ABIERTOS</small></button><p id="scan-status" class="scan-status">El escáner revisa los activos disponibles sin ejecutar operaciones.</p><div id="scan-results" class="scan-results" aria-live="polite"></div></section>
     <section class="mode-card chart-mode-card" aria-labelledby="chart-mode-heading"><div class="section-heading"><div><span class="eyebrow">ELEGÍ CÓMO VER EL MERCADO</span><h3 id="chart-mode-heading">Método de análisis</h3></div><span class="chart-tag">A TU ELECCIÓN</span></div><div class="mode-grid chart-mode-grid"><button class="mode-option" type="button" data-chart-mode="line" aria-pressed="false"><span class="mode-icon impulse">〰</span><span><b>📈 LÍNEAS</b><small>Analiza los cierres del precio</small></span><i>✓</i></button><button class="mode-option active" type="button" data-chart-mode="candles" aria-pressed="true"><span class="mode-icon reversal">▥</span><span><b>🕯️ VELAS JAPONESAS</b><small>Analiza cuerpos, mechas y rangos</small></span><i>✓</i></button></div><p class="mode-note">Elegí uno. El robot recuerda tu elección y no cambia de método por su cuenta.</p></section>\n    <section class="mode-card" aria-labelledby="mode-heading"><div class="section-heading"><div><span class="eyebrow">TU FORMA DE ANALIZAR</span><h3 id="mode-heading">Estrategias combinadas</h3></div><span class="chart-tag">4 MODOS</span></div><div class="mode-grid"><button class="mode-option active" type="button" data-analysis-mode="impulso" aria-pressed="true"><span class="mode-icon impulse">↗</span><span><b>📈 IMPULSO</b><small>Tras el movimiento</small></span><i>✓</i></button><button class="mode-option active" type="button" data-analysis-mode="reversion" aria-pressed="true"><span class="mode-icon reversal">↩</span><span><b>🔄 REVERSIÓN</b><small>Busca cambios de dirección</small></span><i>✓</i></button><button class="mode-option active" type="button" data-analysis-mode="ruptura" aria-pressed="true"><span class="mode-icon breakout">⇧</span><span><b>📉 RUPTURA</b><small>Salida de rangos y niveles</small></span><i>✓</i></button><button class="mode-option active" type="button" data-analysis-mode="auto" aria-pressed="true"><span class="mode-icon automatic">✦</span><span><b>⚛️ AUTO</b><small>Combina las estrategias</small></span><i>✓</i></button></div><p class="mode-note">Las cuatro estrategias están activas juntas. El robot combina sus lecturas para buscar coincidencias.</p></section>
 
 
@@ -126,7 +124,7 @@
       <p id="auto-radar-status" class="scan-status">Desactivado · no ejecuta operaciones; solo busca y avisa.</p>
     </section>
     <div id="robot-memory" class="robot-memory" hidden aria-hidden="true"></div>
-    <footer><span>✦ IA IQ OPTION PRO 3</span><span>Solo análisis · No ejecuta operaciones · Sin garantías de resultados</span></footer>
+    <footer><span>IQ OPTION · MARCADOR DE TENDENCIA</span><span>Solo lectura de mercado · No ejecuta operaciones</span></footer>
   </div>
   <script>if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}));</script>
   <script>
@@ -134,7 +132,7 @@
       const memory = document.getElementById("robot-memory");
       const shell = document.querySelector(".app-shell");
       if (!memory || !shell) return;
-      const visibleSections = new Set(["intrabar-card", "trend-card"]);
+      const visibleSections = new Set(["trend-card"]);
       shell.querySelectorAll(":scope > section").forEach(section => {
         if (section.classList.contains("hero") || section.classList.contains("control-card")) return;
         if (!visibleSections.has(section.id)) memory.appendChild(section);
@@ -151,6 +149,87 @@
       }
     })();
   </script>
-  <script type="module" src="./app.js"></script><script type="module" src="./live-monitor.js"></script>
+  <script type="module" src="./app.js"></script>
+  <style>
+    .hero,.app-shell>header .online{display:none!important}
+    .app-shell{max-width:620px;margin:0 auto;padding:16px}
+    .topbar{margin-bottom:14px}
+    .control-card{margin-top:12px}
+    .trend-refresh{width:100%;margin-top:14px;padding:14px;border:1px solid #39c9ee;border-radius:12px;background:linear-gradient(120deg,#123e58,#174b70);color:#e9fbff;font-weight:900;letter-spacing:.06em}
+    .trend-refresh:disabled{opacity:.6}
+    #trend-card{margin-top:10px}
+    #status{display:block!important}
+  </style>
+  <script>
+    (() => {
+      const $ = id => document.getElementById(id);
+      const button = $("trend-refresh");
+      const marketNames = {"turbo-options":"TURBO","binary-options":"BINARIAS","blitz-options":"BLITZ"};
+      const ema = (values, period) => {
+        const k = 2 / (period + 1);
+        let value = values[0];
+        for (let i = 1; i < values.length; i++) value = values[i] * k + value * (1 - k);
+        return value;
+      };
+      async function refreshTrend() {
+        const symbol = $("asset")?.value;
+        const market = $("market")?.value;
+        if (!symbol || !market) {
+          $("trend-tag").textContent = "ELEGÍ UN ACTIVO";
+          $("trend-value").textContent = "—";
+          $("trend-detail").textContent = "Primero elegí el mercado y el activo que querés consultar.";
+          return;
+        }
+        button.disabled = true;
+        button.textContent = "CONSULTANDO IQ OPTION…";
+        $("trend-tag").textContent = "LEYENDO VELAS M1";
+        try {
+          const query = new URLSearchParams({symbol, market, timeframe:"M1"});
+          const response = await fetch("/api/candles?" + query.toString(), {cache:"no-store"});
+          const payload = await response.json();
+          if (!response.ok) throw new Error(payload.error || "IQ Option no devolvió cotizaciones.");
+          const candles = (payload.candles || []).filter(c => Number.isFinite(Number(c.close)));
+          if (candles.length < 25) throw new Error("No hay suficientes velas M1 para calcular la tendencia.");
+          const closes = candles.map(c => Number(c.close));
+          const shortEma = ema(closes.slice(-30), 10);
+          const longEma = ema(closes.slice(-30), 20);
+          const last = closes[closes.length - 1];
+          const prior = closes[Math.max(0, closes.length - 6)];
+          const rising = shortEma > longEma && last > shortEma && last > prior;
+          const falling = shortEma < longEma && last < shortEma && last < prior;
+          const label = rising ? "ALCISTA" : falling ? "BAJISTA" : "LATERAL";
+          const card = $("trend-card");
+          card.classList.remove("trend-bull","trend-bear","trend-flat");
+          card.classList.add(rising ? "trend-bull" : falling ? "trend-bear" : "trend-flat");
+          $("trend-value").textContent = label;
+          $("trend-tag").textContent = marketNames[market] + " · M1";
+          $("trend-detail").textContent = label === "ALCISTA"
+            ? "Las últimas velas muestran predominio ascendente en " + symbol + "."
+            : label === "BAJISTA"
+              ? "Las últimas velas muestran predominio descendente en " + symbol + "."
+              : "Las velas no muestran una dirección dominante clara en " + symbol + ".";
+        } catch (error) {
+          $("trend-value").textContent = "SIN DATOS";
+          $("trend-tag").textContent = "NO DISPONIBLE";
+          $("trend-detail").textContent = error.message;
+          $("trend-card").classList.remove("trend-bull","trend-bear","trend-flat");
+        } finally {
+          button.disabled = false;
+          button.textContent = "↻ ACTUALIZAR TENDENCIA";
+        }
+      }
+      button.addEventListener("click", refreshTrend);
+      $("asset")?.addEventListener("change", () => {
+        $("trend-value").textContent = "—";
+        $("trend-tag").textContent = "ACTUALIZAR";
+        $("trend-detail").textContent = "Activo seleccionado: " + $("asset").value + ". Tocá actualizar tendencia.";
+      });
+      $("market")?.addEventListener("change", () => {
+        $("trend-value").textContent = "—";
+        $("trend-tag").textContent = "CARGANDO ACTIVOS";
+        $("trend-detail").textContent = "Esperando los activos del mercado seleccionado.";
+      });
+    })();
+  </script>
 </body>
 </html>
