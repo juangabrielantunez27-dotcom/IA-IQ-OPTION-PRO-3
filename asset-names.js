@@ -33,6 +33,10 @@ function pairLabel(base) {
   return from&&to ? from[0].toUpperCase()+from.slice(1)+"/"+to : null;
 }
 export function getAssetLabel(raw) {
+  // La etiqueta visible conserva exactamente el nombre que entrega IQ Option.
+  return String(raw || "").trim();
+}
+function getLocalizedAssetLabel(raw) {
   const original=String(raw||"").trim();
   const {base,otc}=splitMarketSuffix(original);
   const compact=base.toUpperCase().replace(/[^A-Z0-9]/g,"");
