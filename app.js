@@ -1,5 +1,6 @@
 import { evaluateSignal } from "./engine.js";
 import { analyzeNextCandleScript } from "./script-proxima-vela.js";
+import { analyzeCrtRange } from "./crt-range.js";
 import { analyzeAdditionalIntelligence } from "./intelligence.js";
 import { summarizePerformance, assessLossStreak, backtestEmaCross, getSignalExpiry } from "./intelligence-lab.js";
 import { buildUltraIntelligenceReport } from "./ultra-intelligence.js";
@@ -1009,6 +1010,26 @@ function renderScriptNextCandle(candles){
   node.className=result.direction==="CALL"?"up":result.direction==="PUT"?"down":"wait";
   detail.textContent=result.message;
 }
+async function renderCrtIndicator(symbol,market){
+  const node=$("crt-signal-result"),detail=$("crt-signal-detail"),range=$("crt-range-values");
+  if(!node||!detail||!range)return;
+  node.textContent="CONSULTANDO M15…";node.className="wait";
+  if(/(?:-OTC|\\sOTC|\\(OTC\\))$/i.test(String(symbol||"").trim())){
+    node.textContent="NO APLICA · OTC";detail.textContent="La regla CRT compartida indica usar mercado normal, no OTC.";range.textContent="Caja morada: —";return;
+  }
+  try{
+    const url="/api/candles?"+new URLSearchParams({symbol,timeframe:"M15",market});
+    const response=await fetch(url,{cache:"no-store"}),payload=await response.json();
+    if(!response.ok)throw new Error(payload.error||"No se pudieron obtener velas M15.");
+    const result=analyzeCrtRange(payload.candles||[],payload.liveCandle||null);
+    node.textContent=result.signal==="CALL"?"COMPRA ↑ · CRT":result.signal==="PUT"?"VENTA ↓ · CRT":result.attention==="CALL"?"ATENTO · POSIBLE COMPRA":result.attention==="PUT"?"ATENTO · POSIBLE VENTA":"SIN TRAMPA · ESPERAR";
+    node.className=result.signal==="CALL"||result.attention==="CALL"?"up":result.signal==="PUT"||result.attention==="PUT"?"down":"wait";
+    detail.textContent=result.message;
+    range.textContent=result.range?("CAJA MORADA · TECHO "+Number(result.range.high).toFixed(5)+" · PISO "+Number(result.range.low).toFixed(5)):"Caja morada: esperando dos velas M15 válidas.";
+  }catch(error){
+    node.textContent="CRT SIN DATOS";node.className="wait";detail.textContent=error.message;range.textContent="Caja morada: no disponible.";
+  }
+}
 function renderIntrabarPrediction(payload){
   const live=payload?.liveCandle;
   const tag=$("intrabar-live-tag");
@@ -1126,7 +1147,7 @@ async function analyzeNow(){
      result.preAlert=liveDirection?{direction:liveDirection,status:"LECTURA DIRECTA DE LA VELA M1 EN MOVIMIENTO"}:null;
      result.marketLight=liveDirection?"LECTURA EN VIVO · VELA M1":"SIN VELA M1 VÁLIDA";
      result.confirmations=[...(result.confirmations||[]),"SEÑAL PRINCIPAL: "+(liveDirection?(liveDirection==="CALL"?"ALCISTA ↑ / CALL":"BAJISTA ↓ / PUT"):"sin dirección: falta vela M1 abierta válida")+". EMA y tendencia no deciden esta señal."];
-     latest=result;renderSignal(result,payload);renderSmartPro(result);renderScriptNextCandle(payload.candles);window.startLiveCandleMonitor?.();
+     latest=result;renderSignal(result,payload);renderSmartPro(result);renderScriptNextCandle(payload.candles);void renderCrtIndicator(symbol,market);window.startLiveCandleMonitor?.();
      let chartPayload=payload;
      if(timeframe!=="M1"){try{const chartResponse=await fetch("/api/candles?"+new URLSearchParams({symbol,timeframe:"M1",market}),{cache:"no-store"});const m1=await chartResponse.json();if(chartResponse.ok&&Array.isArray(m1.candles)&&m1.candles.length>=30)chartPayload=m1;}catch{}}
      renderMarketTrend(chartPayload.candles);renderMarketSnapshot(chartPayload.candles,h1Candles);drawChart(chartPayload.candles,selectedChartMode);
