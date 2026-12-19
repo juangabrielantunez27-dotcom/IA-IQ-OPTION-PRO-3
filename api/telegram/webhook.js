@@ -129,11 +129,23 @@ async function analyzeSymbol(symbol, market, requestedMinutes = 1) {
     return diffA - diffB || a - b;
   })[0];
   const actualMinutes = Math.max(1, Math.round((expirationAt - entryAt) / 60_000));
+  const horizon = forecastHorizon(closes, actualMinutes);
+  if (!horizon || horizon.samples < 20) {
+    throw new Error("No hay suficientes ejemplos históricos M1 para estimar ese vencimiento con seriedad. Probá una duración menor.");
+  }
+  analysis.signal = horizon.direction;
+  analysis.opportunity = null;
+  analysis.technicalStrength = horizon.strength;
+  analysis.confirmations = [
+    "Proyección histórica M1 para " + actualMinutes + " minuto(s)",
+    horizon.support + "% de los casos comparables cerraron en esa dirección",
+    "Muestra: " + horizon.samples + " casos históricos; estimación experimental"
+  ];
 
   return {
     symbol: payload.symbol || symbol,
     market: payload.market || market,
-    signal: analysis.signal,
+    signal: horizon.direction,
     analysis,
     technicalStrength: analysis.technicalStrength,
     confirmations: analysis.confirmations,
@@ -142,8 +154,46 @@ async function analyzeSymbol(symbol, market, requestedMinutes = 1) {
     expirationAt,
     requestedMinutes,
     actualMinutes,
+    horizon,
     source: payload.source || "IQ Option"
   };
+}
+
+function forecastHorizon(closes, horizonMinutes) {
+  // Pronóstico experimental por analogía: compara el contexto M1 actual
+  // con contextos pasados y observa el resultado real H velas después.
+  const h = Math.max(1, Math.min(180, Math.round(horizonMinutes)));
+  const feature = (values, end) => {
+    const at = (n) => values[end] / values[end - n] - 1;
+    const returns = [];
+    for (let i = Math.max(1, end - 10); i <= end; i++) returns.push(values[i] / values[i - 1] - 1);
+    const volatility = Math.sqrt(returns.reduce((sum, value) => sum + value * value, 0) / Math.max(1, returns.length));
+    return [at(1), at(3), at(5), at(10), volatility];
+  };
+  if (closes.length < h + 35) return null;
+  const current = feature(closes, closes.length - 1);
+  const samples = [];
+  for (let end = 11; end + h < closes.length; end++) {
+    const past = feature(closes, end);
+    const outcome = closes[end + h] / closes[end] - 1;
+    if (Number.isFinite(outcome) && past.every(Number.isFinite)) samples.push({ past, outcome });
+  }
+  if (samples.length < 20) return null;
+  const scales = current.map((_, j) => {
+    const mean = samples.reduce((sum, item) => sum + item.past[j], 0) / samples.length;
+    const variance = samples.reduce((sum, item) => sum + (item.past[j] - mean) ** 2, 0) / samples.length;
+    return Math.sqrt(variance) || 1e-8;
+  });
+  const nearest = samples.map(item => ({
+    outcome: item.outcome,
+    distance: Math.sqrt(item.past.reduce((sum, value, j) => sum + ((value - current[j]) / scales[j]) ** 2, 0))
+  })).sort((a, b) => a.distance - b.distance).slice(0, Math.min(30, samples.length));
+  const positives = nearest.filter(item => item.outcome > 0).length;
+  const negatives = nearest.filter(item => item.outcome < 0).length;
+  const support = Math.round(100 * Math.max(positives, negatives) / nearest.length);
+  const direction = positives > negatives ? "CALL" : negatives > positives ? "PUT" : null;
+  if (!direction || support < 58) return { direction: null, strength: support, support, samples: nearest.length };
+  return { direction, strength: support, support, samples: nearest.length };
 }
 
 function localTime(value) {
@@ -165,9 +215,9 @@ function formatAnalysis(result) {
   return [
     signalLight + " 📊 " + symbol + " · " + (signal || "SIN SEÑAL"),
     "Mercado: " + (MARKET_LABELS[market] || market.toUpperCase()),
-    "Temporalidad del análisis: M1",
+    "Temporalidad de lectura: M1 · Horizonte: " + (result.actualMinutes || 1) + " min",
     signal ? signalLight + " DIRECCIÓN: " + signal + (signal === "CALL" ? " · COMPRA" : " · VENTA") : "No hay una señal suficientemente confirmada.",
-    "📈 Puntaje técnico: " + technicalStrength + "/100",
+    "📈 Coincidencia histórica: " + technicalStrength + "/100",
     signal ? "ℹ️ Es una puntuación de indicadores, no una probabilidad de ganar." : "🔎 Filtros: " + confirmations.join("; "),
     signal ? "✅ Confirmaciones: " + confirmations.join("; ") : null,
     signal ? "🕒 ENTRADA (Argentina): " + localTime(entryAt) : null,
@@ -334,7 +384,7 @@ export default async function handler(req, res) {
         "/senales — revisar una selección de activos.",
         "",
         "El bot solo analiza cuando lo pedís. No abre, cierra ni modifica operaciones.",
-        "La temporalidad del análisis es M1. El vencimiento se adapta a las opciones reales que informa IQ Option."
+        "La lectura permanece en M1; la estimación se calcula para el vencimiento real disponible. La señal es experimental, no una garantía."
       ].join("\n"));
       return res.status(200).json({ ok: true });
     }
