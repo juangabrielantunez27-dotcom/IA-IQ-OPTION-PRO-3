@@ -56,6 +56,6 @@ export function assetMatchesSearch(raw,query) {
   const q=String(query||"").trim().toLocaleLowerCase("es");
   if(!q)return true;
   const original=String(raw||"").toLocaleLowerCase("es");
-  const label=getAssetLabel(raw).toLocaleLowerCase("es");
+  const label=getLocalizedAssetLabel(raw).toLocaleLowerCase("es");
   return original.includes(q)||label.includes(q);
 }
