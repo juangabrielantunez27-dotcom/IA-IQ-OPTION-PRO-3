@@ -33,7 +33,15 @@
         <div><span>FUERZA VENDEDORA</span><strong id="seller-pressure" class="down">—</strong><small>Presión bajista de la vela actual</small></div>
       </div>
       <p id="intrabar-note" class="intrabar-note">El robot necesita recibir la vela que todavía se está formando. La estimación puede cambiar hasta el cierre.</p>
-      <div class="script-next-candle"><div><span class="eyebrow">INDICADOR ADICIONAL · SCRIPT PRÓXIMA VELA</span><strong id="script-next-candle-result" class="wait">ESPERAR</strong></div><p id="script-next-candle-detail">Esperando velas cerradas para calcular bandas, EMA 100 y cruce de medias.</p></div>
+      <div class="integrated-signal-card" aria-live="polite">
+        <div class="integrated-signal-heading"><span class="eyebrow">MOTOR ÚNICO · CONFLUENCIA M1 + CONTEXTO M15</span><strong id="integrated-signal-result" class="wait">ESPERAR · ANALIZANDO</strong></div>
+        <p id="integrated-signal-detail" class="integrated-signal-detail">Combina presión de la vela M1, SCRIPT PRÓXIMA VELA, ARCOIRIS EMA 6/14/26 y contexto CRT M15. Solo muestra CALL o PUT cuando hay confirmación suficiente.</p>
+        <div hidden aria-hidden="true">
+          <strong id="script-next-candle-result">ESPERAR</strong><p id="script-next-candle-detail"></p>
+          <strong id="crt-signal-result">ESPERAR</strong><p id="crt-range-values"></p><p id="crt-signal-detail"></p>
+          <strong id="arcoiris-signal-result">ESPERAR</strong><p id="arcoiris-ema-values"></p><p id="arcoiris-signal-detail"></p>
+        </div>
+      </div>
     </section>
     <section class="chart-card"><div class="section-heading"><div><span class="eyebrow">MOVIMIENTO DEL PRECIO</span><h3 id="chart-title">Gráfico de velas</h3></div><span id="chart-mode-tag" class="chart-tag">VELAS · M1</span></div><canvas id="price-chart" height="180" aria-label="Gráfico de precios"></canvas><div class="chart-legend"><span><i class="green-dot"></i> Alcista</span><span><i class="red-dot"></i> Bajista</span><span id="candle-count">Sin velas</span></div></section>
     <section id="trend-card" class="trend-card" aria-live="polite"><div class="trend-heading"><div><span class="eyebrow">DIRECCIÓN DEL MERCADO</span><h3>Tendencia actual</h3></div><span id="trend-tag" class="trend-tag">ESPERANDO DATOS</span></div><div id="trend-value" class="trend-value">—</div><p id="trend-detail" class="trend-detail">Tocá ANALIZAR para identificar si el precio está alcista, bajista o lateral.</p></section>
