@@ -33,16 +33,14 @@
         <div><span>FUERZA VENDEDORA</span><strong id="seller-pressure" class="down">—</strong><small>Presión bajista de la vela actual</small></div>
       </div>
       <p id="intrabar-note" class="intrabar-note">El robot necesita recibir la vela que todavía se está formando. La estimación puede cambiar hasta el cierre.</p>
-      <div class="script-next-candle"><div><span class="eyebrow">INDICADOR ADICIONAL · SCRIPT PRÓXIMA VELA</span><strong id="script-next-candle-result" class="wait">ESPERAR</strong></div><p id="script-next-candle-detail">Esperando velas cerradas para calcular bandas, EMA 100 y cruce de medias.</p></div>
-      <div class="crt-indicator-card" aria-live="polite">
-        <div class="crt-indicator-heading"><span class="eyebrow">INDICADOR CRT · RANGO DE VELAS · M15</span><strong id="crt-signal-result" class="wait">ESPERAR · SIN DATOS</strong></div>
-        <p id="crt-range-values" class="crt-range-values">CAJA MORADA · esperando datos M15</p>
-        <p id="crt-signal-detail" class="crt-signal-detail">Detecta barrida de mecha y cierre dentro del rango anterior. ATENTO puede cambiar mientras la vela está abierta.</p>
-      </div>
-      <div class="arcoiris-indicator-card" aria-live="polite">
-        <div class="arcoiris-indicator-heading"><span class="eyebrow">INDICADOR ARCOIRIS · 3 MEDIAS EMA · M1</span><strong id="arcoiris-signal-result" class="wait">ESPERAR · SIN DATOS</strong></div>
-        <p id="arcoiris-ema-values" class="arcoiris-ema-values">EMA 6 AZUL · EMA 14 AMARILLA · EMA 26 ROJA</p>
-        <p id="arcoiris-signal-detail" class="arcoiris-signal-detail">Busca el primer orden completo de las tres medias en velas M1 cerradas.</p>
+      <div class="integrated-signal-card" aria-live="polite">
+        <div class="integrated-signal-heading"><span class="eyebrow">MOTOR ÚNICO · CONFLUENCIA M1 + CONTEXTO M15</span><strong id="integrated-signal-result" class="wait">ESPERAR · ANALIZANDO</strong></div>
+        <p id="integrated-signal-detail" class="integrated-signal-detail">Combina presión de la vela M1, SCRIPT PRÓXIMA VELA, ARCOIRIS EMA 6/14/26 y contexto CRT M15. Solo muestra CALL o PUT cuando hay confirmación suficiente.</p>
+        <div hidden aria-hidden="true">
+          <strong id="script-next-candle-result">ESPERAR</strong><p id="script-next-candle-detail"></p>
+          <strong id="crt-signal-result">ESPERAR</strong><p id="crt-range-values"></p><p id="crt-signal-detail"></p>
+          <strong id="arcoiris-signal-result">ESPERAR</strong><p id="arcoiris-ema-values"></p><p id="arcoiris-signal-detail"></p>
+        </div>
       </div>
     </section>
     <section class="chart-card"><div class="section-heading"><div><span class="eyebrow">MOVIMIENTO DEL PRECIO</span><h3 id="chart-title">Gráfico de velas</h3></div><span id="chart-mode-tag" class="chart-tag">VELAS · M1</span></div><canvas id="price-chart" height="180" aria-label="Gráfico de precios"></canvas><div class="chart-legend"><span><i class="green-dot"></i> Alcista</span><span><i class="red-dot"></i> Bajista</span><span id="candle-count">Sin velas</span></div></section>
