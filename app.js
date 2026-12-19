@@ -1058,7 +1058,7 @@ async function renderCrtIndicator(symbol,market){
   if(!node||!detail||!range)return;
   node.textContent="CONSULTANDO M15…";node.className="wait";
   if(/(?:-OTC|\\sOTC|\\(OTC\\))$/i.test(String(symbol||"").trim())){
-    node.textContent="NO APLICA · OTC";detail.textContent="La regla CRT compartida indica usar mercado normal, no OTC.";range.textContent="Caja morada: —";return;
+    node.textContent="NO APLICA · OTC";detail.textContent="La regla CRT compartida indica usar mercado normal, no OTC.";range.textContent="Caja morada: —";integratedStrategyState.crt=null;return null;
   }
   try{
     const url="/api/candles?"+new URLSearchParams({symbol,timeframe:"M15",market});
