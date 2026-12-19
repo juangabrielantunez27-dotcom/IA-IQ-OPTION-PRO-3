@@ -251,12 +251,14 @@ function renderSignal(result, payload){
   const signalLevel=$("signal-level");
   signalLevel.classList.remove("light-green","light-yellow","light-red");
   signalLevel.classList.add((result.marketLight||"").startsWith("VERDE")?"light-green":(result.marketLight||"").startsWith("ROJO")?"light-red":"light-yellow");
-  signalLevel.textContent=result.liveSignal?(signal?"LECTURA DIRECTA DE VELA M1 · "+(signal==="CALL"?"PRESIÓN COMPRADORA":"PRESIÓN VENDEDORA"):"SIN VELA M1 VÁLIDA"):((result.marketLight||"AMARILLO · ESPERAR CONFIRMACIÓN")+" · "+(signal?"PUNTAJE "+result.tradeScore+"/6":opportunityOnly?"PREALERTA "+(direction==="CALL"?"COMPRA":"VENTA")+" · "+result.tradeScore+"/6":Number.isInteger(result.tradeScore)?"COMPRA "+(result.tradeScores?.CALL??0)+"/6 · VENTA "+(result.tradeScores?.PUT??0)+"/6":"SIN DIRECCIÓN CLARA"));
-  $("signal-title").textContent=signal?(signal==="CALL"?"PRÓXIMA M1: ALCISTA ↑":"PRÓXIMA M1: BAJISTA ↓"):opportunityOnly?("POSIBLE "+(direction==="CALL"?"ALCISTA ↑":"BAJISTA ↓")+" · SIN CONFIRMAR"):"ESPERAR · SIN DIRECCIÓN CLARA";
+  signalLevel.textContent=result.integratedSignal?(signal?"MOTOR ÚNICO · "+result.integratedSignal.status:"M1 VÁLIDA · FALTA CONFLUENCIA"):result.liveSignal?(signal?"LECTURA DIRECTA DE VELA M1 · "+(signal==="CALL"?"PRESIÓN COMPRADORA":"PRESIÓN VENDEDORA"):"SIN VELA M1 VÁLIDA"):((result.marketLight||"AMARILLO · ESPERAR CONFIRMACIÓN")+" · "+(signal?"PUNTAJE "+result.tradeScore+"/6":opportunityOnly?"PREALERTA "+(direction==="CALL"?"COMPRA":"VENTA")+" · "+result.tradeScore+"/6":Number.isInteger(result.tradeScore)?"COMPRA "+(result.tradeScores?.CALL??0)+"/6 · VENTA "+(result.tradeScores?.PUT??0)+"/6":"SIN DIRECCIÓN CLARA"));
+  $("signal-title").textContent=signal?(signal==="CALL"?"PRÓXIMA M1: ALCISTA ↑":"PRÓXIMA M1: BAJISTA ↓"):opportunityOnly?("POSIBLE "+(direction==="CALL"?"ALCISTA ↑":"BAJISTA ↓")+" · SIN CONFIRMAR"):(result.integratedSignal?"ESPERAR · SIN CONFLUENCIA":"ESPERAR · SIN DIRECCIÓN CLARA");
   $("signal-message").textContent=signal
     ? (signal==="CALL"?"🟢 PRÓXIMA VELA M1: ALCISTA ↑. ":"🔴 PRÓXIMA VELA M1: BAJISTA ↓. ")+(result.integratedSignal?.reason||"La señal reúne confirmaciones técnicas internas. Es una estimación, no una certeza.")
     : opportunityOnly
       ? (result.preAlert?.status||"Candidata detectada; todavía no está confirmada.")+". "+(result.qualityGate?.blockers?.length?"Protección: "+result.qualityGate.blockers[0]:"La dirección coincide con los filtros iniciales, pero falta validación final.")+" No es una orden de entrada."
+      : result.integratedSignal
+        ? "🟠 "+result.integratedSignal.reason
       : Number.isInteger(result.tradeScore)
         ? "🟠 COMPRA "+(result.tradeScores?.CALL??0)+"/6 · VENTA "+(result.tradeScores?.PUT??0)+"/6. "+(result.qualityGate?.blockers?.length ? "Control de calidad: "+result.qualityGate.blockers[0]+" " : "Se necesita dirección clara, al menos 3/6 y ventaja mínima de un punto. ")+"Sin entrada por ahora."
         : "🟠 El mercado está mezclado o sin una dirección clara. No se fuerza una señal.";
