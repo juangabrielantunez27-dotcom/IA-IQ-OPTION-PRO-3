@@ -55,7 +55,7 @@ function parseMarketArgs(tokens, defaultMarket = "turbo-options") {
   const values = [...tokens];
   let minutes = 1;
   const lastValue = String(values.at(-1) || "");
-  if (/^\\d+$/.test(lastValue)) minutes = Math.min(180, Math.max(1, Number(values.pop())));
+  if (/^\d+$/.test(lastValue)) minutes = Math.min(180, Math.max(1, Number(values.pop())));
   const last = String(values.at(-1) || "").toLowerCase();
   const market = MARKET_ALIASES[last] || defaultMarket;
   if (MARKET_ALIASES[last]) values.pop();
