@@ -44,6 +44,7 @@ let selectedModes = [...allModeKeys];
 let selectedChartMode = "candles";
 let selectedTimeframe = "M1";
 let lastIntrabarSample = null;
+let crtRefreshInterval = null;
 const timeframeSeconds = { S15:15, S30:30, M1:60, M2:120 };
 function getTimeframeSeconds(){ return timeframeSeconds[selectedTimeframe] || 60; }
 function getTimeframeLabel(){ return ({S15:"15 segundos",S30:"30 segundos",M1:"1 minuto",M2:"2 minutos"})[selectedTimeframe] || "1 minuto"; }
@@ -1147,7 +1148,7 @@ async function analyzeNow(){
      result.preAlert=liveDirection?{direction:liveDirection,status:"LECTURA DIRECTA DE LA VELA M1 EN MOVIMIENTO"}:null;
      result.marketLight=liveDirection?"LECTURA EN VIVO · VELA M1":"SIN VELA M1 VÁLIDA";
      result.confirmations=[...(result.confirmations||[]),"SEÑAL PRINCIPAL: "+(liveDirection?(liveDirection==="CALL"?"ALCISTA ↑ / CALL":"BAJISTA ↓ / PUT"):"sin dirección: falta vela M1 abierta válida")+". EMA y tendencia no deciden esta señal."];
-     latest=result;renderSignal(result,payload);renderSmartPro(result);renderScriptNextCandle(payload.candles);void renderCrtIndicator(symbol,market);window.startLiveCandleMonitor?.();
+     latest=result;renderSignal(result,payload);renderSmartPro(result);renderScriptNextCandle(payload.candles);if(crtRefreshInterval)clearInterval(crtRefreshInterval);void renderCrtIndicator(symbol,market);crtRefreshInterval=setInterval(()=>void renderCrtIndicator(symbol,market),15000);window.startLiveCandleMonitor?.();
      let chartPayload=payload;
      if(timeframe!=="M1"){try{const chartResponse=await fetch("/api/candles?"+new URLSearchParams({symbol,timeframe:"M1",market}),{cache:"no-store"});const m1=await chartResponse.json();if(chartResponse.ok&&Array.isArray(m1.candles)&&m1.candles.length>=30)chartPayload=m1;}catch{}}
      renderMarketTrend(chartPayload.candles);renderMarketSnapshot(chartPayload.candles,h1Candles);drawChart(chartPayload.candles,selectedChartMode);
