@@ -379,6 +379,27 @@ function drawChart(candles, chartMode = selectedChartMode){
     values.forEach((c,i)=>{const open=Number(c.open??c.close),close=Number(c.close),high=Number(c.high??Math.max(open,close)),low=Number(c.low??Math.min(open,close));const x=pad+i*step+step/2;const up=close>=open;ctx.strokeStyle=up?"#29f39a":"#ff526d";ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(x,y(high));ctx.lineTo(x,y(low));ctx.stroke();const top=Math.min(y(open),y(close));const h=Math.max(2,Math.abs(y(open)-y(close)));ctx.fillRect(x-body/2,top,body,h);});
     $("candle-count").textContent=values.length+" velas";
   }
+  // Arcoiris overlay: EMA 6 azul, EMA 14 amarilla y EMA 26 roja.
+  const closes=candles.map(c=>Number(c.close));
+  const ema=(period)=>{
+    if(closes.length<period)return [];
+    const alpha=2/(period+1),series=Array(closes.length).fill(null);
+    let seed=0;for(let i=0;i<period;i++)seed+=closes[i];
+    series[period-1]=seed/period;
+    for(let i=period;i<closes.length;i++)series[i]=closes[i]*alpha+series[i-1]*(1-alpha);
+    return series;
+  };
+  const from=Math.max(0,candles.length-42);
+  [[6,"#3D8BFF",2],[14,"#FFD23D",2],[26,"#FF4D6D",2]].forEach(([period,color,width])=>{
+    const series=ema(period);if(!series.length)return;
+    ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();let started=false;
+    for(let i=from;i<candles.length;i++){
+      const v=series[i];if(!Number.isFinite(v))continue;
+      const x=pad+(i-from)*step+step/2;
+      if(!started){ctx.moveTo(x,y(v));started=true;}else ctx.lineTo(x,y(v));
+    }
+    if(started)ctx.stroke();
+  });
 }
 function isOtcAsset(asset){
   return /(?:\bOTC\b|\(OTC\)|-OTC)$/i.test(String(asset?.name||""));
