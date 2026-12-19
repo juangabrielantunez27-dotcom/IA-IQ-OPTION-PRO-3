@@ -328,6 +328,7 @@ export default async function handler(req, res) {
         "/senal EUR/USD blitz 1 — mercado Blitz.",
         "Podés pedir entre 1 y 180 minutos; si no existe exacto, elige el vencimiento disponible más cercano y te informa cuánto dura.",
         "/activos — lista de activos Turbo disponibles.",
+        "/activos todos — lista todos los activos de Binarias, Turbo y Blitz.",
         "/activos binary — activos de binarias clásicas.",
         "/activos blitz — activos Blitz.",
         "/senales — revisar una selección de activos.",
@@ -339,23 +340,28 @@ export default async function handler(req, res) {
     }
 
     if (command === "/activos") {
-      const { market } = parseMarketArgs(parts.slice(1), "turbo-options");
+      const requested = String(parts[1] || "turbo").toLowerCase();
+      const markets = ["todos", "all"].includes(requested)
+        ? ["binary-options", "turbo-options", "blitz-options"]
+        : [parseMarketArgs(parts.slice(1), "turbo-options").market];
       try {
-        const assets = await getAssets(market);
-        const names = assets.filter((asset) => asset.is_open !== false).map((asset) => "• " + asset.name);
-        const chunks = [];
-        let current = "📋 ACTIVOS IQ OPTION · " + MARKET_LABELS[market] + " (" + names.length + ")\n";
-        for (const name of names) {
-          if ((current + "\n" + name).length > 3800) {
-            chunks.push(current);
-            current = "📋 CONTINUACIÓN\n";
+        for (const market of markets) {
+          const assets = await getAssets(market);
+          const names = assets.filter((asset) => asset.is_open !== false).map((asset) => "• " + asset.name);
+          const chunks = [];
+          let current = "📋 ACTIVOS IQ OPTION · " + MARKET_LABELS[market] + " (" + names.length + ")\\n";
+          for (const name of names) {
+            if ((current + "\\n" + name).length > 3800) {
+              chunks.push(current);
+              current = "📋 CONTINUACIÓN · " + MARKET_LABELS[market] + "\\n";
+            }
+            current += "\\n" + name;
           }
-          current += "\n" + name;
+          chunks.push(current);
+          for (const chunk of chunks) await reply(token, chatId, chunk);
         }
-        chunks.push(current);
-        for (const chunk of chunks) await reply(token, chatId, chunk);
       } catch (error) {
-        await reply(token, chatId, "⚠️ No pude obtener los activos de IQ Option. " + (error.message || ""));
+        await reply(token, chatId, "⚠️ No pude obtener todos los activos de IQ Option. " + (error.message || ""));
       }
       return res.status(200).json({ ok: true });
     }
