@@ -1,4 +1,4 @@
-import { evaluateSignal } from "./engine.js";
+import { evaluateSignal, calculateRSI } from "./engine.js";
 import { analyzeNextCandleScript } from "./script-proxima-vela.js";
 import { analyzeCrtRange } from "./crt-range.js";
 import { analyzeRainbowEma } from "./arcoiris-ema.js";
@@ -259,6 +259,56 @@ async function speakRobot(message){
     }
   }
 }
+function emaSeries(values,period){
+  if(!Array.isArray(values)||values.length<period)return [];
+  const out=new Array(values.length).fill(null);
+  let value=values.slice(0,period).reduce((a,b)=>a+b,0)/period;
+  out[period-1]=value;
+  const alpha=2/(period+1);
+  for(let i=period;i<values.length;i++){value+=(values[i]-value)*alpha;out[i]=value;}
+  return out;
+}
+function renderTechnicalSignalReport(result,payload,entryAt){
+  const put=(id,value)=>{const node=$(id);if(node)node.textContent=value;};
+  const candles=(payload?.candles||[]).filter(c=>[c.open,c.high,c.low,c.close].every(v=>Number.isFinite(Number(v))));
+  const closes=candles.map(c=>Number(c.close));
+  const price=Number(payload?.liveCandle?.close??closes.at(-1));
+  const digits=price>=100?3:5;
+  const fmtLevel=v=>Number.isFinite(v)?v.toFixed(digits):"—";
+  const rsi=closes.length>=15?calculateRSI(closes,14):null;
+  const macdFast=emaSeries(closes,12),macdSlow=emaSeries(closes,26);
+  const macdLine=closes.map((_,i)=>macdFast[i]===null||macdSlow[i]===null?null:macdFast[i]-macdSlow[i]);
+  const usableMacd=macdLine.filter(Number.isFinite);
+  const signalLine=emaSeries(usableMacd,9);
+  const macd=usableMacd.length&&signalLine.length?usableMacd.at(-1):null;
+  const hist=macd!==null?macd-signalLine.at(-1):null;
+  const highs=candles.slice(-30).map(c=>Number(c.high)).filter(Number.isFinite);
+  const lows=candles.slice(-30).map(c=>Number(c.low)).filter(Number.isFinite);
+  const below=lows.filter(v=>v<=price),above=highs.filter(v=>v>=price);
+  const support=below.length?Math.max(...below):(lows.length?Math.min(...lows):null);
+  const resistance=above.length?Math.min(...above):(highs.length?Math.max(...highs):null);
+  const direction=result?.signal;
+  put("report-direction",direction==="CALL"?"CALL ↑ · ALCISTA":direction==="PUT"?"PUT ↓ · BAJISTA":"SIN SEÑAL VÁLIDA");
+  put("report-entry",entryAt?new Date(entryAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"America/Argentina/Buenos_Aires"}):"—");
+  put("report-expiry",entryAt?new Date(entryAt+60000).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"America/Argentina/Buenos_Aires"})+" · 1 MIN":"1 MINUTO");
+  const score=Number.isFinite(result?.integratedSignal?.strength)?result.integratedSignal.strength:result?.technicalStrength;
+  put("report-confidence",Number.isFinite(score)?Math.round(score)+"/100":"—");
+  put("report-rsi",Number.isFinite(rsi)?rsi.toFixed(1)+(rsi>=70?" · sobrecompra":rsi<=30?" · sobreventa":" · neutral"): "—");
+  put("report-macd",hist===null?"—":(hist>=0?"Histograma positivo · sesgo alcista":"Histograma negativo · sesgo bajista")+" ("+hist.toFixed(digits)+")");
+  put("report-support",fmtLevel(support));
+  put("report-resistance",fmtLevel(resistance));
+  let explanation="No hay datos suficientes para calcular RSI, MACD y niveles.";
+  if(Number.isFinite(rsi)&&hist!==null){
+    const macdText=hist>0?"histograma MACD positivo":hist<0?"histograma MACD negativo":"histograma MACD neutro";
+    const rsiText=rsi>=70?"RSI en sobrecompra":rsi<=30?"RSI en sobreventa":"RSI en zona neutral";
+    const levelText=Number.isFinite(support)&&Number.isFinite(resistance)
+      ?" Precio "+fmtLevel(price)+"; soporte "+fmtLevel(support)+" y resistencia "+fmtLevel(resistance)+".":"";
+    const reason=result?.integratedSignal?.reason||"La dirección se estima con la presión de la vela M1 y las lecturas técnicas.";
+    explanation=reason+" "+rsiText+" ("+rsi.toFixed(1)+") y "+macdText+"."+levelText;
+  }
+  put("report-explanation",explanation);
+  put("signal-report-timeframe","M1 · 1 MIN");
+}
 function renderSignal(result, payload){
   const card=$("signal-card"); card.classList.remove("call","put","neutral");
   const analyzeButton=$("analyze");
@@ -291,7 +341,9 @@ function renderSignal(result, payload){
   const requested=Math.min(180,Math.max(1,Number($("minutes").value)||1));
   const now=Date.now();
   const candleMs=60000;
-  const entryAt=signal?Math.ceil(now/candleMs)*candleMs:null;
+  const liveCloseAt=Date.parse(payload?.liveCandle?.to);
+  const entryAt=signal?(Number.isFinite(liveCloseAt)&&liveCloseAt>now-3000?liveCloseAt:Math.ceil(now/candleMs)*candleMs):null;
+  renderTechnicalSignalReport(result,payload,entryAt);
   const candidates=entryAt?[...(payload.expirations||[]).map(x=>Number(x)*1000).filter(x=>Number.isFinite(x)&&x>entryAt),...(payload.expirationSizesSeconds||[]).map(Number).filter(x=>Number.isInteger(x)&&x>0).map(x=>entryAt+x*1000)]:[];
   const unique=[...new Set(candidates)];
   const expiry=unique.sort((a,b)=>Math.abs(a-entryAt-requested*60000)-Math.abs(b-entryAt-requested*60000))[0];
