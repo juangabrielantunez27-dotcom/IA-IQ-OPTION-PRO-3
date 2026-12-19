@@ -245,10 +245,10 @@ function renderSignal(result, payload){
   const signalLevel=$("signal-level");
   signalLevel.classList.remove("light-green","light-yellow","light-red");
   signalLevel.classList.add((result.marketLight||"").startsWith("VERDE")?"light-green":(result.marketLight||"").startsWith("ROJO")?"light-red":"light-yellow");
-  signalLevel.textContent=(result.marketLight||"AMARILLO · ESPERAR CONFIRMACIÓN")+" · "+(signal?"PUNTAJE "+result.tradeScore+"/6":opportunityOnly?"PREALERTA "+(direction==="CALL"?"COMPRA":"VENTA")+" · "+result.tradeScore+"/6":Number.isInteger(result.tradeScore)?"COMPRA "+(result.tradeScores?.CALL??0)+"/6 · VENTA "+(result.tradeScores?.PUT??0)+"/6":"SIN DIRECCIÓN CLARA");
+  signalLevel.textContent=result.liveSignal?(signal?"LECTURA DIRECTA DE VELA M1 · "+(signal==="CALL"?"PRESIÓN COMPRADORA":"PRESIÓN VENDEDORA"):"SIN VELA M1 VÁLIDA"):((result.marketLight||"AMARILLO · ESPERAR CONFIRMACIÓN")+" · "+(signal?"PUNTAJE "+result.tradeScore+"/6":opportunityOnly?"PREALERTA "+(direction==="CALL"?"COMPRA":"VENTA")+" · "+result.tradeScore+"/6":Number.isInteger(result.tradeScore)?"COMPRA "+(result.tradeScores?.CALL??0)+"/6 · VENTA "+(result.tradeScores?.PUT??0)+"/6":"SIN DIRECCIÓN CLARA"));
   $("signal-title").textContent=signal?(signal==="CALL"?"PRÓXIMA M1: ALCISTA ↑":"PRÓXIMA M1: BAJISTA ↓"):opportunityOnly?("POSIBLE "+(direction==="CALL"?"ALCISTA ↑":"BAJISTA ↓")+" · SIN CONFIRMAR"):"ESPERAR · SIN DIRECCIÓN CLARA";
   $("signal-message").textContent=signal
-    ? (signal==="CALL"?"🟢 PRÓXIMA VELA M1: ALCISTA ↑. ":"🔴 PRÓXIMA VELA M1: BAJISTA ↓. ")+"Dirección estimada por "+result.tradeScore+"/6 condiciones confirmadas en velas cerradas. Es una previsión, no una certeza; verificá que la señal siga vigente."
+    ? (signal==="CALL"?"🟢 PRÓXIMA VELA M1: ALCISTA ↑. ":"🔴 PRÓXIMA VELA M1: BAJISTA ↓. ")+(result.liveSignal?"Dirección basada únicamente en la vela M1 en movimiento: cuerpo, ubicación del precio, mechas y velocidad. La tendencia y las EMA no deciden esta señal. Es una estimación, no una certeza.":"Dirección estimada por "+result.tradeScore+"/6 condiciones confirmadas en velas cerradas. Es una previsión, no una certeza; verificá que la señal siga vigente.")
     : opportunityOnly
       ? (result.preAlert?.status||"Candidata detectada; todavía no está confirmada.")+". "+(result.qualityGate?.blockers?.length?"Protección: "+result.qualityGate.blockers[0]:"La dirección coincide con los filtros iniciales, pero falta validación final.")+" No es una orden de entrada."
       : Number.isInteger(result.tradeScore)
@@ -328,7 +328,7 @@ function updateDualEngine(result){
   $("engine-speed-note").textContent=pre?"Detectó una candidata; todavía no equivale a una entrada.":"No fuerza una dirección cuando el mercado está mezclado.";
   precision.textContent=signal?(signal==="CALL"?"COMPRA VALIDADA":"VENTA VALIDADA"):"NO CONFIRMADA";
   precision.classList.toggle("ready",!!signal);
-  $("engine-precision-note").textContent=signal?"Coincidencia de filtros técnicos y temporalidades.":"Exige confirmaciones adicionales antes de habilitar una señal.";
+  $("engine-precision-note").textContent=result.liveSignal?(signal?"La dirección principal viene de la vela M1 en movimiento; EMA y tendencia son solo contexto.":"No hay una vela M1 válida para estimar dirección."):(signal?"Coincidencia de filtros técnicos y temporalidades.":"Exige confirmaciones adicionales antes de habilitar una señal.");
   const blocked=!!pre&&(quality.blockers?.length>0||trap.blocked);
   protection.textContent=blocked?"RIESGO DETECTADO":signal?"CONTROLES OK":"VIGILANDO";
   protection.classList.toggle("blocked",blocked);
@@ -337,7 +337,7 @@ function updateDualEngine(result){
   $("volatility-adx").textContent=Number.isFinite(Number(quality.adx))?Number(quality.adx).toFixed(1):"—";
   $("volatility-atr").textContent=Number.isFinite(Number(quality.atrPct))?Number(quality.atrPct).toFixed(3)+"%":"—";
   const reasons=(result.confirmations||[]).filter(x=>/FILTRO DIRECCIONAL|CONFIRMACIÓN MULTITEMPORAL|CONTROL DE RIESGO|RÉGIMEN|ADX/i.test(x)).slice(0,5);
-  $("signal-explanation").textContent=(signal?"RESULTADO: "+(signal==="CALL"?"COMPRA":"VENTA")+" confirmada.":pre?"CANDIDATA: "+(pre.direction==="CALL"?"COMPRA":"VENTA")+" detectada, pero todavía no está habilitada.":"RESULTADO: ESPERAR; no hay una dirección suficientemente confirmada.")+"\\n"+(reasons.length?reasons.map(x=>"• "+x).join("\\n"):"• Se necesitan datos cerrados y confirmaciones válidas.");
+  $("signal-explanation").textContent=result.liveSignal?(signal?"RESULTADO PRINCIPAL: "+(signal==="CALL"?"ALCISTA ↑ / CALL":"BAJISTA ↓ / PUT")+". Lectura directa de la vela M1 en movimiento; el marcador de tendencia no participa.":"RESULTADO: ESPERAR porque no llegó una vela M1 abierta y válida.")+"\\n• EMA, RSI y tendencia quedan como información secundaria.":(signal?"RESULTADO: "+(signal==="CALL"?"COMPRA":"VENTA")+" confirmada.":pre?"CANDIDATA: "+(pre.direction==="CALL"?"COMPRA":"VENTA")+" detectada, pero todavía no está habilitada.":"RESULTADO: ESPERAR; no hay una dirección suficientemente confirmada.")+"\\n"+(reasons.length?reasons.map(x=>"• "+x).join("\\n"):"• Se necesitan datos cerrados y confirmaciones válidas.");
 }
 function toggleAutoRadar(){
   const button=$("auto-radar-toggle"),status=$("auto-radar-status");
@@ -1025,7 +1025,7 @@ function renderIntrabarPrediction(payload){
     if(sellers)sellers.textContent="—";
     showWait("Sin vela abierta: no se puede confirmar la presión compradora o vendedora.");
     if(note)note.textContent="No se inventa una estimación. Se necesita recibir la vela M1 que todavía está abierta.";
-    return;
+    return null;
   }
   const now=Date.now(),fromAt=Date.parse(live.from),toAt=Date.parse(live.to);
   const duration=Math.max(1,(toAt-fromAt)/1000);
@@ -1037,7 +1037,7 @@ function renderIntrabarPrediction(payload){
     if(buyers)buyers.textContent="—";
     if(sellers)sellers.textContent="—";
     showWait("Cotización desactualizada: esperando datos actuales.");
-    return;
+    return null;
   }
   const open=Number(live.open),price=Number(live.close),high=Number(live.high),low=Number(live.low);
   const elapsed=Math.max(0.05,Math.min(1,(now-fromAt)/1000/duration));
@@ -1084,6 +1084,7 @@ function renderIntrabarPrediction(payload){
   if(next){next.textContent=label;next.className=liveDirection==="CALL"?"up":"down";next.setAttribute("aria-label","Próxima vela estimada "+label.toLowerCase()+" según la lectura de la vela M1 en movimiento");}
   if(nextReason)nextReason.textContent="Lectura directa de la vela en movimiento: "+(liveDirection==="CALL"?"presión compradora ":"presión vendedora ")+forceStrength+"/100"+(velocityReady?" · velocidad incluida.":" · primera lectura; se actualizará con la próxima cotización.");
   if(note)note.textContent="La próxima vela se estima directamente con la vela M1 abierta: cuerpo, posición del precio, mechas y velocidad cuando hay más de una cotización. La flecha puede cambiar mientras la vela se mueve; es una estimación, no una garantía.";
+  return liveDirection;
 }
 window.updateIntrabarPrediction=renderIntrabarPrediction;
 
@@ -1106,7 +1107,16 @@ async function analyzeNow(){
     const multiTimeframe=await getMultiTimeframeConfirmation(symbol,market);
     let h1Candles=[];
     try{const h1Response=await fetch("/api/candles?"+new URLSearchParams({symbol,timeframe:"H1",market}),{cache:"no-store"});const h1Payload=await h1Response.json();if(h1Response.ok&&Array.isArray(h1Payload.candles)){const h1At=Date.parse(h1Payload.lastCandleAt||h1Payload.candles.at(-1)?.to);if(Number.isFinite(h1At)&&h1At<=Date.now()&&Date.now()-h1At<7200000)h1Candles=h1Payload.candles;}}catch{}
-    const result=applyTradeGate(evaluateSignal(closes,selectedModes,payload.candles),closes,payload.candles,multiTimeframe);latest=result;renderSignal(result,payload);renderSmartPro(result);renderIntrabarPrediction(payload,result);window.startLiveCandleMonitor?.();
+    const result=applyTradeGate(evaluateSignal(closes,selectedModes,payload.candles),closes,payload.candles,multiTimeframe);
+     // La señal principal se toma de la vela M1 abierta; los filtros de tendencia/EMA no la eligen.
+     const liveDirection=renderIntrabarPrediction(payload);
+     result.liveSignal=true;
+     result.signal=liveDirection;
+     result.tradeDirection=liveDirection;
+     result.preAlert=liveDirection?{direction:liveDirection,status:"LECTURA DIRECTA DE LA VELA M1 EN MOVIMIENTO"}:null;
+     result.marketLight=liveDirection?"LECTURA EN VIVO · VELA M1":"SIN VELA M1 VÁLIDA";
+     result.confirmations=[...(result.confirmations||[]),"SEÑAL PRINCIPAL: "+(liveDirection?(liveDirection==="CALL"?"ALCISTA ↑ / CALL":"BAJISTA ↓ / PUT"):"sin dirección: falta vela M1 abierta válida")+". EMA y tendencia no deciden esta señal."];
+     latest=result;renderSignal(result,payload);renderSmartPro(result);window.startLiveCandleMonitor?.();
      let chartPayload=payload;
      if(timeframe!=="M1"){try{const chartResponse=await fetch("/api/candles?"+new URLSearchParams({symbol,timeframe:"M1",market}),{cache:"no-store"});const m1=await chartResponse.json();if(chartResponse.ok&&Array.isArray(m1.candles)&&m1.candles.length>=30)chartPayload=m1;}catch{}}
      renderMarketTrend(chartPayload.candles);renderMarketSnapshot(chartPayload.candles,h1Candles);drawChart(chartPayload.candles,selectedChartMode);
