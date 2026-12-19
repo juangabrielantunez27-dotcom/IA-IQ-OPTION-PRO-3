@@ -100,9 +100,32 @@
       <button id="auto-radar-toggle" class="scan-button" type="button" aria-pressed="false">▶ ACTIVAR RADAR AUTOMÁTICO <small>ESCANEO GRADUAL CADA 3 MINUTOS</small></button>
       <p id="auto-radar-status" class="scan-status">Desactivado · no ejecuta operaciones; solo busca y avisa.</p>
     </section>
+    <div id="robot-memory" class="robot-memory" hidden aria-hidden="true"></div>
     <footer><span>✦ IA IQ OPTION PRO 3</span><span>Solo análisis · No ejecuta operaciones · Sin garantías de resultados</span></footer>
   </div>
   <script>if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}));</script>
+  <script>
+    (() => {
+      const memory = document.getElementById("robot-memory");
+      const shell = document.querySelector(".app-shell");
+      if (!memory || !shell) return;
+      const visibleSections = new Set(["intrabar-card", "trend-card"]);
+      shell.querySelectorAll(":scope > section").forEach(section => {
+        if (section.classList.contains("hero") || section.classList.contains("control-card")) return;
+        if (!visibleSections.has(section.id)) memory.appendChild(section);
+      });
+      const controls = shell.querySelector(".control-card");
+      if (controls) {
+        const keep = new Set(["market", "asset-session", "asset-search", "asset", "status"]);
+        [...controls.children].forEach(node => {
+          if (node.classList.contains("section-heading")) return;
+          if (node.id && keep.has(node.id)) return;
+          if (node.matches("label[for='market'],label[for='asset-session'],label[for='asset']")) return;
+          memory.appendChild(node);
+        });
+      }
+    })();
+  </script>
   <script type="module" src="./app.js"></script><script type="module" src="./live-monitor.js"></script>
 </body>
 </html>
