@@ -33,6 +33,10 @@ function pairLabel(base) {
   return from&&to ? from[0].toUpperCase()+from.slice(1)+"/"+to : null;
 }
 export function getAssetLabel(raw) {
+  // La etiqueta visible conserva exactamente el nombre que entrega IQ Option.
+  return String(raw || "").trim();
+}
+function getLocalizedAssetLabel(raw) {
   const original=String(raw||"").trim();
   const {base,otc}=splitMarketSuffix(original);
   const compact=base.toUpperCase().replace(/[^A-Z0-9]/g,"");
@@ -52,6 +56,6 @@ export function assetMatchesSearch(raw,query) {
   const q=String(query||"").trim().toLocaleLowerCase("es");
   if(!q)return true;
   const original=String(raw||"").toLocaleLowerCase("es");
-  const label=getAssetLabel(raw).toLocaleLowerCase("es");
+  const label=getLocalizedAssetLabel(raw).toLocaleLowerCase("es");
   return original.includes(q)||label.includes(q);
 }
