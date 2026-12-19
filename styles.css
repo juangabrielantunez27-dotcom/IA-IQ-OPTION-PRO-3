@@ -699,3 +699,8 @@ button:not(.analyze-button):disabled{
 .integrated-signal-heading strong{font-size:14px}
 .integrated-signal-detail{margin:0;color:var(--muted);font-size:10px;line-height:1.55}
 .integrated-signal-card .up{color:#1ee3a0}.integrated-signal-card .down{color:#ff7187}.integrated-signal-card .wait{color:#ffc233}
+
+
+/* BIG VALUE PREMIUM integrado en el panel único de confluencia. */
+.big-value-premium-readout{display:grid;gap:5px;padding:10px 11px;border:1px solid rgba(190,151,255,.35);border-radius:12px;background:rgba(66,42,94,.18)}
+.big-value-premium-readout strong{font-size:11px;letter-spacing:.04em}.big-value-premium-readout p{margin:0;color:var(--muted);font-size:10px;line-height:1.5}.big-value-premium-readout .up{color:#1ee3a0}.big-value-premium-readout .down{color:#ff7187}.big-value-premium-readout .wait{color:#ffc233}
