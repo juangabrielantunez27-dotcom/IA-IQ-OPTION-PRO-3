@@ -196,6 +196,11 @@ function forecastHorizon(closes, horizonMinutes) {
   return { direction, strength: support, support, samples: nearest.length };
 }
 
+function fixedNumber(value, digits = 5) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number.toFixed(digits) : "N/D";
+}
+
 function localTime(value) {
   return new Intl.DateTimeFormat("es-AR", {
     timeZone: "America/Argentina/Buenos_Aires",
@@ -223,8 +228,8 @@ function formatAnalysis(result) {
     signal ? "🕒 ENTRADA (Argentina): " + localTime(entryAt) : null,
     signal ? "⌛ VENCIMIENTO (Argentina): " + localTime(expirationAt) + " · " + durationLabel : null,
     "Cierre: " + analysis.last,
-    "EMA 9: " + analysis.ema9.toFixed(5) + " · EMA 21: " + analysis.ema21.toFixed(5),
-    "RSI 14: " + analysis.rsi.toFixed(2),
+    "EMA 10: " + fixedNumber(analysis.ema10, 5) + " · EMA 20: " + fixedNumber(analysis.ema20, 5),
+    "RSI 14: " + fixedNumber(analysis.rsi, 2),
     "Última vela cerrada: " + candleAt,
     "Fuente: " + source
   ].filter(Boolean).join("\n");
