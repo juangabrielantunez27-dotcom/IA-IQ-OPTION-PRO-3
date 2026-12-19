@@ -666,3 +666,10 @@ button:not(.analyze-button):disabled{
  .hero-immersive .android-actions{grid-template-columns:82px minmax(0,1fr);gap:9px}
  .hero-immersive .analyze-button,.hero-immersive .analyze-button:disabled{width:82px;height:82px;min-width:82px}
 }
+
+.script-next-candle{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:#0b1423}
+.script-next-candle>div{display:grid;gap:4px;min-width:130px}
+.script-next-candle strong{font-size:14px}
+.script-next-candle p{margin:0;color:var(--muted);font-size:11px;line-height:1.45}
+.script-next-candle .up{color:var(--green)}.script-next-candle .down{color:var(--red)}.script-next-candle .wait{color:#f5c96a}
+@media(max-width:420px){.script-next-candle{align-items:flex-start;flex-direction:column}}
