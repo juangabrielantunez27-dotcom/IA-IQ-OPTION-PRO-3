@@ -20,8 +20,9 @@ export function analyzeCrtRange(candles, liveCandle = null) {
   let attention = null;
   if (validCandle(liveCandle)) {
     const liveLow=Number(liveCandle.low),liveHigh=Number(liveCandle.high),liveClose=Number(liveCandle.close);
-    const attentiveBuy=liveLow<range.high*0+range.low && liveHigh<=range.high && inside(liveClose,range.low,range.high);
-    const attentiveSell=liveHigh>range.high && liveLow>=range.low && inside(liveClose,range.low,range.high);
+    const liveRangeLow=Number(trapCandle.low),liveRangeHigh=Number(trapCandle.high);
+    const attentiveBuy=liveLow<liveRangeLow && liveHigh<=liveRangeHigh && inside(liveClose,liveRangeLow,liveRangeHigh);
+    const attentiveSell=liveHigh>liveRangeHigh && liveLow>=liveRangeLow && inside(liveClose,liveRangeLow,liveRangeHigh);
     attention=attentiveBuy?"CALL":attentiveSell?"PUT":null;
   }
   const message = signal === "CALL"
@@ -33,5 +34,5 @@ export function analyzeCrtRange(candles, liveCandle = null) {
         : attention === "PUT"
           ? "ATENTO VENTA: la vela M15 abierta barrió el techo y por ahora cotiza dentro de la caja. La señal solo se confirma si cierra dentro."
           : "No hay trampa CRT válida. Si el cuerpo cierra fuera de la caja, o barre ambos lados, no se genera señal.";
-  return {signal,attention,range,message};
+  return {signal,attention,range:signal?range:(validCandle(liveCandle)?{high:Number(trapCandle.high),low:Number(trapCandle.low)}:range),message};
 }
