@@ -8,8 +8,9 @@ export function evaluateIntegratedSignal({liveDirection,liveStrength,scriptDirec
   const votes=[liveDirection,scriptDirection,rainbow].filter(x=>x==="CALL"||x==="PUT");
   const calls=votes.filter(x=>x==="CALL").length;
   const puts=votes.filter(x=>x==="PUT").length;
-  // En empate se conserva la lectura intrabar, pero se etiqueta como señal débil.
-  const direction=calls===puts?liveDirection:(calls>puts?"CALL":"PUT");
+  // La dirección principal SIEMPRE sigue la presión intrabar M1.
+  // SCRIPT y ARCOIRIS solo miden confluencia; nunca pueden invertir CALL/PUT.
+  const direction=liveDirection;
   const strength=Number.isFinite(liveStrength)?Math.round(liveStrength):50;
   const aligned=votes.filter(x=>x===direction).length;
   const opposed=votes.length-aligned;
@@ -26,6 +27,6 @@ export function evaluateIntegratedSignal({liveDirection,liveStrength,scriptDirec
     ?"Confluencia técnica fuerte: "+confirmations.join(" + ")+". "+crtNote+". La fuerza no es una probabilidad ni una garantía."
     :quality==="MEDIA"
       ?"Dirección dominante con respaldo parcial: "+confirmations.join(" + ")+". "+crtNote+". La fuerza no es una probabilidad ni una garantía."
-      :"Dirección estimada débil: las lecturas tienen poco respaldo"+(conflicts.length? " o se contradicen ("+conflicts.join(", ")+")":"")+". "+crtNote+". Considerala orientativa, no una entrada segura.";
+      :"Dirección intrabar M1: "+(liveDirection==="CALL"?"presión compradora":"presión vendedora")+". Respaldo técnico "+(aligned>1?"parcial":"limitado")+(conflicts.length?"; lecturas secundarias en conflicto ("+conflicts.join(", ")+")":"")+"; no se usan para invertir la dirección. "+crtNote+". Estimación orientativa, no una entrada segura.";
   return {direction,status:action+" · SEÑAL "+quality,strength,quality,reason,confirmations,conflicts,crt:crtNote};
 }
