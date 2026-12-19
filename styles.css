@@ -691,3 +691,11 @@ button:not(.analyze-button):disabled{
 .arcoiris-ema-values{margin:0;color:#b9d3ff;font-size:10px;font-weight:800;line-height:1.5}
 .arcoiris-signal-detail{margin:0;color:var(--muted);font-size:10px;line-height:1.55}
 .arcoiris-indicator-card .up{color:#1ee3a0}.arcoiris-indicator-card .down{color:#ff7187}.arcoiris-indicator-card .wait{color:#ffc233}
+
+
+/* Panel único de confluencia: las estrategias individuales permanecen internas. */
+.integrated-signal-card{display:grid;gap:8px;margin-top:12px;padding:13px 14px;border:1px solid rgba(88,190,255,.42);border-radius:15px;background:linear-gradient(145deg,rgba(23,58,87,.4),#0b1423 72%);box-shadow:inset 0 0 18px rgba(88,190,255,.07)}
+.integrated-signal-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.integrated-signal-heading strong{font-size:14px}
+.integrated-signal-detail{margin:0;color:var(--muted);font-size:10px;line-height:1.55}
+.integrated-signal-card .up{color:#1ee3a0}.integrated-signal-card .down{color:#ff7187}.integrated-signal-card .wait{color:#ffc233}
