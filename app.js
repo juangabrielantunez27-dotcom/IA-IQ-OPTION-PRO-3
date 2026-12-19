@@ -1,6 +1,7 @@
 import { evaluateSignal } from "./engine.js";
 import { analyzeNextCandleScript } from "./script-proxima-vela.js";
 import { analyzeCrtRange } from "./crt-range.js";
+import { analyzeRainbowEma } from "./arcoiris-ema.js";
 import { analyzeAdditionalIntelligence } from "./intelligence.js";
 import { summarizePerformance, assessLossStreak, backtestEmaCross, getSignalExpiry } from "./intelligence-lab.js";
 import { buildUltraIntelligenceReport } from "./ultra-intelligence.js";
@@ -1011,6 +1012,15 @@ function renderScriptNextCandle(candles){
   node.className=result.direction==="CALL"?"up":result.direction==="PUT"?"down":"wait";
   detail.textContent=result.message;
 }
+function renderArcoirisIndicator(candles){
+  const node=$("arcoiris-signal-result"),detail=$("arcoiris-signal-detail"),values=$("arcoiris-ema-values");
+  if(!node||!detail||!values)return;
+  const result=analyzeRainbowEma(candles||[]);
+  node.textContent=result.signal==="CALL"?"COMPRA ↑ · ARCOIRIS":result.signal==="PUT"?"VENTA ↓ · ARCOIRIS":result.alignment==="CALL"?"TENDENCIA ALCISTA · SIN CRUCE NUEVO":result.alignment==="PUT"?"TENDENCIA BAJISTA · SIN CRUCE NUEVO":"MEDIAS SIN ORDEN · ESPERAR";
+  node.className=result.signal==="CALL"||result.alignment==="CALL"?"up":result.signal==="PUT"||result.alignment==="PUT"?"down":"wait";
+  detail.textContent=result.message;
+  values.textContent=result.values?("EMA 6 AZUL: "+result.values.ema6.toFixed(5)+" · EMA 14 AMARILLA: "+result.values.ema14.toFixed(5)+" · EMA 26 ROJA: "+result.values.ema26.toFixed(5)):"EMA 6 / 14 / 26: esperando velas M1.";
+}
 async function renderCrtIndicator(symbol,market){
   const node=$("crt-signal-result"),detail=$("crt-signal-detail"),range=$("crt-range-values");
   if(!node||!detail||!range)return;
@@ -1148,7 +1158,7 @@ async function analyzeNow(){
      result.preAlert=liveDirection?{direction:liveDirection,status:"LECTURA DIRECTA DE LA VELA M1 EN MOVIMIENTO"}:null;
      result.marketLight=liveDirection?"LECTURA EN VIVO · VELA M1":"SIN VELA M1 VÁLIDA";
      result.confirmations=[...(result.confirmations||[]),"SEÑAL PRINCIPAL: "+(liveDirection?(liveDirection==="CALL"?"ALCISTA ↑ / CALL":"BAJISTA ↓ / PUT"):"sin dirección: falta vela M1 abierta válida")+". EMA y tendencia no deciden esta señal."];
-     latest=result;renderSignal(result,payload);renderSmartPro(result);renderScriptNextCandle(payload.candles);if(crtRefreshInterval)clearInterval(crtRefreshInterval);void renderCrtIndicator(symbol,market);crtRefreshInterval=setInterval(()=>void renderCrtIndicator(symbol,market),15000);window.startLiveCandleMonitor?.();
+     latest=result;renderSignal(result,payload);renderSmartPro(result);renderScriptNextCandle(payload.candles);renderArcoirisIndicator(payload.candles);if(crtRefreshInterval)clearInterval(crtRefreshInterval);void renderCrtIndicator(symbol,market);crtRefreshInterval=setInterval(()=>void renderCrtIndicator(symbol,market),15000);window.startLiveCandleMonitor?.();
      let chartPayload=payload;
      if(timeframe!=="M1"){try{const chartResponse=await fetch("/api/candles?"+new URLSearchParams({symbol,timeframe:"M1",market}),{cache:"no-store"});const m1=await chartResponse.json();if(chartResponse.ok&&Array.isArray(m1.candles)&&m1.candles.length>=30)chartPayload=m1;}catch{}}
      renderMarketTrend(chartPayload.candles);renderMarketSnapshot(chartPayload.candles,h1Candles);drawChart(chartPayload.candles,selectedChartMode);
