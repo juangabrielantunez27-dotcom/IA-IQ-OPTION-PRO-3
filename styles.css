@@ -682,3 +682,12 @@ button:not(.analyze-button):disabled{
 .crt-range-values{margin:0;color:#c9a6ff;font-size:10px;font-weight:800;line-height:1.5}
 .crt-signal-detail{margin:0;color:var(--muted);font-size:10px;line-height:1.55}
 .crt-indicator-card .up{color:#1ee3a0}.crt-indicator-card .down{color:#ff7187}.crt-indicator-card .wait{color:#ffc233}
+
+
+/* Indicador Arcoiris: tres medias EMA en M1 */
+.arcoiris-indicator-card{display:grid;gap:7px;margin-top:10px;padding:12px 14px;border:1px solid rgba(61,139,255,.38);border-radius:14px;background:linear-gradient(145deg,rgba(30,65,110,.3),#0b1423 72%);box-shadow:inset 0 0 18px rgba(61,139,255,.06)}
+.arcoiris-indicator-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.arcoiris-indicator-heading strong{font-size:13px}
+.arcoiris-ema-values{margin:0;color:#b9d3ff;font-size:10px;font-weight:800;line-height:1.5}
+.arcoiris-signal-detail{margin:0;color:var(--muted);font-size:10px;line-height:1.55}
+.arcoiris-indicator-card .up{color:#1ee3a0}.arcoiris-indicator-card .down{color:#ff7187}.arcoiris-indicator-card .wait{color:#ffc233}
