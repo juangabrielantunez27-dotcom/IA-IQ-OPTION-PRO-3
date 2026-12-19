@@ -47,6 +47,28 @@ let selectedModes = [...allModeKeys];
 let selectedChartMode = "candles";
 let selectedTimeframe = "M1";
 let lastIntrabarSample = null;
+let lockedIntrabarCandleKey = null;
+let lockedIntrabarDirection = null;
+let lockedIntegratedCandleKey = null;
+let lockedIntegratedDirection = null;
+function candleSignalKey(payload){
+  const live=payload?.liveCandle;
+  const from=Date.parse(live?.from);
+  return Number.isFinite(from) ? String(payload?.symbol||$("asset")?.value||"")+"|"+from : null;
+}
+function stabilizeIntegratedSignal(integrated,payload){
+  const key=candleSignalKey(payload);
+  if(!key||!integrated?.direction) return integrated;
+  if(key!==lockedIntegratedCandleKey){
+    lockedIntegratedCandleKey=key;
+    lockedIntegratedDirection=integrated.direction;
+  }else{
+    integrated.direction=lockedIntegratedDirection;
+    integrated.status=(lockedIntegratedDirection==="CALL"?"COMPRAR ↑ · CALL":"VENDER ↓ · PUT")+" · SEÑAL "+integrated.quality;
+    integrated.reason="Dirección fijada para esta vela M1; se mantiene hasta que comience la siguiente. "+integrated.reason;
+  }
+  return integrated;
+}
 let integratedStrategyState = {script:null,rainbow:null,crt:null,bigValue:null};
 let crtRefreshInterval = null;
 const timeframeSeconds = { S15:15, S30:30, M1:60, M2:120 };
@@ -1164,6 +1186,12 @@ function renderIntrabarPrediction(payload){
   // usa cuerpo, ubicación y mechas, y las siguientes incorporan la velocidad del precio.
   const liveDirection=pressure>0.015?"CALL":pressure< -0.015?"PUT":
     (price>open?"CALL":price<open?"PUT":(locationRatio>=0.5?"CALL":"PUT"));
+  const candleKey=String(payload.symbol||$("asset")?.value||"")+"|"+fromAt;
+  if(candleKey!==lockedIntrabarCandleKey){
+    lockedIntrabarCandleKey=candleKey;
+    lockedIntrabarDirection=liveDirection;
+  }
+  const stableLiveDirection=lockedIntrabarDirection;
   if(tag)tag.textContent="COTIZACIÓN EN VIVO · PRESIÓN M1";
   if(current){current.textContent=price>open?"ALCISTA ↑":price<open?"BAJISTA ↓":"SIN CAMBIO";current.className=price>open?"up":price<open?"down":"wait";}
   if(priceNode)priceNode.textContent="Precio actual: "+fmt(price);
@@ -1171,17 +1199,18 @@ function renderIntrabarPrediction(payload){
   if(progress)progress.textContent="Transcurrió "+Math.round(elapsed*100)+"% · restan "+Math.ceil(remaining)+" s · fuerza dominante "+forceStrength+"/100";
   if(buyers)buyers.textContent=buyerScore+"/100";
   if(sellers)sellers.textContent=sellerScore+"/100";
-  const label=liveDirection==="CALL"?"ALCISTA":"BAJISTA";
-  if(next){next.textContent=label;next.className=liveDirection==="CALL"?"up":"down";next.setAttribute("aria-label","Próxima vela estimada "+label.toLowerCase()+" según la lectura de la vela M1 en movimiento");}
+  const label=stableLiveDirection==="CALL"?"ALCISTA":"BAJISTA";
+  if(next){next.textContent=label;next.className=stableLiveDirection==="CALL"?"up":"down";next.setAttribute("aria-label","Próxima vela estimada "+label.toLowerCase()+"; señal fijada hasta la siguiente vela M1");}
   if(nextReason)nextReason.textContent="Lectura directa de la vela en movimiento: "+(liveDirection==="CALL"?"presión compradora ":"presión vendedora ")+forceStrength+"/100"+(velocityReady?" · velocidad incluida.":" · primera lectura; se actualizará con la próxima cotización.");
-  if(note)note.textContent="La próxima vela se estima directamente con la vela M1 abierta: cuerpo, posición del precio, mechas y velocidad cuando hay más de una cotización. La flecha puede cambiar mientras la vela se mueve; es una estimación, no una garantía.";
-  return liveDirection;
+  if(note)note.textContent="La dirección se decide con la primera lectura válida de la vela M1 y queda fija hasta que comience la siguiente vela. Es una estimación, no una garantía de cierre.";
+  return stableLiveDirection;
 }
 window.updateIntrabarPrediction=(payload)=>{
   const liveDirection=renderIntrabarPrediction(payload);
   renderBigValuePremium(payload?.candles||[],payload?.liveCandle||null);
   const liveStrength=Math.max(Number($("buyer-pressure")?.textContent?.replace("/100","")),Number($("seller-pressure")?.textContent?.replace("/100","")));
   const integrated=evaluateIntegratedSignal({liveDirection,liveStrength,scriptDirection:integratedStrategyState.script?.direction,rainbowAlignment:integratedStrategyState.rainbow?.alignment,rainbowSignal:integratedStrategyState.rainbow?.signal,crtSignal:integratedStrategyState.crt?.signal,crtAttention:integratedStrategyState.crt?.attention,liveValid:!!liveDirection});
+  stabilizeIntegratedSignal(integrated,payload);
   const next=$("next-candle-estimate"),reason=$("next-candle-reason");
   if(next){next.textContent=integrated.direction==="CALL"?"ALCISTA ↑":integrated.direction==="PUT"?"BAJISTA ↓":"ESPERAR";next.className=integrated.direction==="CALL"?"up":integrated.direction==="PUT"?"down":"wait";}
   if(reason)reason.textContent=integrated.reason;
@@ -1225,6 +1254,7 @@ async function analyzeNow(){
      const liveDirection=renderIntrabarPrediction(payload);
      const liveStrength=Math.max(Number($("buyer-pressure")?.textContent?.replace("/100","")),Number($("seller-pressure")?.textContent?.replace("/100","")));
      const integrated=evaluateIntegratedSignal({liveDirection,liveStrength,scriptDirection:integratedStrategyState.script?.direction,rainbowAlignment:integratedStrategyState.rainbow?.alignment,rainbowSignal:integratedStrategyState.rainbow?.signal,crtSignal:integratedStrategyState.crt?.signal,crtAttention:integratedStrategyState.crt?.attention,liveValid:!!liveDirection});
+  stabilizeIntegratedSignal(integrated,payload);
      result.liveSignal=true;result.integratedSignal=integrated;result.signal=integrated.direction;result.tradeDirection=integrated.direction;result.technicalStrength=integrated.strength??result.technicalStrength;
      result.preAlert=null;result.marketLight=integrated.direction?"CONFLUENCIA TÉCNICA · "+integrated.status:"ESPERAR · FALTA CONFLUENCIA";
      result.confirmations=[...(result.confirmations||[]),"MOTOR ÚNICO: "+integrated.reason];
