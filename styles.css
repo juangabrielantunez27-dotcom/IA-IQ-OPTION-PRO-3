@@ -643,3 +643,26 @@ button:not(.analyze-button):disabled{
     min-width:112px;
   }
 }
+
+
+/* Panel compacto: buscador, tendencia y medidor; el resto se conserva en memoria interna. */
+.hero-immersive{min-height:0;padding:8px 0 12px;background:transparent;border:0;box-shadow:none}
+.hero-immersive .hero-copy,.hero-immersive .android-stage{display:none!important}
+.hero-immersive .android-actions{position:static;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;margin:0;padding:0}
+.hero-immersive .analyze-button{width:88px;height:88px;min-width:88px;border-radius:20px}
+.hero-immersive .analyze-button:disabled{width:88px;height:88px}
+.hero-immersive .analyze-button .analyze-symbol{font-size:19px}
+.hero-immersive .analyze-button strong{font-size:10px}
+.hero-immersive .analyze-button small{font-size:7px}
+.hero-immersive .analyze-button b{font-size:14px}
+.hero-immersive .live-toggle{min-height:70px;margin:0}
+.control-card{padding:14px}
+.control-card>.section-heading{margin-bottom:12px}
+.control-card>label{display:block;margin:10px 0 5px}
+.control-card>#market,.control-card>#asset-session,.control-card>#asset-search,.control-card>#asset{display:block;width:100%;margin:0 0 8px}
+#intrabar-card,#trend-card{display:block!important}
+.robot-memory[hidden]{display:none!important}
+@media(max-width:390px){
+ .hero-immersive .android-actions{grid-template-columns:82px minmax(0,1fr);gap:9px}
+ .hero-immersive .analyze-button,.hero-immersive .analyze-button:disabled{width:82px;height:82px;min-width:82px}
+}
