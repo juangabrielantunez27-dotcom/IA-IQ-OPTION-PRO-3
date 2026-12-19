@@ -39,6 +39,11 @@
         <p id="crt-range-values" class="crt-range-values">CAJA MORADA · esperando datos M15</p>
         <p id="crt-signal-detail" class="crt-signal-detail">Detecta barrida de mecha y cierre dentro del rango anterior. ATENTO puede cambiar mientras la vela está abierta.</p>
       </div>
+      <div class="arcoiris-indicator-card" aria-live="polite">
+        <div class="arcoiris-indicator-heading"><span class="eyebrow">INDICADOR ARCOIRIS · 3 MEDIAS EMA · M1</span><strong id="arcoiris-signal-result" class="wait">ESPERAR · SIN DATOS</strong></div>
+        <p id="arcoiris-ema-values" class="arcoiris-ema-values">EMA 6 AZUL · EMA 14 AMARILLA · EMA 26 ROJA</p>
+        <p id="arcoiris-signal-detail" class="arcoiris-signal-detail">Busca el primer orden completo de las tres medias en velas M1 cerradas.</p>
+      </div>
     </section>
     <section class="chart-card"><div class="section-heading"><div><span class="eyebrow">MOVIMIENTO DEL PRECIO</span><h3 id="chart-title">Gráfico de velas</h3></div><span id="chart-mode-tag" class="chart-tag">VELAS · M1</span></div><canvas id="price-chart" height="180" aria-label="Gráfico de precios"></canvas><div class="chart-legend"><span><i class="green-dot"></i> Alcista</span><span><i class="red-dot"></i> Bajista</span><span id="candle-count">Sin velas</span></div></section>
     <section id="trend-card" class="trend-card" aria-live="polite"><div class="trend-heading"><div><span class="eyebrow">DIRECCIÓN DEL MERCADO</span><h3>Tendencia actual</h3></div><span id="trend-tag" class="trend-tag">ESPERANDO DATOS</span></div><div id="trend-value" class="trend-value">—</div><p id="trend-detail" class="trend-detail">Tocá ANALIZAR para identificar si el precio está alcista, bajista o lateral.</p></section>
